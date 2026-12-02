@@ -15,6 +15,9 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
 
     List<CustomerOrder> findByCustomerId(Long customerId);
 
+    List<CustomerOrder> findByStatus(OrderStatus status);
+
+    List<CustomerOrder> findByStatusIn(Collection<OrderStatus> statuses);
     /**
      * Lấy tối đa N đơn hàng gần nhất của khách, sắp xếp theo ngày đặt mới nhất trước.
      * Dùng bởi L13_Order_Status khi khách không nhớ mã đơn.

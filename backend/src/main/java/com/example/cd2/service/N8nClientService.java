@@ -119,6 +119,12 @@ public class N8nClientService {
         return sendSync("/webhook/department-assign", payload != null ? payload : Map.of(), "L14_Department_Routing");
     }
 
+    public void triggerProactiveNotification(Map<String, Object> payload) {
+        sendAsync("/webhook/notify-event", payload != null ? payload : Map.of(), "L21_Proactive_Notification");
+    }
+
+    public boolean triggerProactiveNotificationSync(Map<String, Object> payload) {
+        return sendSync("/webhook/notify-event", payload != null ? payload : Map.of(), "L21_Proactive_Notification");
     public void triggerOutboundDispatch(Map<String, Object> payload) {
         sendAsync("/webhook/outbound-reply", payload != null ? payload : Map.of(), "L15_Outbound_Dispatcher");
     }
