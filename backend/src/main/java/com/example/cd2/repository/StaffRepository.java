@@ -22,4 +22,14 @@ public interface StaffRepository extends JpaRepository<Staff, Long> {
     Optional<Staff> findFirstByDepartmentIdAndActiveTrueOrderByCurrentLoadAsc(Long departmentId);
 
     Optional<Staff> findFirstByActiveTrueOrderByCurrentLoadAsc();
+
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT s FROM Staff s
+            LEFT JOIN FETCH s.department d
+            WHERE s.active = true
+              AND s.onDuty = true
+              AND s.currentLoad < s.maxLoad
+            ORDER BY s.currentLoad ASC, s.id ASC
+            """)
+    List<Staff> findAvailableOnDutyStaff();
 }

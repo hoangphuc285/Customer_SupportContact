@@ -43,4 +43,13 @@ public class Staff extends BaseEntity {
 
     @Column(name = "current_load", nullable = false)
     private int currentLoad = 0;     // so ticket dang xu ly, dung de tu gan (L07)
+
+    @Column(columnDefinition = "text")
+    private String skills;           // danh sach ky nang/ngon ngu phan cach dau phay (L14)
+
+    @Column(name = "max_load", nullable = false)
+    private int maxLoad = 10;        // tai toi da moi nhan vien (L14)
+
+    @Column(name = "on_duty", nullable = false)
+    private boolean onDuty = true;   // co dang trong ca truc hay khong (L14)
 }
