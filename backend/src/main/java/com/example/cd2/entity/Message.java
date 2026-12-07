@@ -63,6 +63,7 @@ public class Message extends BaseEntity {
     @Column(name = "delivery_status", length = 20)
     private com.example.cd2.enums.DeliveryStatus deliveryStatus = com.example.cd2.enums.DeliveryStatus.PENDING;
 
+    @org.hibernate.annotations.ColumnDefault("0")
     @Column(name = "delivery_attempts", nullable = false)
     private int deliveryAttempts = 0;
 

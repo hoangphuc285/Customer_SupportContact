@@ -20,7 +20,7 @@ import {
     Activity,
     ChevronRight,
     Sparkles,
-    Bell
+    Bell,
     Send
 } from 'lucide-react';
 
