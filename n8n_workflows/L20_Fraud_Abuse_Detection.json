@@ -1,0 +1,1541 @@
+{
+  "name": "Luồng 20: L20_Fraud_Abuse_Detection – Phát hiện gian lận và lạm dụng chính sách",
+  "nodes": [
+    {
+      "id": "l20-schedule-trigger",
+      "name": "Schedule Trigger · Mỗi 30 phút",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -2400,
+        80
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "l20-exec-trigger",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -2400,
+        240
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "l20-webhook-trigger",
+      "name": "Webhook · fraud-check",
+      "webhookId": "fraud-check",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -2400,
+        400
+      ],
+      "parameters": {
+        "path": "fraud-check",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "responseData": "allEntries",
+        "options": {}
+      }
+    },
+    {
+      "id": "l20-code-thresholds",
+      "name": "Code · Ngưỡng điểm & Tham số đầu vào",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2160,
+        240
+      ],
+      "parameters": {
+        "jsCode": "// Hằng số ngưỡng điểm đặt ở đầu luồng để dễ điều chỉnh khi vận hành hoặc demo\nconst THRESHOLDS = {\n  RULE_1_MIN_REFUNDS_90D: 3,\n  RULE_1_SCORE: 30,\n  RULE_2_RATIO_PERCENT: 40,\n  RULE_2_SCORE: 20,\n  RULE_3_DAYS: 30,\n  RULE_3_SCORE: 40,\n  RULE_4_SCORE: 30,\n  RULE_5_EARLY_HOURS: 1,\n  RULE_5_RETURN_WINDOW_DAYS: 7,\n  RULE_5_LATE_MARGIN_DAYS: 1,\n  RULE_5_SCORE: 10,\n  RULE_6_SCORE: 40,\n  MEDIUM_THRESHOLD: 40,\n  HIGH_THRESHOLD: 70\n};\n\nconst raw = $input.first()?.json || {};\nconst data = raw.body || raw;\n\nconst refundId = data.refund_id ?? data.refundId ?? null;\nconst warrantyCaseId = data.warranty_case_id ?? data.warrantyCaseId ?? null;\nconst customerId = data.customer_id ?? data.customerId ?? null;\n\nlet mode = String(data.mode || '').trim().toLowerCase();\nif (!mode) {\n  mode = (refundId || warrantyCaseId || customerId) ? 'single' : 'batch';\n}\n\nreturn [{\n  json: {\n    mode: mode === 'single' ? 'single' : 'batch',\n    refund_id: refundId ? Number(refundId) : null,\n    warranty_case_id: warrantyCaseId ? Number(warrantyCaseId) : null,\n    customer_id: customerId ? Number(customerId) : null,\n    thresholds: THRESHOLDS\n  }\n}];"
+      }
+    },
+    {
+      "id": "l20-switch-mode",
+      "name": "Switch · batch hoặc single",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -1920,
+        240
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "mode-single",
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "single",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      }
+    },
+    {
+      "id": "l20-mysql-fetch-single",
+      "name": "MySQL · Lấy bản ghi single",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        -1660,
+        140
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM (\n  SELECT 'REFUND' AS case_type, r.id AS refund_id, NULL AS warranty_case_id,\n         r.refund_code AS case_code, r.ticket_id, r.order_id, o.customer_id,\n         r.amount, r.evidence_url, r.payment_ref, r.approval_level,\n         r.created_at AS case_created_at, o.delivered_at,\n         (SELECT oi.serial_number FROM order_items oi WHERE oi.order_id = r.order_id AND oi.serial_number IS NOT NULL LIMIT 1) AS serial_number,\n         c.full_name AS customer_name, c.phone AS customer_phone, c.email AS customer_email\n  FROM refunds r\n  JOIN orders o ON r.order_id = o.id\n  JOIN customers c ON o.customer_id = c.id\n  WHERE ($1 > 0 AND r.id = $2) OR ($3 = 0 AND $4 = 0 AND $5 > 0 AND o.customer_id = $6)\n\n  UNION ALL\n\n  SELECT 'WARRANTY' AS case_type, NULL AS refund_id, wc.id AS warranty_case_id,\n         wc.case_code AS case_code, wc.ticket_id, oi.order_id, COALESCE(t.customer_id, w.customer_id) AS customer_id,\n         COALESCE(wc.repair_fee, 0) AS amount, NULL AS evidence_url, NULL AS payment_ref, NULL AS approval_level,\n         wc.created_at AS case_created_at, NULL AS delivered_at,\n         w.serial_number,\n         c.full_name AS customer_name, c.phone AS customer_phone, c.email AS customer_email\n  FROM warranty_cases wc\n  JOIN warranties w ON wc.warranty_id = w.id\n  LEFT JOIN tickets t ON wc.ticket_id = t.id\n  LEFT JOIN order_items oi ON oi.id = w.order_item_id\n  JOIN customers c ON COALESCE(t.customer_id, w.customer_id) = c.id\n  WHERE ($7 > 0 AND wc.id = $8) OR ($9 = 0 AND $10 = 0 AND $11 > 0 AND COALESCE(t.customer_id, w.customer_id) = $12)\n) u\nORDER BY u.case_created_at DESC\nLIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [$json.refund_id || 0, $json.refund_id || 0, $json.refund_id || 0, $json.warranty_case_id || 0, $json.customer_id || 0, $json.customer_id || 0, $json.warranty_case_id || 0, $json.warranty_case_id || 0, $json.refund_id || 0, $json.warranty_case_id || 0, $json.customer_id || 0, $json.customer_id || 0] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-mysql-fetch-batch",
+      "name": "MySQL · Lấy bản ghi cần quét",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        -1660,
+        340
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM (\n  SELECT 'REFUND' AS case_type, r.id AS refund_id, NULL AS warranty_case_id,\n         r.refund_code AS case_code, r.ticket_id, r.order_id, o.customer_id,\n         r.amount, r.evidence_url, r.payment_ref, r.approval_level,\n         r.created_at AS case_created_at, o.delivered_at,\n         (SELECT oi.serial_number FROM order_items oi WHERE oi.order_id = r.order_id AND oi.serial_number IS NOT NULL LIMIT 1) AS serial_number,\n         c.full_name AS customer_name, c.phone AS customer_phone, c.email AS customer_email\n  FROM refunds r\n  JOIN orders o ON r.order_id = o.id\n  JOIN customers c ON o.customer_id = c.id\n  WHERE r.fraud_check_at IS NULL\n\n  UNION ALL\n\n  SELECT 'WARRANTY' AS case_type, NULL AS refund_id, wc.id AS warranty_case_id,\n         wc.case_code AS case_code, wc.ticket_id, oi.order_id, COALESCE(t.customer_id, w.customer_id) AS customer_id,\n         COALESCE(wc.repair_fee, 0) AS amount, NULL AS evidence_url, NULL AS payment_ref, NULL AS approval_level,\n         wc.created_at AS case_created_at, NULL AS delivered_at,\n         w.serial_number,\n         c.full_name AS customer_name, c.phone AS customer_phone, c.email AS customer_email\n  FROM warranty_cases wc\n  JOIN warranties w ON wc.warranty_id = w.id\n  LEFT JOIN tickets t ON wc.ticket_id = t.id\n  LEFT JOIN order_items oi ON oi.id = w.order_item_id\n  JOIN customers c ON COALESCE(t.customer_id, w.customer_id) = c.id\n  WHERE wc.fraud_check_at IS NULL\n) u\nORDER BY u.case_created_at ASC\nLIMIT 50;",
+        "options": {}
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-code-filter-records",
+      "name": "Code · Chuẩn hóa danh sách cần quét",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1420,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const params = $('Code · Ngưỡng điểm & Tham số đầu vào').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.customer_id);\n\nif (rows.length === 0 && params.mode === 'single' && params.customer_id) {\n  rows.push({\n    case_type: 'CUSTOMER',\n    refund_id: params.refund_id,\n    warranty_case_id: params.warranty_case_id,\n    case_code: `CUST-${params.customer_id}`,\n    ticket_id: null,\n    order_id: null,\n    customer_id: params.customer_id,\n    amount: 0,\n    evidence_url: null,\n    payment_ref: null,\n    approval_level: null,\n    case_created_at: new Date().toISOString(),\n    delivered_at: null,\n    serial_number: '',\n    customer_name: 'Khách hàng',\n    customer_phone: '',\n    customer_email: ''\n  });\n}\n\nreturn [{\n  json: {\n    hasRecords: rows.length > 0,\n    records: rows\n  }\n}];"
+      }
+    },
+    {
+      "id": "l20-if-has-records",
+      "name": "IF · Có bản ghi cần quét?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1200,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-has-rec",
+              "leftValue": "={{ Boolean($json.hasRecords) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l20-set-empty",
+      "name": "Edit Fields · Không có bản ghi mới",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -960,
+        460
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "empty-1",
+              "name": "scanned_count",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "empty-2",
+              "name": "risk_score",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "empty-3",
+              "name": "risk_level",
+              "value": "LOW",
+              "type": "string"
+            },
+            {
+              "id": "empty-4",
+              "name": "fraud_flag",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "empty-5",
+              "name": "required_approval_level",
+              "value": "AUTO",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l20-code-explode",
+      "name": "Code · Tách từng bản ghi",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -960,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const recs = $input.first().json.records || [];\nreturn recs.map(r => ({ json: r }));"
+      }
+    },
+    {
+      "id": "l20-loop-items",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -740,
+        180
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "l20-code-item-ctx",
+      "name": "Code · Ngữ cảnh bản ghi",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -500,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const params = $('Code · Ngưỡng điểm & Tham số đầu vào').first().json;\nconst item = $input.first().json;\nreturn [{\n  json: {\n    ...item,\n    serial_number: String(item.serial_number || '').trim().toUpperCase(),\n    customer_phone: String(item.customer_phone || '').trim(),\n    customer_email: String(item.customer_email || '').trim().toLowerCase(),\n    payment_ref: String(item.payment_ref || '').trim(),\n    evidence_url: String(item.evidence_url || '').trim(),\n    thresholds: params.thresholds\n  }\n}];"
+      }
+    },
+    {
+      "id": "l20-mysql-rule1",
+      "name": "MySQL · Luật 1 (Hoàn >= 3 lần / 90 ngày)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        -280,
+        280
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*) AS refund_count_90d\nFROM refunds r\nJOIN orders o ON r.order_id = o.id\nWHERE o.customer_id = $1\n  AND r.created_at >= NOW() - INTERVAL 90 DAY;",
+        "options": {
+          "queryReplacement": "={{ [$('Code · Ngữ cảnh bản ghi').item.json.customer_id] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-mysql-rule2",
+      "name": "MySQL · Luật 2 (Tỷ lệ hoàn > 40%)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        -60,
+        280
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  (SELECT COUNT(*) FROM orders o WHERE o.customer_id = $1) AS total_orders,\n  (SELECT COUNT(DISTINCT r.order_id) FROM refunds r JOIN orders o2 ON r.order_id = o2.id WHERE o2.customer_id = $2 AND r.status <> 'REJECTED') AS refunded_orders;",
+        "options": {
+          "queryReplacement": "={{ [$('Code · Ngữ cảnh bản ghi').item.json.customer_id, $('Code · Ngữ cảnh bản ghi').item.json.customer_id] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-mysql-rule3",
+      "name": "MySQL · Luật 3 (Trùng serial / 30 ngày)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        160,
+        280
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  COUNT(DISTINCT customer_id) AS distinct_customers,\n  COUNT(*) AS total_cases_30d\nFROM (\n  SELECT COALESCE(t.customer_id, w.customer_id) AS customer_id, wc.created_at\n  FROM warranty_cases wc\n  JOIN warranties w ON wc.warranty_id = w.id\n  LEFT JOIN tickets t ON wc.ticket_id = t.id\n  WHERE $1 <> '' AND UPPER(TRIM(w.serial_number)) = $2 AND wc.created_at >= NOW() - INTERVAL 30 DAY\n  UNION ALL\n  SELECT o.customer_id, r.created_at\n  FROM refunds r\n  JOIN orders o ON r.order_id = o.id\n  JOIN order_items oi ON oi.order_id = o.id\n  WHERE $3 <> '' AND UPPER(TRIM(oi.serial_number)) = $4 AND r.created_at >= NOW() - INTERVAL 30 DAY\n) u;",
+        "options": {
+          "queryReplacement": "={{ [$('Code · Ngữ cảnh bản ghi').item.json.serial_number, $('Code · Ngữ cảnh bản ghi').item.json.serial_number, $('Code · Ngữ cảnh bản ghi').item.json.serial_number, $('Code · Ngữ cảnh bản ghi').item.json.serial_number] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-mysql-rule4",
+      "name": "MySQL · Luật 4 (Dùng chung SĐT / Email / TK)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        380,
+        280
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  (SELECT COUNT(DISTINCT c.id) FROM customers c\n   WHERE ($1 <> '' AND c.phone = $2) OR ($3 <> '' AND LOWER(c.email) = LOWER($4))) AS shared_contact_customers,\n  (SELECT COUNT(DISTINCT o.customer_id) FROM refunds r\n   JOIN orders o ON r.order_id = o.id\n   WHERE $5 <> '' AND r.payment_ref = $6) AS shared_payment_customers;",
+        "options": {
+          "queryReplacement": "={{ [$('Code · Ngữ cảnh bản ghi').item.json.customer_phone, $('Code · Ngữ cảnh bản ghi').item.json.customer_phone, $('Code · Ngữ cảnh bản ghi').item.json.customer_email, $('Code · Ngữ cảnh bản ghi').item.json.customer_email, $('Code · Ngữ cảnh bản ghi').item.json.payment_ref, $('Code · Ngữ cảnh bản ghi').item.json.payment_ref] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-code-rule5",
+      "name": "Code · Luật 5 (Thời điểm bất thường)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Code · Ngữ cảnh bản ghi').item.json;\nconst th = ctx.thresholds;\n\nlet rule5Triggered = false;\nlet rule5Reason = '';\nlet hoursSinceDelivery = null;\nlet daysSinceDelivery = null;\n\nif (ctx.case_type === 'REFUND' && ctx.delivered_at && ctx.case_created_at) {\n  const delMs = new Date(ctx.delivered_at).getTime();\n  const reqMs = new Date(ctx.case_created_at).getTime();\n  if (!Number.isNaN(delMs) && !Number.isNaN(reqMs) && reqMs >= delMs) {\n    hoursSinceDelivery = Number(((reqMs - delMs) / (1000 * 3600)).toFixed(2));\n    daysSinceDelivery = Number(((reqMs - delMs) / (1000 * 3600 * 24)).toFixed(2));\n\n    if (hoursSinceDelivery < th.RULE_5_EARLY_HOURS) {\n      rule5Triggered = true;\n      rule5Reason = `Yêu cầu hoàn quá sớm sau giao hàng (${hoursSinceDelivery} giờ < ${th.RULE_5_EARLY_HOURS} giờ)`;\n    } else if (\n      daysSinceDelivery >= (th.RULE_5_RETURN_WINDOW_DAYS - th.RULE_5_LATE_MARGIN_DAYS) &&\n      daysSinceDelivery <= th.RULE_5_RETURN_WINDOW_DAYS\n    ) {\n      rule5Triggered = true;\n      rule5Reason = `Yêu cầu hoàn sát hạn cuối đổi trả ${th.RULE_5_RETURN_WINDOW_DAYS} ngày (ngày thứ ${daysSinceDelivery})`;\n    }\n  }\n}\n\nreturn [{\n  json: {\n    rule5Triggered,\n    rule5Reason,\n    hoursSinceDelivery,\n    daysSinceDelivery\n  }\n}];"
+      }
+    },
+    {
+      "id": "l20-mysql-get-evidence",
+      "name": "MySQL · Lấy bằng chứng ảnh (Luật 6)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        820,
+        280
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  COALESCE(\n    NULLIF(TRIM($1), ''),\n    (SELECT a.url FROM attachments a WHERE $2 > 0 AND a.ticket_id = $3 AND (a.mime_type LIKE 'image/%' OR a.url REGEXP '\\\\.(png|jpg|jpeg|webp)$') ORDER BY a.id DESC LIMIT 1)\n  ) AS evidence_url,\n  (SELECT COUNT(*) FROM refunds r2\n   WHERE $4 <> '' AND r2.evidence_url = $5 AND ($6 = 0 OR r2.id <> $7)) AS same_url_other_cases;",
+        "options": {
+          "queryReplacement": "={{ [$('Code · Ngữ cảnh bản ghi').item.json.evidence_url, $('Code · Ngữ cảnh bản ghi').item.json.ticket_id || 0, $('Code · Ngữ cảnh bản ghi').item.json.ticket_id || 0, $('Code · Ngữ cảnh bản ghi').item.json.evidence_url, $('Code · Ngữ cảnh bản ghi').item.json.evidence_url, $('Code · Ngữ cảnh bản ghi').item.json.refund_id || 0, $('Code · Ngữ cảnh bản ghi').item.json.refund_id || 0] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-if-has-evidence-url",
+      "name": "IF · Có ảnh bằng chứng?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1040,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-ev-url",
+              "leftValue": "={{ /^https?:\\/\\//i.test(String($json.evidence_url || '').trim()) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l20-http-download-evidence",
+      "name": "HTTP Request · Tải ảnh bằng chứng",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        1260,
+        160
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.evidence_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 5000
+        }
+      }
+    },
+    {
+      "id": "l20-if-download-ok",
+      "name": "IF · Tải ảnh thành công?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1480,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-bin-ok",
+              "leftValue": "={{ Boolean($binary && $binary.data && !$json.error) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l20-crypto-sha256",
+      "name": "Crypto · Băm SHA-256",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1700,
+        80
+      ],
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "dataPropertyName": "evidence_sha256",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "l20-mysql-check-hash",
+      "name": "MySQL · So trùng hash SHA-256",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        1920,
+        80
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*) AS dup_hash_count\nFROM audit_logs a\nWHERE a.workflow = 'L20_Evidence_Hash'\n  AND JSON_UNQUOTE(JSON_EXTRACT(a.detail, '$.sha256')) = $1\n  AND JSON_UNQUOTE(JSON_EXTRACT(a.detail, '$.caseCode')) <> $2;",
+        "options": {
+          "queryReplacement": "={{ [$json.evidence_sha256, $('Code · Ngữ cảnh bản ghi').item.json.case_code] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-mysql-save-hash",
+      "name": "MySQL · Lưu hash bằng chứng",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        2140,
+        80
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit_logs (workflow, entity_type, entity_id, action, actor, detail, created_at, updated_at)\nVALUES ('L20_Evidence_Hash', $1, $2, 'SHA256_HASHED', 'SYSTEM',\n        JSON_OBJECT('caseCode', $3, 'sha256', $4, 'url', $5),\n        NOW(6), NOW(6));",
+        "options": {
+          "queryReplacement": "={{ [$('Code · Ngữ cảnh bản ghi').item.json.case_type, $('Code · Ngữ cảnh bản ghi').item.json.refund_id || $('Code · Ngữ cảnh bản ghi').item.json.warranty_case_id || $('Code · Ngữ cảnh bản ghi').item.json.customer_id, $('Code · Ngữ cảnh bản ghi').item.json.case_code, $('Crypto · Băm SHA-256').item.json.evidence_sha256, $('MySQL · Lấy bằng chứng ảnh (Luật 6)').item.json.evidence_url] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-code-calc-score",
+      "name": "Code · Tính risk_score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2380,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Code · Ngữ cảnh bản ghi').item.json;\nconst th = ctx.thresholds;\nconst r1 = $('MySQL · Luật 1 (Hoàn >= 3 lần / 90 ngày)').item.json || {};\nconst r2 = $('MySQL · Luật 2 (Tỷ lệ hoàn > 40%)').item.json || {};\nconst r3 = $('MySQL · Luật 3 (Trùng serial / 30 ngày)').item.json || {};\nconst r4 = $('MySQL · Luật 4 (Dùng chung SĐT / Email / TK)').item.json || {};\nconst r5 = $('Code · Luật 5 (Thời điểm bất thường)').item.json || {};\nconst ev = $('MySQL · Lấy bằng chứng ảnh (Luật 6)').item.json || {};\n\nlet dupHashCount = 0;\nlet sha256Hex = null;\nconst prevOut = $input.first()?.json || {};\nif (prevOut.success === true) {\n  try {\n    sha256Hex = $('Crypto · Băm SHA-256').item?.json?.evidence_sha256 || null;\n    dupHashCount = Number($('MySQL · So trùng hash SHA-256').item?.json?.dup_hash_count || 0);\n  } catch (e) {}\n}\n\nconst triggeredRules = [];\n\n// Luật 1: >= 3 lần hoàn tiền trong 90 ngày -> +30\nconst refundCount90d = Number(r1.refund_count_90d || 0);\nif (refundCount90d >= th.RULE_1_MIN_REFUNDS_90D) {\n  triggeredRules.push({\n    ruleCode: 'RULE_1_REFUND_FREQ_90D',\n    score: th.RULE_1_SCORE,\n    detail: { refundCount90d, threshold: th.RULE_1_MIN_REFUNDS_90D, note: `${refundCount90d} lần hoàn tiền trong 90 ngày` }\n  });\n}\n\n// Luật 2: tỷ lệ hoàn / tổng đơn > 40% -> +20\nconst totalOrders = Number(r2.total_orders || 0);\nconst refundedOrders = Number(r2.refunded_orders || 0);\nconst refundRatioPct = totalOrders > 0 ? Number(((refundedOrders / totalOrders) * 100).toFixed(1)) : 0;\nif (totalOrders > 0 && refundRatioPct > th.RULE_2_RATIO_PERCENT) {\n  triggeredRules.push({\n    ruleCode: 'RULE_2_REFUND_RATIO_40',\n    score: th.RULE_2_SCORE,\n    detail: { refundedOrders, totalOrders, refundRatioPct, thresholdPct: th.RULE_2_RATIO_PERCENT }\n  });\n}\n\n// Luật 3: trùng serial nhiều khách / nhiều case trong 30 ngày -> +40\nconst distinctCustSerial = Number(r3.distinct_customers || 0);\nconst totalCasesSerial30d = Number(r3.total_cases_30d || 0);\nif (ctx.serial_number && (distinctCustSerial >= 2 || totalCasesSerial30d >= 2)) {\n  triggeredRules.push({\n    ruleCode: 'RULE_3_DUPLICATE_SERIAL_30D',\n    score: th.RULE_3_SCORE,\n    detail: { serialNumber: ctx.serial_number, distinctCustomers: distinctCustSerial, totalCases30d: totalCasesSerial30d }\n  });\n}\n\n// Luật 4: nhiều khách dùng chung SĐT / Email / TK nhận hoàn -> +30\nconst sharedContact = Number(r4.shared_contact_customers || 0);\nconst sharedPayment = Number(r4.shared_payment_customers || 0);\nif (sharedContact >= 2 || sharedPayment >= 2) {\n  triggeredRules.push({\n    ruleCode: 'RULE_4_SHARED_CONTACT_OR_ACCOUNT',\n    score: th.RULE_4_SCORE,\n    detail: { sharedContactCustomers: sharedContact, sharedPaymentCustomers: sharedPayment }\n  });\n}\n\n// Luật 5: hoàn quá sớm (< 1h) hoặc sát hạn 7 ngày -> +10\nif (r5.rule5Triggered) {\n  triggeredRules.push({\n    ruleCode: 'RULE_5_TIMING_ANOMALY',\n    score: th.RULE_5_SCORE,\n    detail: { reason: r5.rule5Reason, hoursSinceDelivery: r5.hoursSinceDelivery, daysSinceDelivery: r5.daysSinceDelivery }\n  });\n}\n\n// Luật 6: ảnh bằng chứng trùng hash SHA-256 hoặc trùng URL giữa các case -> +40\nconst sameUrlOtherCases = Number(ev.same_url_other_cases || 0);\nif (dupHashCount > 0 || sameUrlOtherCases > 0) {\n  triggeredRules.push({\n    ruleCode: 'RULE_6_DUPLICATE_EVIDENCE',\n    score: th.RULE_6_SCORE,\n    detail: { sha256: sha256Hex, dupHashCount, sameUrlOtherCases, evidenceUrl: ev.evidence_url || null }\n  });\n}\n\nconst rawScore = triggeredRules.reduce((s, r) => s + Number(r.score || 0), 0);\nconst riskScore = Math.min(100, rawScore);\n\nlet riskLevel = 'LOW';\nif (riskScore >= th.HIGH_THRESHOLD) {\n  riskLevel = 'HIGH';\n} else if (riskScore >= th.MEDIUM_THRESHOLD) {\n  riskLevel = 'MEDIUM';\n}\n\nconst fraudFlag = riskScore >= th.MEDIUM_THRESHOLD;\nconst amount = Number(ctx.amount || 0);\nlet requiredApprovalLevel = amount <= 500000 ? 'AUTO' : (amount <= 5000000 ? 'TEAM_LEAD' : 'MANAGER');\nif (fraudFlag) {\n  requiredApprovalLevel = 'MANAGER';\n}\n\nreturn [{\n  json: {\n    case_type: ctx.case_type,\n    case_code: ctx.case_code,\n    refund_id: ctx.refund_id,\n    warranty_case_id: ctx.warranty_case_id,\n    ticket_id: ctx.ticket_id,\n    order_id: ctx.order_id,\n    customer_id: ctx.customer_id,\n    customer_name: ctx.customer_name,\n    amount,\n    serial_number: ctx.serial_number,\n    risk_score: riskScore,\n    risk_level: riskLevel,\n    fraud_flag: fraudFlag,\n    required_approval_level: requiredApprovalLevel,\n    triggered_rules: triggeredRules,\n    signal_count: triggeredRules.length,\n    thresholds: th\n  }\n}];"
+      }
+    },
+    {
+      "id": "l20-if-medium-or-high",
+      "name": "IF · risk_score ≥ 40?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2620,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-ge-40",
+              "leftValue": "={{ Number($json.risk_score || 0) >= Number($json.thresholds?.MEDIUM_THRESHOLD || 40) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l20-mysql-audit-low",
+      "name": "MySQL · Ghi audit_logs (LOW)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        2880,
+        480
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit_logs (workflow, entity_type, entity_id, action, actor, detail, created_at, updated_at)\nVALUES ('L20_Fraud_Abuse_Detection', $1, $2, 'FRAUD_CHECK_LOW', 'AI_L20',\n        JSON_OBJECT('caseCode', $3, 'riskScore', $4, 'riskLevel', 'LOW', 'rules', $5),\n        NOW(6), NOW(6));",
+        "options": {
+          "queryReplacement": "={{ [$json.case_type, $json.refund_id || $json.warranty_case_id || $json.customer_id, $json.case_code, $json.risk_score, JSON.stringify($json.triggered_rules || [])] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-ai-agent-explain",
+      "name": "AI Agent · Giải thích tín hiệu",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "onError": "continueRegularOutput",
+      "position": [
+        2880,
+        140
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Bạn là Trợ lý Kiểm soát Rủi ro VKU Store.\nHệ thống luật chấm điểm vừa phát hiện các tín hiệu bất thường sau cho yêu cầu {{ $json.case_code }} ({{ $json.case_type }}):\n- Khách hàng: {{ $json.customer_name }} (ID: {{ $json.customer_id }})\n- Điểm rủi ro: {{ $json.risk_score }}/100 (Mức: {{ $json.risk_level }})\n- Các luật kích hoạt: {{ JSON.stringify($json.triggered_rules) }}\n\nQUY TẮC BẮT BUỘC:\n1. CHỈ tóm tắt khách quan các tín hiệu đã phát hiện và gợi ý nhân viên kiểm tra thêm những gì.\n2. TUYỆT ĐỐI KHÔNG kết luận khách hàng gian lận hay đề xuất tự động từ chối.\n3. Trả về đúng JSON qua Structured Output Parser gồm: explanation, checks_recommended[], appeal_note.",
+        "hasOutputParser": true
+      }
+    },
+    {
+      "id": "l20-gemini-explain",
+      "name": "Google Gemini Chat Model · Giải thích",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        2820,
+        340
+      ],
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "cX7fnfdkzS2VbNj4",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "l20-structured-parser",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        2980,
+        340
+      ],
+      "parameters": {
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"explanation\": \"Yêu cầu có các tín hiệu cần kiểm tra thêm: tần suất hoàn tiền cao trong 90 ngày và trùng serial với giao dịch khác.\",\n  \"checks_recommended\": [\n    \"Đối chiếu ảnh serial thực tế trên tem sản phẩm\",\n    \"Xác minh lịch sử giao nhận của các đơn hoàn gần đây\"\n  ],\n  \"appeal_note\": \"Chỉ gắn cờ chuyển cấp quản lý xem xét, chưa kết luận từ chối.\"\n}"
+      }
+    },
+    {
+      "id": "l20-code-prep-signals",
+      "name": "Code · Chuẩn bị lưu fraud_signals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3140,
+        140
+      ],
+      "parameters": {
+        "jsCode": "const scoreData = $('Code · Tính risk_score').item.json;\nconst aiRaw = $input.first()?.json || {};\n\nlet parsed = null;\ntry {\n  if (aiRaw.output && typeof aiRaw.output === 'object') parsed = aiRaw.output;\n  else if (typeof aiRaw.output === 'string') parsed = JSON.parse(aiRaw.output);\n  else if (aiRaw.explanation) parsed = aiRaw;\n} catch (e) {}\n\nif (!parsed) {\n  const ruleNames = (scoreData.triggered_rules || []).map(r => r.ruleCode).join(', ');\n  parsed = {\n    explanation: `Phát hiện ${scoreData.signal_count} tín hiệu cần kiểm tra (${ruleNames}), tổng điểm ${scoreData.risk_score}/100 (${scoreData.risk_level}).`,\n    checks_recommended: ['Kiểm tra đối chiếu hóa đơn/serial gốc và trao đổi xác nhận lại với khách hàng trước khi quyết định duyệt.'],\n    appeal_note: 'Hệ thống chỉ đặt cờ cảnh báo, quyết định cuối cùng do quản lý thực hiện.'\n  };\n}\n\nconst signals = (scoreData.triggered_rules || []).map(r => ({\n  ruleCode: r.ruleCode,\n  score: r.score,\n  status: 'OPEN',\n  detail: {\n    ...(r.detail || {}),\n    ai_explanation: parsed.explanation,\n    checks_recommended: parsed.checks_recommended\n  }\n}));\n\nreturn [{\n  json: {\n    ...scoreData,\n    ai_explanation: parsed.explanation,\n    checks_recommended: parsed.checks_recommended || [],\n    signals\n  }\n}];"
+      }
+    },
+    {
+      "id": "l20-http-insert-signals",
+      "name": "MySQL / API · Insert fraud_signals & fraud_flag",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3380,
+        140
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://172.17.0.1:8080/api/n8n/fraud-signals",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customerId: $json.customer_id, refundId: $json.refund_id, warrantyCaseId: $json.warranty_case_id, setFraudFlag: $json.fraud_flag, elevateToManager: $json.fraud_flag, signals: $json.signals }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Fa83jHlEDyP8CWMx",
+          "name": "Backend X-API-Key"
+        }
+      }
+    },
+    {
+      "id": "l20-if-high",
+      "name": "IF · HIGH?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3620,
+        140
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-high",
+              "leftValue": "={{ $('Code · Chuẩn bị lưu fraud_signals').item.json.risk_level === 'HIGH' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l20-mysql-lock-ai",
+      "name": "MySQL · Khóa AI & human review",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        3860,
+        20
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tickets\nSET ai_locked = 1, need_human_review = 1, risk_score = GREATEST(COALESCE(risk_score, 0), $1), updated_at = NOW(6)\nWHERE id = $2 AND $3 > 0;",
+        "options": {
+          "queryReplacement": "={{ [$('Code · Chuẩn bị lưu fraud_signals').item.json.risk_score, $('Code · Chuẩn bị lưu fraud_signals').item.json.ticket_id || 0, $('Code · Chuẩn bị lưu fraud_signals').item.json.ticket_id || 0] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-if-has-ticket-for-sub",
+      "name": "IF · Có ticket_id để gọi L14 & L19?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4080,
+        20
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-has-tid",
+              "leftValue": "={{ Number($('Code · Chuẩn bị lưu fraud_signals').item.json.ticket_id || 0) > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l20-exec-l14",
+      "name": "Execute Workflow · L14 (MANAGER)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        4320,
+        -60
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "hHIilSAj9GlcmfvV"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Code · Chuẩn bị lưu fraud_signals').item.json.ticket_id }}",
+            "force_level": "MANAGER",
+            "reason": "FRAUD_SUSPECTED"
+          }
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "id": "l20-exec-l19",
+      "name": "Execute Workflow · L19 (Tóm tắt)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        4540,
+        -60
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "FUbgeYeKibvtPRNq"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Code · Chuẩn bị lưu fraud_signals').item.json.ticket_id }}",
+            "reason": "FRAUD_SUSPECTED"
+          }
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "id": "l20-telegram-alert",
+      "name": "Telegram · Send Message (Cảnh báo kiểm soát)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        4780,
+        140
+      ],
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "7919420845",
+        "text": "=🚩 [L20 CẢNH BÁO RỦI RO {{ $('Code · Chuẩn bị lưu fraud_signals').item.json.risk_level }} - {{ $('Code · Chuẩn bị lưu fraud_signals').item.json.risk_score }}/100]\n\n- Case: {{ $('Code · Chuẩn bị lưu fraud_signals').item.json.case_code }} ({{ $('Code · Chuẩn bị lưu fraud_signals').item.json.case_type }})\n- Khách hàng: {{ $('Code · Chuẩn bị lưu fraud_signals').item.json.customer_name }} (ID: {{ $('Code · Chuẩn bị lưu fraud_signals').item.json.customer_id }})\n- Cấp duyệt yêu cầu: {{ $('Code · Chuẩn bị lưu fraud_signals').item.json.required_approval_level }}\n- Luật kích hoạt: {{ ($('Code · Chuẩn bị lưu fraud_signals').item.json.triggered_rules || []).map(r => r.ruleCode + ' (+' + r.score + ')').join(', ') }}\n- Giải thích AI: {{ $('Code · Chuẩn bị lưu fraud_signals').item.json.ai_explanation }}\n- Gợi ý kiểm tra: {{ ($('Code · Chuẩn bị lưu fraud_signals').item.json.checks_recommended || []).join(' | ') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "VCo7LBLtexut3AfT",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "l20-mysql-mark-checked",
+      "name": "MySQL · Cập nhật fraud_check_at",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        5040,
+        280
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE refunds SET fraud_check_at = NOW(6), updated_at = NOW(6) WHERE $1 = 'REFUND' AND id = $2;",
+        "options": {
+          "queryReplacement": "={{ [$('Code · Tính risk_score').item.json.case_type, $('Code · Tính risk_score').item.json.refund_id || 0] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-mysql-mark-checked-wc",
+      "name": "MySQL · Cập nhật fraud_check_at (warranty)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        5260,
+        280
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE warranty_cases SET fraud_check_at = NOW(6), updated_at = NOW(6) WHERE $1 = 'WARRANTY' AND id = $2;",
+        "options": {
+          "queryReplacement": "={{ [$('Code · Tính risk_score').item.json.case_type, $('Code · Tính risk_score').item.json.warranty_case_id || 0] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l20-code-aggregate-result",
+      "name": "Code · Tổng hợp kết quả",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -460,
+        -80
+      ],
+      "parameters": {
+        "jsCode": "const params = $('Code · Ngưỡng điểm & Tham số đầu vào').first().json;\nconst results = [];\n\nfor (let r = 0; ; r++) {\n  let items;\n  try {\n    items = $('Code · Tính risk_score').all(0, r);\n  } catch (e) {\n    break;\n  }\n  if (!items || items.length === 0) break;\n  for (const it of items) results.push(it.json);\n}\n\nconst primary = results[0] || {\n  risk_score: 0,\n  risk_level: 'LOW',\n  fraud_flag: false,\n  required_approval_level: 'AUTO',\n  triggered_rules: []\n};\n\nlet aiExplanation = null;\ntry {\n  if ($('Code · Chuẩn bị lưu fraud_signals').isExecuted) {\n    aiExplanation = $('Code · Chuẩn bị lưu fraud_signals').first()?.json?.ai_explanation || null;\n  }\n} catch (e) {}\n\nreturn [{\n  json: {\n    mode: params.mode,\n    scanned_count: results.length,\n    risk_score: primary.risk_score,\n    risk_level: primary.risk_level,\n    fraud_flag: Boolean(primary.fraud_flag),\n    required_approval_level: primary.required_approval_level,\n    triggered_rules: primary.triggered_rules || [],\n    ai_explanation: aiExplanation,\n    results\n  }\n}];"
+      }
+    },
+    {
+      "id": "l20-set-return",
+      "name": "Edit Fields · Trả kết quả (chế độ single)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -220,
+        -80
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r-1",
+              "name": "risk_score",
+              "value": "={{ $json.risk_score }}",
+              "type": "number"
+            },
+            {
+              "id": "r-2",
+              "name": "risk_level",
+              "value": "={{ $json.risk_level }}",
+              "type": "string"
+            },
+            {
+              "id": "r-3",
+              "name": "fraud_flag",
+              "value": "={{ $json.fraud_flag }}",
+              "type": "boolean"
+            },
+            {
+              "id": "r-4",
+              "name": "required_approval_level",
+              "value": "={{ $json.required_approval_level }}",
+              "type": "string"
+            },
+            {
+              "id": "r-5",
+              "name": "triggered_rules",
+              "value": "={{ $json.triggered_rules }}",
+              "type": "array"
+            },
+            {
+              "id": "r-6",
+              "name": "ai_explanation",
+              "value": "={{ $json.ai_explanation }}",
+              "type": "string"
+            },
+            {
+              "id": "r-7",
+              "name": "scanned_count",
+              "value": "={{ $json.scanned_count }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger · Mỗi 30 phút": {
+      "main": [
+        [
+          {
+            "node": "Code · Ngưỡng điểm & Tham số đầu vào",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code · Ngưỡng điểm & Tham số đầu vào",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook · fraud-check": {
+      "main": [
+        [
+          {
+            "node": "Code · Ngưỡng điểm & Tham số đầu vào",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Ngưỡng điểm & Tham số đầu vào": {
+      "main": [
+        [
+          {
+            "node": "Switch · batch hoặc single",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch · batch hoặc single": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Lấy bản ghi single",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL · Lấy bản ghi cần quét",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Lấy bản ghi single": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn hóa danh sách cần quét",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Lấy bản ghi cần quét": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn hóa danh sách cần quét",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Chuẩn hóa danh sách cần quét": {
+      "main": [
+        [
+          {
+            "node": "IF · Có bản ghi cần quét?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · Có bản ghi cần quét?": {
+      "main": [
+        [
+          {
+            "node": "Code · Tách từng bản ghi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields · Không có bản ghi mới",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Tách từng bản ghi": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Code · Tổng hợp kết quả",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Ngữ cảnh bản ghi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Ngữ cảnh bản ghi": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Luật 1 (Hoàn >= 3 lần / 90 ngày)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Luật 1 (Hoàn >= 3 lần / 90 ngày)": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Luật 2 (Tỷ lệ hoàn > 40%)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Luật 2 (Tỷ lệ hoàn > 40%)": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Luật 3 (Trùng serial / 30 ngày)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Luật 3 (Trùng serial / 30 ngày)": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Luật 4 (Dùng chung SĐT / Email / TK)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Luật 4 (Dùng chung SĐT / Email / TK)": {
+      "main": [
+        [
+          {
+            "node": "Code · Luật 5 (Thời điểm bất thường)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Luật 5 (Thời điểm bất thường)": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Lấy bằng chứng ảnh (Luật 6)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Lấy bằng chứng ảnh (Luật 6)": {
+      "main": [
+        [
+          {
+            "node": "IF · Có ảnh bằng chứng?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · Có ảnh bằng chứng?": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request · Tải ảnh bằng chứng",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Tính risk_score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request · Tải ảnh bằng chứng": {
+      "main": [
+        [
+          {
+            "node": "IF · Tải ảnh thành công?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · Tải ảnh thành công?": {
+      "main": [
+        [
+          {
+            "node": "Crypto · Băm SHA-256",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Tính risk_score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crypto · Băm SHA-256": {
+      "main": [
+        [
+          {
+            "node": "MySQL · So trùng hash SHA-256",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · So trùng hash SHA-256": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Lưu hash bằng chứng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Lưu hash bằng chứng": {
+      "main": [
+        [
+          {
+            "node": "Code · Tính risk_score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Tính risk_score": {
+      "main": [
+        [
+          {
+            "node": "IF · risk_score ≥ 40?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · risk_score ≥ 40?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent · Giải thích tín hiệu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL · Ghi audit_logs (LOW)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Ghi audit_logs (LOW)": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Cập nhật fraud_check_at",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model · Giải thích": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent · Giải thích tín hiệu",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent · Giải thích tín hiệu",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent · Giải thích tín hiệu": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn bị lưu fraud_signals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Chuẩn bị lưu fraud_signals": {
+      "main": [
+        [
+          {
+            "node": "MySQL / API · Insert fraud_signals & fraud_flag",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL / API · Insert fraud_signals & fraud_flag": {
+      "main": [
+        [
+          {
+            "node": "IF · HIGH?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · HIGH?": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Khóa AI & human review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram · Send Message (Cảnh báo kiểm soát)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Khóa AI & human review": {
+      "main": [
+        [
+          {
+            "node": "IF · Có ticket_id để gọi L14 & L19?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · Có ticket_id để gọi L14 & L19?": {
+      "main": [
+        [
+          {
+            "node": "Execute Workflow · L14 (MANAGER)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram · Send Message (Cảnh báo kiểm soát)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Workflow · L14 (MANAGER)": {
+      "main": [
+        [
+          {
+            "node": "Execute Workflow · L19 (Tóm tắt)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Workflow · L19 (Tóm tắt)": {
+      "main": [
+        [
+          {
+            "node": "Telegram · Send Message (Cảnh báo kiểm soát)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram · Send Message (Cảnh báo kiểm soát)": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Cập nhật fraud_check_at",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Cập nhật fraud_check_at": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Cập nhật fraud_check_at (warranty)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Cập nhật fraud_check_at (warranty)": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Tổng hợp kết quả": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields · Trả kết quả (chế độ single)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -65,6 +65,9 @@ public class Refund extends BaseEntity {
     @Column(name = "fraud_flag", nullable = false)
     private boolean fraudFlag = false;
 
+    @Column(name = "fraud_check_at")
+    private Instant fraudCheckAt;         // Moc thoi gian da quet L20
+
     @Column(name = "payment_ref", length = 100)
     private String paymentRef;
 
