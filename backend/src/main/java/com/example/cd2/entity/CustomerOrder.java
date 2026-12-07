@@ -54,4 +54,13 @@ public class CustomerOrder extends BaseEntity {
 
     @Column(name = "tracking_code", length = 60)
     private String trackingCode;
+
+    @Column(name = "external_id", length = 100)
+    private String externalId;            // ID don hang ben he thong cua hang (L17)
+
+    @Column(length = 50)
+    private String source;                // Nguon dong bo: EXTERNAL_SHOP_API, GOOGLE_SHEETS, DEMO (L17)
+
+    @Column(name = "last_synced_at")
+    private Instant lastSyncedAt;         // Moc thoi gian dong bo gan nhat (L17)
 }
