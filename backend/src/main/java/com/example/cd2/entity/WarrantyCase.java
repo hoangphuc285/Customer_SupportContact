@@ -57,6 +57,9 @@ public class WarrantyCase extends BaseEntity {
     @Column(name = "repair_fee", precision = 15, scale = 2)
     private BigDecimal repairFee;         // sua co phi khi het han
 
+    @Column(name = "fraud_check_at")
+    private Instant fraudCheckAt;         // Moc thoi gian da quet L20
+
     @PrePersist
     void generateCode() {
         if (caseCode == null) {
