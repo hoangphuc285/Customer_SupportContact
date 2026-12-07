@@ -481,81 +481,9 @@ function FaqContent() {
             </div>
 
             {/* ======================================================== */}
-            {/* KHỐI HÀNH ĐỘNG NHANH: CHỌN & GỬI BẢO HÀNH / ĐỔI TRẢ / KHIẾU NẠI */}
+            {/* BANNER HÀNH ĐỘNG NGỮ CẢNH KHI CHỌN 1 DANH MỤC CỤ THỂ */}
             {/* ======================================================== */}
-            {selectedCategory === 'ALL' ? (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {/* NÚT BẢO HÀNH */}
-                    <div 
-                        onClick={() => handleOpenModal('WARRANTY')}
-                        className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/90 hover:border-amber-400 hover:shadow-md transition cursor-pointer flex items-center justify-between group"
-                    >
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-amber-500/30">
-                                <Shield size={20} />
-                            </div>
-                            <div>
-                                <h4 className="font-bold text-xs sm:text-sm text-amber-950 group-hover:text-amber-800 transition">
-                                    Bảo Hành Thiết Bị (L10)
-                                </h4>
-                                <p className="text-[11px] text-amber-700">
-                                    Tiếp nhận sửa chữa theo số Serial
-                                </p>
-                            </div>
-                        </div>
-                        <span className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold text-xs shadow-xs group-hover:bg-amber-700 transition shrink-0 ml-2">
-                            Gửi Phiếu
-                        </span>
-                    </div>
-
-                    {/* NÚT ĐỔI TRẢ */}
-                    <div 
-                        onClick={() => handleOpenModal('REFUND')}
-                        className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200/90 hover:border-blue-400 hover:shadow-md transition cursor-pointer flex items-center justify-between group"
-                    >
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-600/30">
-                                <RotateCcw size={20} />
-                            </div>
-                            <div>
-                                <h4 className="font-bold text-xs sm:text-sm text-blue-950 group-hover:text-blue-800 transition">
-                                    Đổi Trả & Hoàn Tiền (L09)
-                                </h4>
-                                <p className="text-[11px] text-blue-700">
-                                    Chính sách 7 ngày, thẩm định tự động
-                                </p>
-                            </div>
-                        </div>
-                        <span className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold text-xs shadow-xs group-hover:bg-blue-700 transition shrink-0 ml-2">
-                            Gửi Đổi Trả
-                        </span>
-                    </div>
-
-                    {/* NÚT KHIẾU NẠI */}
-                    <div 
-                        onClick={() => handleOpenModal('COMPLAINT')}
-                        className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200/90 hover:border-rose-400 hover:shadow-md transition cursor-pointer flex items-center justify-between group"
-                    >
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-rose-600/30">
-                                <AlertTriangle size={20} />
-                            </div>
-                            <div>
-                                <h4 className="font-bold text-xs sm:text-sm text-rose-950 group-hover:text-rose-800 transition">
-                                    Khiếu Nại Dịch Vụ (L08)
-                                </h4>
-                                <p className="text-[11px] text-rose-700">
-                                    Chuyển Ban Quản Trị, cam kết SLA
-                                </p>
-                            </div>
-                        </div>
-                        <span className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-xs shadow-xs group-hover:bg-rose-700 transition shrink-0 ml-2">
-                            Gửi Khiếu Nại
-                        </span>
-                    </div>
-                </div>
-            ) : (
-                /* BANNER HÀNH ĐỘNG NGỮ CẢNH KHI CHỌN 1 DANH MỤC CỤ THỂ */
+            {selectedCategory !== 'ALL' && (
                 <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
                     <div className="space-y-1 text-center sm:text-left">
                         <div className="inline-flex items-center gap-1.5 text-xs text-indigo-300 font-bold">

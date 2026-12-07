@@ -1,0 +1,935 @@
+{
+  "name": "Luồng 19: L19_Summary_Agent_Assist – Tóm tắt hội thoại và trợ lý cho nhân viên",
+  "nodes": [
+    {
+      "id": "l19-exec-trigger",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -2200,
+        280
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "l19-webhook-trigger",
+      "name": "Webhook · ai-assist",
+      "webhookId": "ai-assist",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -2200,
+        100
+      ],
+      "parameters": {
+        "path": "ai-assist",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "responseData": "allEntries",
+        "options": {}
+      }
+    },
+    {
+      "id": "l19-code-params",
+      "name": "Code · Nhận tham số",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1960,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const raw = $input.first()?.json || {};\nconst data = raw.body || raw;\n\nconst rawTicketId = data.ticket_id ?? data.ticketId ?? data.id;\nconst ticketId = Number(rawTicketId);\nif (!rawTicketId || !Number.isInteger(ticketId) || ticketId <= 0) {\n  throw new Error('L19_Summary_Agent_Assist: Thiếu hoặc sai ticket_id hợp lệ');\n}\n\nconst reason = String(data.reason || 'MANUAL_ASSIST').trim().toUpperCase();\nconst focus = String(data.focus || '').trim();\nconst forceRefresh = Boolean(data.force_refresh ?? data.forceRefresh ?? false);\n\nreturn [{\n  json: {\n    ticket_id: ticketId,\n    reason,\n    focus,\n    force_refresh: forceRefresh\n  }\n}];"
+      }
+    },
+    {
+      "id": "l19-mysql-ticket-customer",
+      "name": "MySQL · Lấy ticket và khách",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        -1720,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT t.id AS ticket_id, t.ticket_code, t.customer_id, t.assignee_id, t.status, t.priority,\n       t.intent, t.sentiment, t.urgency, t.category, t.channel, t.language, t.risk_score, t.subject,\n       c.full_name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,\n       c.vip + 0 AS customer_vip, c.preferred_language,\n       s.full_name AS assignee_name, s.telegram_chat_id AS assignee_telegram_id,\n       (SELECT COUNT(*) FROM tickets t2 WHERE t2.customer_id = t.customer_id AND t2.created_at >= NOW() - INTERVAL 90 DAY) AS contact_count_90d,\n       (SELECT ROUND(AVG(t3.csat_score), 2) FROM tickets t3 WHERE t3.customer_id = t.customer_id AND t3.csat_score IS NOT NULL) AS avg_csat,\n       (SELECT GROUP_CONCAT(CONCAT(t4.ticket_code, ':', t4.csat_score) ORDER BY t4.updated_at DESC SEPARATOR ', ') FROM tickets t4 WHERE t4.customer_id = t.customer_id AND t4.csat_score IS NOT NULL) AS past_csat_scores,\n       (SELECT COUNT(*) FROM messages m WHERE m.ticket_id = t.id) AS current_message_count,\n       n.id AS cached_note_id,\n       n.summary AS cached_summary,\n       n.sentiment_trend AS cached_sentiment_trend,\n       n.next_actions AS cached_next_actions,\n       n.drafts AS cached_drafts,\n       n.risks AS cached_risks,\n       n.policy_refs AS cached_policy_refs,\n       n.message_count AS cached_message_count,\n       n.manual_check_required + 0 AS cached_manual_check\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nLEFT JOIN staff s ON t.assignee_id = s.id\nLEFT JOIN ticket_ai_notes n ON n.id = (\n  SELECT n2.id FROM ticket_ai_notes n2 WHERE n2.ticket_id = t.id ORDER BY n2.created_at DESC, n2.id DESC LIMIT 1\n)\nWHERE t.id = $1\nLIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [$json.ticket_id] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l19-if-ticket-exists",
+      "name": "IF · Ticket tồn tại?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1480,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-ticket-exists",
+              "leftValue": "={{ Boolean($json.ticket_id) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l19-set-not-found",
+      "name": "Edit Fields · Không tìm thấy ticket",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1240,
+        440
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "nf-1",
+              "name": "exists",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "nf-2",
+              "name": "ticketId",
+              "value": "={{ $('Code · Nhận tham số').first().json.ticket_id }}",
+              "type": "number"
+            },
+            {
+              "id": "nf-3",
+              "name": "error",
+              "value": "TICKET_NOT_FOUND",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l19-mysql-messages",
+      "name": "MySQL · Lấy hội thoại",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        -1240,
+        160
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, sender_type, COALESCE(NULLIF(TRIM(content_translated), ''), content_original) AS content, language, created_at\nFROM messages\nWHERE ticket_id = $1\nORDER BY created_at DESC, id DESC\nLIMIT 30;",
+        "options": {
+          "queryReplacement": "={{ [$json.ticket_id] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l19-mysql-related",
+      "name": "MySQL · Lấy dữ liệu liên quan",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        -1000,
+        160
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  (SELECT JSON_OBJECT('refund_code', r.refund_code, 'status', r.status, 'amount', r.amount, 'reason', r.reason, 'fraud_flag', r.fraud_flag + 0, 'approval_level', r.approval_level)\n   FROM refunds r WHERE r.ticket_id = $1 ORDER BY r.id DESC LIMIT 1) AS latest_refund,\n  (SELECT JSON_OBJECT('complaint_code', cmp.complaint_code, 'type', cmp.type, 'severity', cmp.severity, 'status', cmp.status, 'description', cmp.description, 'resolution', cmp.resolution)\n   FROM complaints cmp WHERE cmp.ticket_id = $2 ORDER BY cmp.id DESC LIMIT 1) AS latest_complaint,\n  (SELECT JSON_OBJECT('case_code', wc.case_code, 'status', wc.status, 'fault_type', wc.fault_type, 'resolution_type', wc.resolution_type, 'repair_fee', wc.repair_fee, 'issue_description', wc.issue_description)\n   FROM warranty_cases wc WHERE wc.ticket_id = $3 ORDER BY wc.id DESC LIMIT 1) AS latest_warranty_case,\n  (SELECT JSON_ARRAYAGG(JSON_OBJECT('order_code', o2.order_code, 'status', o2.status, 'total_amount', o2.total_amount, 'ordered_at', DATE_FORMAT(o2.ordered_at, '%Y-%m-%d'), 'delivered_at', DATE_FORMAT(o2.delivered_at, '%Y-%m-%d'), 'tracking_code', o2.tracking_code))\n   FROM (SELECT o.order_code, o.status, o.total_amount, o.ordered_at, o.delivered_at, o.tracking_code\n         FROM orders o WHERE o.customer_id = $4 ORDER BY o.ordered_at DESC LIMIT 3) o2) AS recent_orders;",
+        "options": {
+          "queryReplacement": "={{ [$('MySQL · Lấy ticket và khách').first().json.ticket_id, $('MySQL · Lấy ticket và khách').first().json.ticket_id, $('MySQL · Lấy ticket và khách').first().json.ticket_id, $('MySQL · Lấy ticket và khách').first().json.customer_id] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l19-if-changed",
+      "name": "IF · Có thay đổi từ lần tóm tắt trước?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -760,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-changed",
+              "leftValue": "={{ Boolean(!$('MySQL · Lấy ticket và khách').first().json.cached_note_id || Number($('MySQL · Lấy ticket và khách').first().json.current_message_count || 0) !== Number($('MySQL · Lấy ticket và khách').first().json.cached_message_count || 0) || $('Code · Nhận tham số').first().json.force_refresh) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l19-code-cache-hit",
+      "name": "Code · Trả bản ghi nhớ cache",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        420
+      ],
+      "parameters": {
+        "jsCode": "const params = $('Code · Nhận tham số').first().json;\nconst t = $('MySQL · Lấy ticket và khách').first().json;\n\nfunction parseArr(v) {\n  if (Array.isArray(v)) return v;\n  if (typeof v === 'string' && v.trim()) {\n    try {\n      const p = JSON.parse(v);\n      return Array.isArray(p) ? p : [];\n    } catch (e) {}\n  }\n  return [];\n}\n\nreturn [{\n  json: {\n    ticketId: t.ticket_id,\n    ticketCode: t.ticket_code,\n    reason: params.reason,\n    assignee_name: t.assignee_name || 'Chuyên viên CSKH',\n    assignee_telegram_id: t.assignee_telegram_id || null,\n    summary: t.cached_summary || '',\n    sentiment_trend: t.cached_sentiment_trend || 'NEUTRAL',\n    next_actions: parseArr(t.cached_next_actions),\n    drafts: parseArr(t.cached_drafts),\n    risks: parseArr(t.cached_risks),\n    policy_refs: parseArr(t.cached_policy_refs),\n    message_count: Number(t.cached_message_count || t.current_message_count || 0),\n    manual_check_required: Number(t.cached_manual_check || 0) === 1,\n    cached: true\n  }\n}];"
+      }
+    },
+    {
+      "id": "l19-code-build-context",
+      "name": "Code · Dựng ngữ cảnh",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const params = $('Code · Nhận tham số').first().json;\nconst t = $('MySQL · Lấy ticket và khách').first().json;\nconst msgItems = $('MySQL · Lấy hội thoại').all();\nconst related = $('MySQL · Lấy dữ liệu liên quan').first()?.json || {};\n\nfunction maskSensitive(text) {\n  if (!text) return '';\n  return String(text)\n    // Che số thẻ ngân hàng (13-19 chữ số có thể có khoảng trắng hoặc gạch nối)\n    .replace(/\\b(?:\\d[ -]?){13,19}\\b/g, '[ĐÃ CHE SỐ THẺ]')\n    // Che số CCCD/CMND (9 hoặc 12 chữ số đứng độc lập)\n    .replace(/\\b\\d{12}\\b/g, '[ĐÃ CHE CCCD]')\n    .replace(/\\b\\d{9}\\b/g, '[ĐÃ CHE CMND]');\n}\n\nconst rawMsgs = msgItems\n  .map(i => i.json)\n  .filter(m => m && (m.content || m.id))\n  .sort((a, b) => {\n    const da = new Date(a.created_at || 0).getTime();\n    const db = new Date(b.created_at || 0).getTime();\n    return da !== db ? da - db : Number(a.id || 0) - Number(b.id || 0);\n  });\n\nconst transcriptLines = rawMsgs.map(m => {\n  const timeStr = m.created_at ? new Date(m.created_at).toISOString().slice(0, 16).replace('T', ' ') : '';\n  return `[${timeStr}] ${m.sender_type || 'USER'}: ${maskSensitive(m.content || '')}`;\n});\n\nlet transcript = transcriptLines.join('\\n');\nif (transcript.length > 4500) {\n  transcript = '... (đã rút gọn phần cũ) ...\\n' + transcript.slice(-4500);\n}\n\nconst lastCustomerMsg = [...rawMsgs].reverse().find(m => String(m.sender_type).toUpperCase() === 'CUSTOMER');\nconst qdrantQuery = [\n  t.intent || '',\n  t.category || '',\n  t.subject || '',\n  lastCustomerMsg ? maskSensitive(lastCustomerMsg.content) : '',\n  params.focus || ''\n].filter(Boolean).join(' - ').slice(0, 500) || 'chính sách hỗ trợ khách hàng đổi trả bảo hành';\n\nfunction safeJsonStr(val) {\n  if (!val) return 'Không có';\n  if (typeof val === 'string') return maskSensitive(val);\n  return maskSensitive(JSON.stringify(val));\n}\n\nconst relatedSummary = [\n  `Hoàn tiền (refunds): ${safeJsonStr(related.latest_refund)}`,\n  `Khiếu nại (complaints): ${safeJsonStr(related.latest_complaint)}`,\n  `Bảo hành (warranty_cases): ${safeJsonStr(related.latest_warranty_case)}`,\n  `Đơn hàng gần đây (orders): ${safeJsonStr(related.recent_orders)}`\n].join('\\n');\n\nconst customerProfile = [\n  `Khách hàng: ${t.customer_name || 'Khách hàng'}`,\n  `VIP: ${Number(t.customer_vip || 0) === 1 ? 'CÓ (VIP)' : 'Không'}`,\n  `Ngôn ngữ ưa thích: ${t.preferred_language || t.language || 'vi'}`,\n  `Số lần liên hệ 90 ngày: ${t.contact_count_90d || 1}`,\n  `Điểm CSAT trước đây: ${t.past_csat_scores || 'Chưa có'} (TB: ${t.avg_csat || 'N/A'})`\n].join(' | ');\n\nreturn [{\n  json: {\n    ticket_id: t.ticket_id,\n    ticket_code: t.ticket_code,\n    reason: params.reason,\n    focus: params.focus,\n    intent: t.intent || 'OTHER',\n    sentiment: t.sentiment || 'NEUTRAL',\n    urgency: t.urgency || 'MEDIUM',\n    category: t.category || '',\n    priority: t.priority || 'P3',\n    risk_score: t.risk_score ?? 0,\n    subject: maskSensitive(t.subject || ''),\n    assignee_name: t.assignee_name || 'Chuyên viên CSKH',\n    assignee_telegram_id: t.assignee_telegram_id || null,\n    message_count: Number(t.current_message_count || rawMsgs.length || 0),\n    customer_profile: customerProfile,\n    transcript: transcript || '(Chưa có tin nhắn trong hội thoại)',\n    related_summary: relatedSummary,\n    qdrant_query: qdrantQuery,\n    full_context_for_check: `${customerProfile}\\n${t.subject || ''}\\n${transcript}\\n${relatedSummary}`\n  }\n}];"
+      }
+    },
+    {
+      "id": "l19-qdrant-policy",
+      "name": "Qdrant Vector Store · Get Many",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        -220,
+        120
+      ],
+      "parameters": {
+        "mode": "load",
+        "prompt": "={{ $json.qdrant_query }}",
+        "topK": 3,
+        "includeDocumentMetadata": true,
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "vku_knowledge",
+          "mode": "list",
+          "cachedResultName": "vku_knowledge"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "qdrantApi": {
+          "id": "3ZUpZdXqGiqrrOHT",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "id": "l19-gemini-embed",
+      "name": "Embeddings Gemini (Qdrant)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        340
+      ],
+      "parameters": {
+        "modelName": "models/gemini-embedding-001"
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "cX7fnfdkzS2VbNj4",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "l19-code-merge-policy",
+      "name": "Code · Gom 3 đoạn chính sách",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Code · Dựng ngữ cảnh').first().json;\nconst chunks = $input.all();\n\nconst policyBlocks = [];\nconst policySources = new Set();\n\nfor (let i = 0; i < chunks.length; i++) {\n  const c = chunks[i]?.json || {};\n  const doc = c.document || c;\n  const text = doc.pageContent || doc.content || '';\n  const meta = doc.metadata || {};\n  if (typeof text === 'string' && text.trim().length > 10 && !c.error) {\n    const title = meta.doc_title || meta.title || meta.source || `Tài liệu chính sách #${i + 1}`;\n    policySources.add(title);\n    policyBlocks.push(`[${title}]\\n${text.trim()}`);\n  }\n}\n\nconst policyContext = policyBlocks.length > 0\n  ? policyBlocks.slice(0, 3).join('\\n---\\n')\n  : 'Chưa truy xuất được đoạn chính sách riêng từ Qdrant; chỉ bám theo dữ liệu thực tế trong ticket và không tự hứa chính sách ngoài quy định.';\n\nreturn [{\n  json: {\n    ...ctx,\n    policy_context: policyContext,\n    policy_sources: Array.from(policySources),\n    full_verification_context: `${ctx.full_context_for_check}\\n${policyContext}`\n  }\n}];"
+      }
+    },
+    {
+      "id": "l19-ai-agent-summary",
+      "name": "AI Agent · Tóm tắt",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "onError": "continueRegularOutput",
+      "position": [
+        280,
+        120
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Bạn là Trợ lý AI hỗ trợ chuyên viên CSKH VKU Store.\nHãy tóm tắt vụ việc sau trong đúng 3 đến 5 dòng súc tích, chính xác theo dữ liệu (không bịa số liệu):\n\n- Ticket: #{{ $json.ticket_code }} | Lý do chuyển: {{ $json.reason }} | Ưu tiên: {{ $json.priority }} | Intent: {{ $json.intent }} | Cảm xúc: {{ $json.sentiment }} | Risk: {{ $json.risk_score }}\n- Hồ sơ khách: {{ $json.customer_profile }}\n- Tiêu đề/Focus: {{ $json.subject }} {{ $json.focus ? '(' + $json.focus + ')' : '' }}\n- Dữ liệu nghiệp vụ liên quan:\n{{ $json.related_summary }}\n- Lịch sử hội thoại (30 tin gần nhất):\n{{ $json.transcript }}\n\nYêu cầu trình bày đủ 5 ý trong 3-5 dòng:\n1. Khách là ai (VIP / tần suất liên hệ / CSAT trước)\n2. Vấn đề chính đang gặp\n3. Đã xử lý những gì\n4. Đang chờ gì\n5. Diễn biến cảm xúc của khách hàng."
+      }
+    },
+    {
+      "id": "l19-gemini-summary",
+      "name": "Google Gemini Chat Model · Tóm tắt",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        280,
+        340
+      ],
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "cX7fnfdkzS2VbNj4",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "l19-chain-actions",
+      "name": "Basic LLM Chain · Gợi ý hướng xử lý",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "onError": "continueRegularOutput",
+      "position": [
+        540,
+        120
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Dựa trên bản tóm tắt vụ việc, dữ liệu đơn/hoàn tiền/bảo hành và 3 đoạn chính sách từ kho tri thức, hãy đề xuất Checklist các bước xử lý tiếp theo cho nhân viên CSKH.\nMỗi bước BẮT BUỘC phải trích dẫn điều khoản/tên tài liệu chính sách tương ứng (nếu không có chính sách phù hợp thì ghi rõ 'Kiểm tra quy trình nội bộ / xin duyệt cấp trên').\n\n## Tóm tắt vụ việc:\n{{ $json.output || $json.text || $('Code · Gom 3 đoạn chính sách').first().json.subject }}\n\n## Dữ liệu liên quan:\n{{ $('Code · Gom 3 đoạn chính sách').first().json.related_summary }}\n\n## Chính sách tham khảo từ Qdrant:\n{{ $('Code · Gom 3 đoạn chính sách').first().json.policy_context }}\n\nTrình bày dạng danh sách đánh số ngắn gọn (3-5 bước)."
+      }
+    },
+    {
+      "id": "l19-gemini-actions",
+      "name": "Google Gemini Chat Model · Gợi ý",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        540,
+        340
+      ],
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "cX7fnfdkzS2VbNj4",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "l19-chain-drafts",
+      "name": "Basic LLM Chain · Soạn 2 bản nháp trả lời",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "onError": "continueRegularOutput",
+      "position": [
+        820,
+        120
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Bạn là chuyên viên CSKH cấp cao của VKU Store. Dựa trên ngữ cảnh, bản tóm tắt, hướng xử lý và chính sách đã cung cấp, hãy xuất ra JSON chuẩn qua Structured Output Parser gồm:\n1. summary: bản tóm tắt 3-5 dòng hoàn chỉnh\n2. sentiment_trend: diễn biến cảm xúc (ví dụ: 'TIÊU CỰC -> Sốt ruột cần phản hồi gấp')\n3. next_actions: mảng các bước xử lý tiếp theo (mỗi phần tử kèm trích dẫn chính sách)\n4. drafts: ĐÚNG 2 bản nháp trả lời cho khách hàng:\n   - Bản 1 (type: 'SHORT'): Ngắn gọn, đi thẳng vào giải pháp, lịch sự\n   - Bản 2 (type: 'DETAILED'): Chi tiết, đồng cảm sâu sắc, giải thích rõ quy trình theo chính sách\n   TUYỆT ĐỐI KHÔNG tự bịa số tiền đền bù, voucher hay số ngày xử lý ngoài dữ liệu và chính sách bên dưới.\n5. risks: mảng các rủi ro cần lưu ý (ví dụ: nguy cơ khiếu nại, thiếu dữ liệu xác minh, cảm xúc tiêu cực...)\n6. policy_refs: mảng tên điều khoản/tài liệu chính sách đã tham chiếu.\n\n## Tóm tắt sơ bộ:\n{{ $('AI Agent · Tóm tắt').first()?.json?.output || $('AI Agent · Tóm tắt').first()?.json?.text || $('Code · Gom 3 đoạn chính sách').first().json.subject }}\n\n## Gợi ý hướng xử lý:\n{{ $json.text || $json.output || '' }}\n\n## Thông tin khách & dữ liệu đơn hàng:\n{{ $('Code · Gom 3 đoạn chính sách').first().json.customer_profile }}\n{{ $('Code · Gom 3 đoạn chính sách').first().json.related_summary }}\n\n## Hội thoại gần nhất:\n{{ $('Code · Gom 3 đoạn chính sách').first().json.transcript }}\n\n## Chính sách Qdrant:\n{{ $('Code · Gom 3 đoạn chính sách').first().json.policy_context }}",
+        "hasOutputParser": true
+      }
+    },
+    {
+      "id": "l19-gemini-drafts",
+      "name": "Google Gemini Chat Model · Soạn nháp",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        340
+      ],
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "cX7fnfdkzS2VbNj4",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "l19-structured-parser",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        940,
+        340
+      ],
+      "parameters": {
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"summary\": \"Khách VIP Nguyễn Văn An liên hệ về đơn hàng chậm giao. Đã tiếp nhận ticket và kiểm tra vận đơn. Hiện đang chờ xác nhận phương án hỗ trợ. Cảm xúc khách hàng đang sốt ruột nhưng hợp tác.\",\n  \"sentiment_trend\": \"NEGATIVE -> Cần ưu tiên phản hồi sớm\",\n  \"next_actions\": [\n    \"Bước 1: Kiểm tra trạng thái vận đơn và xác nhận với đơn vị vận chuyển (Chính sách giao hàng VKU)\",\n    \"Bước 2: Chọn 1 trong 2 bản nháp trả lời và xác nhận thời gian giao mới cho khách\"\n  ],\n  \"drafts\": [\n    {\n      \"type\": \"SHORT\",\n      \"title\": \"Bản nháp ngắn gọn\",\n      \"content\": \"Dạ VKU Store xin lỗi Quý khách vì sự bất tiện này. Chúng tôi đang kiểm tra và sẽ phản hồi thông tin cập nhật ngay trong hôm nay ạ.\"\n    },\n    {\n      \"type\": \"DETAILED\",\n      \"title\": \"Bản nháp chi tiết\",\n      \"content\": \"Kính chào Quý khách, VKU Store chân thành xin lỗi về trải nghiệm chưa trọn vẹn. Bộ phận hỗ trợ đang phối hợp kiểm tra trực tiếp trường hợp của Quý khách và sẽ cập nhật giải pháp cụ thể sớm nhất.\"\n    }\n  ],\n  \"risks\": [\n    \"Khách VIP có thể chuyển sang khiếu nại nếu chậm phản hồi\"\n  ],\n  \"policy_refs\": [\n    \"Chinh_sach_CSKH_VKU_2026.pdf\"\n  ]\n}"
+      }
+    },
+    {
+      "id": "l19-code-post-check",
+      "name": "Code · Kiểm tra hậu kỳ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Code · Gom 3 đoạn chính sách').first().json;\nconst raw = $input.first()?.json || {};\nconst agentSum = $('AI Agent · Tóm tắt').first()?.json;\nconst actionText = $('Basic LLM Chain · Gợi ý hướng xử lý').first()?.json;\n\nlet parsed = null;\ntry {\n  if (raw.output && typeof raw.output === 'object') {\n    parsed = raw.output;\n  } else if (typeof raw.output === 'string') {\n    parsed = JSON.parse(raw.output);\n  } else if (typeof raw.text === 'string') {\n    const m = raw.text.match(/\\{[\\s\\S]*\\}/);\n    if (m) parsed = JSON.parse(m[0]);\n  } else if (raw.summary) {\n    parsed = raw;\n  }\n} catch (e) {}\n\nif (!parsed || typeof parsed !== 'object') {\n  const fallbackSum = (agentSum?.output || agentSum?.text || '').trim() ||\n    `Ticket #${ctx.ticket_code} (${ctx.intent}, ưu tiên ${ctx.priority}, cảm xúc ${ctx.sentiment}). ${ctx.customer_profile}. Chủ đề: ${ctx.subject || 'Yêu cầu hỗ trợ khách hàng'}.`;\n  const fallbackAct = (actionText?.text || actionText?.output || '').trim();\n  parsed = {\n    summary: fallbackSum,\n    sentiment_trend: ctx.sentiment || 'NEUTRAL',\n    next_actions: fallbackAct ? fallbackAct.split('\\n').map(s => s.trim()).filter(Boolean).slice(0, 5) : ['Kiểm tra chi tiết hội thoại và phản hồi khách hàng theo quy trình VKU Store'],\n    drafts: [\n      {\n        type: 'SHORT',\n        title: 'Bản nháp ngắn gọn',\n        content: `Dạ VKU Store xin chào Quý khách! Chúng tôi đã tiếp nhận yêu cầu #${ctx.ticket_code} và đang kiểm tra chi tiết để hỗ trợ Quý khách nhanh nhất ạ.`\n      },\n      {\n        type: 'DETAILED',\n        title: 'Bản nháp chi tiết',\n        content: `Kính chào Quý khách, cảm ơn Quý khách đã liên hệ VKU Store về yêu cầu #${ctx.ticket_code}. Chuyên viên phụ trách đang rà soát toàn bộ thông tin liên quan và sẽ phản hồi kết quả cụ thể tới Quý khách trong thời gian sớm nhất.`\n      }\n    ],\n    risks: raw.error ? ['AI trả kết quả dự phòng do lỗi kết nối model — vui lòng kiểm tra lại nội dung trước khi gửi'] : [],\n    policy_refs: ctx.policy_sources || []\n  };\n}\n\nconst contextNorm = String(ctx.full_verification_context || '').toLowerCase().replace(/[.,\\s]+/g, '');\nconst contextRawLower = String(ctx.full_verification_context || '').toLowerCase();\n\nfunction extractNumbersAndDurations(text) {\n  const findings = [];\n  const moneyRegex = /(\\d[\\d.,]*\\s*(?:triệu|tr|ngàn|nghìn|k|vnđ|vnd|đ|\\$))/gi;\n  const durRegex = /(\\d+\\s*(?:ngày|ngay|giờ|gio|tiếng|tháng|thang|tuần|tuan|năm|nam))/gi;\n  let m;\n  while ((m = moneyRegex.exec(text)) !== null) findings.push({ kind: 'money', raw: m[1].trim() });\n  while ((m = durRegex.exec(text)) !== null) findings.push({ kind: 'duration', raw: m[1].trim() });\n  return findings;\n}\n\nfunction existsInContext(finding) {\n  const rawLow = finding.raw.toLowerCase();\n  if (contextRawLower.includes(rawLow)) return true;\n  const digits = rawLow.replace(/[^0-9]/g, '');\n  if (!digits) return true;\n  if (finding.kind === 'money') {\n    return contextNorm.includes(digits);\n  }\n  return contextRawLower.includes(digits);\n}\n\nconst drafts = Array.isArray(parsed.drafts) ? parsed.drafts.map((d, idx) => {\n  const obj = typeof d === 'string' ? { type: idx === 0 ? 'SHORT' : 'DETAILED', title: `Bản nháp ${idx + 1}`, content: d } : { ...d };\n  const text = String(obj.content || '');\n  const unverified = extractNumbersAndDurations(text).filter(f => !existsInContext(f)).map(f => f.raw);\n  if (unverified.length > 0) {\n    obj.needs_manual_check = true;\n    obj.unverified_values = unverified;\n  } else {\n    obj.needs_manual_check = false;\n  }\n  return obj;\n}) : [];\n\nconst risks = Array.isArray(parsed.risks) ? [...parsed.risks] : [];\nconst flaggedValues = drafts.flatMap(d => d.unverified_values || []);\nconst manualCheckRequired = flaggedValues.length > 0;\nif (manualCheckRequired) {\n  risks.push(`Cần kiểm tra thủ công: bản nháp có số tiền/thời hạn [${Array.from(new Set(flaggedValues)).join(', ')}] chưa thấy trong ngữ cảnh hoặc chính sách.`);\n}\n\nreturn [{\n  json: {\n    ticketId: ctx.ticket_id,\n    ticketCode: ctx.ticket_code,\n    reason: ctx.reason,\n    assignee_name: ctx.assignee_name,\n    assignee_telegram_id: ctx.assignee_telegram_id,\n    summary: String(parsed.summary || '').trim(),\n    sentiment_trend: String(parsed.sentiment_trend || ctx.sentiment || 'NEUTRAL').trim(),\n    next_actions: Array.isArray(parsed.next_actions) ? parsed.next_actions : [],\n    drafts,\n    risks,\n    policy_refs: Array.isArray(parsed.policy_refs) && parsed.policy_refs.length > 0 ? parsed.policy_refs : (ctx.policy_sources || []),\n    message_count: ctx.message_count,\n    manual_check_required: manualCheckRequired,\n    cached: false\n  }\n}];"
+      }
+    },
+    {
+      "id": "l19-http-save-notes",
+      "name": "HTTP Request · POST /api/n8n/tickets/{id}/ai-notes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://172.17.0.1:8080/api/n8n/tickets/{{ $json.ticketId }}/ai-notes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ summary: $json.summary, sentimentTrend: $json.sentiment_trend, nextActions: $json.next_actions, drafts: $json.drafts, risks: $json.risks, policyRefs: $json.policy_refs, messageCount: $json.message_count, reason: $json.reason, manualCheckRequired: $json.manual_check_required }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Fa83jHlEDyP8CWMx",
+          "name": "Backend X-API-Key"
+        }
+      }
+    },
+    {
+      "id": "l19-code-unify-output",
+      "name": "Code · Chuẩn hóa đầu ra chung",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nreturn [{\n  json: {\n    ticketId: j.ticketId,\n    ticketCode: j.ticketCode,\n    reason: j.reason || $('Code · Nhận tham số').first().json.reason,\n    assignee_name: j.assignee_name || $('MySQL · Lấy ticket và khách').first().json.assignee_name || 'Chuyên viên CSKH',\n    assignee_telegram_id: j.assignee_telegram_id || $('MySQL · Lấy ticket và khách').first().json.assignee_telegram_id || null,\n    summary: j.summary,\n    sentiment_trend: j.sentimentTrend || j.sentiment_trend || 'NEUTRAL',\n    next_actions: j.nextActions || j.next_actions || [],\n    drafts: j.drafts || [],\n    risks: j.risks || [],\n    policy_refs: j.policyRefs || j.policy_refs || [],\n    message_count: j.messageCount ?? j.message_count ?? 0,\n    manual_check_required: Boolean(j.manualCheckRequired ?? j.manual_check_required ?? false),\n    cached: Boolean(j.cached)\n  }\n}];"
+      }
+    },
+    {
+      "id": "l19-if-handoff-escalation",
+      "name": "IF · reason là chuyển người hoặc leo thang?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1840,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-handoff",
+              "leftValue": "={{ ['NEW', 'HUMAN_HANDOFF', 'RISK', 'SLA_REASSIGN', 'FRAUD', 'FRAUD_SUSPECTED', 'CSAT_LOW', 'ESCALATION', 'ESCALATED', 'ORDER_LATE', 'CRITICAL', 'COMPLAINT', 'REFUND'].includes(String($json.reason || '').toUpperCase()) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l19-telegram-notify",
+      "name": "Telegram · Send Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        2080,
+        120
+      ],
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.assignee_telegram_id || 7919420845 }}",
+        "text": "=🤖 [TRỢ LÝ AI L19 - TICKET #{{ $('Code · Chuẩn hóa đầu ra chung').first().json.ticketCode }}]\n\n👤 Phụ trách: {{ $('Code · Chuẩn hóa đầu ra chung').first().json.assignee_name }}\n📌 Lý do: {{ $('Code · Chuẩn hóa đầu ra chung').first().json.reason }}\n📝 Tóm tắt:\n{{ $('Code · Chuẩn hóa đầu ra chung').first().json.summary }}\n\n✅ Gợi ý đầu tiên: {{ ($('Code · Chuẩn hóa đầu ra chung').first().json.next_actions && $('Code · Chuẩn hóa đầu ra chung').first().json.next_actions[0]) || 'Xem chi tiết trên portal' }}\n{{ $('Code · Chuẩn hóa đầu ra chung').first().json.manual_check_required ? '⚠️ Lưu ý: Nháp trả lời cần kiểm tra thủ công số tiền/thời hạn!' : '' }}\n👉 Mở trang quản trị: http://localhost:3000/staff/tickets/{{ $('Code · Chuẩn hóa đầu ra chung').first().json.ticketId }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "VCo7LBLtexut3AfT",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "l19-set-return",
+      "name": "Edit Fields · Trả kết quả",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2320,
+        240
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ret-1",
+              "name": "ticketId",
+              "value": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.ticketId }}",
+              "type": "number"
+            },
+            {
+              "id": "ret-2",
+              "name": "ticketCode",
+              "value": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.ticketCode }}",
+              "type": "string"
+            },
+            {
+              "id": "ret-3",
+              "name": "summary",
+              "value": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "ret-4",
+              "name": "sentiment_trend",
+              "value": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.sentiment_trend }}",
+              "type": "string"
+            },
+            {
+              "id": "ret-5",
+              "name": "next_actions",
+              "value": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.next_actions }}",
+              "type": "array"
+            },
+            {
+              "id": "ret-6",
+              "name": "drafts",
+              "value": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.drafts }}",
+              "type": "array"
+            },
+            {
+              "id": "ret-7",
+              "name": "risks",
+              "value": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.risks }}",
+              "type": "array"
+            },
+            {
+              "id": "ret-8",
+              "name": "policy_refs",
+              "value": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.policy_refs }}",
+              "type": "array"
+            },
+            {
+              "id": "ret-9",
+              "name": "message_count",
+              "value": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.message_count }}",
+              "type": "number"
+            },
+            {
+              "id": "ret-10",
+              "name": "manual_check_required",
+              "value": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.manual_check_required }}",
+              "type": "boolean"
+            },
+            {
+              "id": "ret-11",
+              "name": "cached",
+              "value": "={{ $('Code · Chuẩn hóa đầu ra chung').first().json.cached }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code · Nhận tham số",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook · ai-assist": {
+      "main": [
+        [
+          {
+            "node": "Code · Nhận tham số",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Nhận tham số": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Lấy ticket và khách",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Lấy ticket và khách": {
+      "main": [
+        [
+          {
+            "node": "IF · Ticket tồn tại?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · Ticket tồn tại?": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Lấy hội thoại",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields · Không tìm thấy ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Lấy hội thoại": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Lấy dữ liệu liên quan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Lấy dữ liệu liên quan": {
+      "main": [
+        [
+          {
+            "node": "IF · Có thay đổi từ lần tóm tắt trước?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · Có thay đổi từ lần tóm tắt trước?": {
+      "main": [
+        [
+          {
+            "node": "Code · Dựng ngữ cảnh",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Trả bản ghi nhớ cache",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Trả bản ghi nhớ cache": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn hóa đầu ra chung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Dựng ngữ cảnh": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Vector Store · Get Many",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Gemini (Qdrant)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store · Get Many",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store · Get Many": {
+      "main": [
+        [
+          {
+            "node": "Code · Gom 3 đoạn chính sách",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Gom 3 đoạn chính sách": {
+      "main": [
+        [
+          {
+            "node": "AI Agent · Tóm tắt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model · Tóm tắt": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent · Tóm tắt",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent · Tóm tắt": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain · Gợi ý hướng xử lý",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model · Gợi ý": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain · Gợi ý hướng xử lý",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain · Gợi ý hướng xử lý": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain · Soạn 2 bản nháp trả lời",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model · Soạn nháp": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain · Soạn 2 bản nháp trả lời",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain · Soạn 2 bản nháp trả lời",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain · Soạn 2 bản nháp trả lời": {
+      "main": [
+        [
+          {
+            "node": "Code · Kiểm tra hậu kỳ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Kiểm tra hậu kỳ": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request · POST /api/n8n/tickets/{id}/ai-notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request · POST /api/n8n/tickets/{id}/ai-notes": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn hóa đầu ra chung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Chuẩn hóa đầu ra chung": {
+      "main": [
+        [
+          {
+            "node": "IF · reason là chuyển người hoặc leo thang?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · reason là chuyển người hoặc leo thang?": {
+      "main": [
+        [
+          {
+            "node": "Telegram · Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields · Trả kết quả",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram · Send Message": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields · Trả kết quả",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
