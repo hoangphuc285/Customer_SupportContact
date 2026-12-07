@@ -1,0 +1,1175 @@
+{
+  "name": "Luồng 17: L17_Shop_Data_Sync – Đồng bộ dữ liệu đơn hàng và bảo hành",
+  "nodes": [
+    {
+      "id": "l17-schedule-trigger",
+      "name": "Schedule Trigger · 02:00 hằng ngày",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -2200,
+        60
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 2 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "l17-exec-trigger",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -2200,
+        240
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "l17-webhook-trigger",
+      "name": "Webhook · shop-order-changed",
+      "webhookId": "shop-order-changed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -2200,
+        420
+      ],
+      "parameters": {
+        "path": "shop-order-changed",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "responseData": "allEntries",
+        "options": {}
+      }
+    },
+    {
+      "id": "l17-code-parse-mode",
+      "name": "Code · Chuẩn hóa chế độ & tham số",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1960,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const raw = $input.first()?.json || {};\nconst data = raw.body || raw;\n\nconst rawOrderCode = data.order_code ?? data.orderCode ?? '';\nconst orderCode = String(rawOrderCode).trim().toUpperCase();\n\nlet inlineRows = [];\nif (Array.isArray(data.orders)) {\n  inlineRows = data.orders;\n} else if (Array.isArray(data.items)) {\n  inlineRows = data.items;\n} else if (data.order && typeof data.order === 'object') {\n  inlineRows = [data.order];\n} else if (data.order_code && (data.total_amount !== undefined || data.totalAmount !== undefined) && !data.mode) {\n  inlineRows = [data];\n}\n\nlet mode = String(data.mode || '').trim().toLowerCase();\nif (!mode) {\n  if (inlineRows.length > 0) {\n    mode = 'webhook-push';\n  } else if (orderCode) {\n    mode = 'on-demand';\n  } else {\n    mode = 'incremental';\n  }\n}\n\nconst validModes = new Set(['incremental', 'full', 'on-demand', 'demo', 'webhook-push']);\nif (!validModes.has(mode)) {\n  mode = 'incremental';\n}\n\nif (mode === 'on-demand' && !orderCode) {\n  throw new Error('L17_Shop_Data_Sync: Chế độ on-demand bắt buộc phải có order_code');\n}\n\nreturn [{\n  json: {\n    mode,\n    order_code: orderCode,\n    source_name: String(data.source || (mode === 'demo' ? 'DEMO' : 'EXTERNAL_SHOP_API')).trim(),\n    inline_rows: inlineRows,\n    started_at_ms: Date.now()\n  }\n}];"
+      }
+    },
+    {
+      "id": "l17-switch-mode",
+      "name": "Switch · Chế độ chạy",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -1720,
+        240
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "mode-inc",
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "incremental",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "mode-full",
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "full",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "mode-ondemand",
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "on-demand",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      }
+    },
+    {
+      "id": "l17-mysql-get-sync-state",
+      "name": "MySQL · Lấy mốc last_sync_at",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        -1480,
+        40
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT name, DATE_FORMAT(last_sync_at, '%Y-%m-%dT%H:%i:%sZ') AS last_sync_at_iso, last_status FROM sync_state WHERE name = $1 LIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ ['shop_orders'] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l17-code-init-inc",
+      "name": "Code · Khởi tạo phân trang (Incremental)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1240,
+        40
+      ],
+      "parameters": {
+        "jsCode": "const params = $('Code · Chuẩn hóa chế độ & tham số').first().json;\nconst state = $input.first()?.json || {};\nconst updatedAfter = state.last_sync_at_iso || '2020-01-01T00:00:00Z';\n\nreturn [{\n  json: {\n    mode: 'incremental',\n    updatedAfter,\n    orderCode: '',\n    page: 1,\n    accumulatedItems: [],\n    sourceError: null,\n    source_name: params.source_name,\n    started_at_ms: params.started_at_ms\n  }\n}];"
+      }
+    },
+    {
+      "id": "l17-code-init-full",
+      "name": "Code · Khởi tạo phân trang (Full)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1240,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const params = $('Code · Chuẩn hóa chế độ & tham số').first().json;\nreturn [{\n  json: {\n    mode: 'full',\n    updatedAfter: '',\n    orderCode: '',\n    page: 1,\n    accumulatedItems: [],\n    sourceError: null,\n    source_name: params.source_name,\n    started_at_ms: params.started_at_ms\n  }\n}];"
+      }
+    },
+    {
+      "id": "l17-code-init-ondemand",
+      "name": "Code · Khởi tạo phân trang (On-demand)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1240,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const params = $('Code · Chuẩn hóa chế độ & tham số').first().json;\nreturn [{\n  json: {\n    mode: 'on-demand',\n    updatedAfter: '',\n    orderCode: params.order_code,\n    order_code: params.order_code,\n    page: 1,\n    accumulatedItems: [],\n    sourceError: null,\n    source_name: params.source_name,\n    started_at_ms: params.started_at_ms\n  }\n}];"
+      }
+    },
+    {
+      "id": "l17-code-demo-webhook",
+      "name": "Code · Tạo dữ liệu Demo / Sự kiện Webhook",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1240,
+        520
+      ],
+      "parameters": {
+        "jsCode": "const params = $('Code · Chuẩn hóa chế độ & tham số').first().json;\nlet rows = Array.isArray(params.inline_rows) ? params.inline_rows : [];\n\nif (rows.length === 0) {\n  const now = new Date();\n  const ts = now.toISOString();\n  const dayAgo = new Date(now.getTime() - 24 * 3600 * 1000).toISOString();\n  const suffix = String(now.getTime()).slice(-4);\n  rows = [\n    {\n      external_id: `DEMO-${suffix}-1`,\n      order_code: `DH-DEMO-${suffix}`,\n      customer_name: 'Phạm Minh Tuấn',\n      customer_phone: '+84911223344',\n      customer_email: 'TUAN.PHAM@Example.com',\n      status: 'Đã giao',\n      total_amount: '2,450,000 đ',\n      shipping_fee: '0',\n      payment_method: 'VNPAY',\n      ordered_at: dayAgo,\n      delivered_at: ts,\n      expected_delivery_at: ts,\n      tracking_code: `GHN-DEMO-${suffix}`,\n      product_name: 'Tai nghe Bluetooth Sony WH-CH720N',\n      sku: 'SONY-CH720N',\n      serial_number: `  sn-demo-${suffix}-01 `,\n      quantity: 1,\n      unit_price: '2,450,000',\n      warranty_months: 12,\n      source: 'DEMO'\n    }\n  ];\n}\n\nreturn [{\n  json: {\n    mode: params.mode,\n    order_code: params.order_code,\n    source_name: params.source_name,\n    started_at_ms: params.started_at_ms,\n    accumulatedItems: rows,\n    sourceError: null\n  }\n}];"
+      }
+    },
+    {
+      "id": "l17-code-prep-page",
+      "name": "Code · Chuẩn bị trang nguồn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -980,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const state = $input.first().json;\nreturn [{ json: state }];"
+      }
+    },
+    {
+      "id": "l17-http-get-external",
+      "name": "HTTP Request · Lấy đơn từ nguồn Shop",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        -760,
+        180
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://172.17.0.1:8080/api/n8n/shop/external-orders",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "mode",
+              "value": "={{ $json.mode }}"
+            },
+            {
+              "name": "updatedAfter",
+              "value": "={{ $json.updatedAfter }}"
+            },
+            {
+              "name": "orderCode",
+              "value": "={{ $json.orderCode }}"
+            },
+            {
+              "name": "page",
+              "value": "={{ $json.page }}"
+            },
+            {
+              "name": "size",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Fa83jHlEDyP8CWMx",
+          "name": "Backend X-API-Key"
+        }
+      }
+    },
+    {
+      "id": "l17-code-collect-page",
+      "name": "Code · Gom trang & Kiểm tra phân trang",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -540,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const prev = $('Code · Chuẩn bị trang nguồn').all(0, $runIndex)[0].json;\nconst resp = $input.first()?.json || {};\n\nif (resp.error || !Array.isArray(resp.items)) {\n  return [{\n    json: {\n      ...prev,\n      hasMore: false,\n      sourceError: resp.error?.message || resp.error || 'Nguồn Shop không trả về danh sách items hợp lệ'\n    }\n  }];\n}\n\nconst merged = [...(prev.accumulatedItems || []), ...resp.items];\nconst hasMore = Boolean(resp.hasMore) && Number(prev.page) < 20;\n\nreturn [{\n  json: {\n    ...prev,\n    accumulatedItems: merged,\n    hasMore,\n    sourceError: null\n  }\n}];"
+      }
+    },
+    {
+      "id": "l17-if-more-pages",
+      "name": "IF · Còn trang tiếp theo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -320,
+        180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-has-more",
+              "leftValue": "={{ Boolean($json.hasMore) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l17-code-next-page",
+      "name": "Code · Tăng trang nguồn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -320,
+        -20
+      ],
+      "parameters": {
+        "jsCode": "const cur = $input.first().json;\nreturn [{\n  json: {\n    ...cur,\n    page: Number(cur.page || 1) + 1\n  }\n}];"
+      }
+    },
+    {
+      "id": "l17-filter-missing",
+      "name": "Filter · Bỏ dòng thiếu dữ liệu",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -80,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const payload = $input.first()?.json || {};\nconst rawItems = Array.isArray(payload.accumulatedItems) ? payload.accumulatedItems : [];\n\nconst validRows = [];\nconst rejected = [];\n\nfor (let i = 0; i < rawItems.length; i++) {\n  const r = rawItems[i] || {};\n  const orderCode = r.order_code ?? r.orderCode ?? '';\n  const totalAmount = r.total_amount ?? r.totalAmount;\n  const orderedAt = r.ordered_at ?? r.orderedAt ?? r.created_at ?? r.order_date ?? '';\n\n  const missing = [];\n  if (!String(orderCode).trim()) missing.push('order_code');\n  if (totalAmount === undefined || totalAmount === null || String(totalAmount).trim() === '') missing.push('total_amount');\n  if (!String(orderedAt).trim()) missing.push('ordered_at');\n\n  if (missing.length > 0) {\n    rejected.push({\n      index: i,\n      order_code: String(orderCode || ''),\n      reason: 'Thiếu trường bắt buộc: ' + missing.join(', ')\n    });\n  } else {\n    validRows.push(r);\n  }\n}\n\nreturn [{\n  json: {\n    mode: payload.mode || 'incremental',\n    order_code: payload.order_code || payload.orderCode || '',\n    source_name: payload.source_name || 'EXTERNAL_SHOP_API',\n    started_at_ms: payload.started_at_ms || Date.now(),\n    sourceError: payload.sourceError || null,\n    hasValid: validRows.length > 0,\n    validRows,\n    rejected\n  }\n}];"
+      }
+    },
+    {
+      "id": "l17-if-has-valid",
+      "name": "IF · Có dòng hợp lệ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        140,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-has-valid",
+              "leftValue": "={{ Boolean($json.hasValid) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l17-code-explode-rows",
+      "name": "Code · Tách từng dòng hợp lệ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        140
+      ],
+      "parameters": {
+        "jsCode": "const rows = $input.first().json.validRows || [];\nreturn rows.map(r => ({ json: r }));"
+      }
+    },
+    {
+      "id": "l17-code-normalize",
+      "name": "Code · Chuẩn hóa dữ liệu",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        140
+      ],
+      "parameters": {
+        "jsCode": "function toIsoOrNull(val) {\n  if (val === undefined || val === null || String(val).trim() === '') return null;\n  const d = new Date(val);\n  if (Number.isNaN(d.getTime())) return null;\n  return d.toISOString();\n}\n\nfunction parseMoney(val, fallback = 0) {\n  if (val === undefined || val === null || String(val).trim() === '') return fallback;\n  if (typeof val === 'number') return val;\n  const cleaned = String(val).replace(/(vnd|vnđ|đ|\\s)/gi, '').replace(/[.,]/g, '');\n  const n = Number(cleaned);\n  return Number.isNaN(n) ? fallback : n;\n}\n\nfunction normPhone(val) {\n  if (!val) return '';\n  let digits = String(val).replace(/[^0-9+]/g, '');\n  if (digits.startsWith('+84')) digits = '0' + digits.slice(3);\n  else if (digits.startsWith('84') && digits.length >= 10) digits = '0' + digits.slice(2);\n  return digits;\n}\n\nfunction normEmail(val) {\n  return val ? String(val).trim().toLowerCase() : '';\n}\n\nfunction normSerial(val) {\n  return val ? String(val).trim().toUpperCase() : '';\n}\n\nreturn $input.all().map(item => {\n  const r = item.json;\n  return {\n    json: {\n      external_id: String(r.external_id ?? r.externalId ?? '').trim(),\n      order_code: String(r.order_code ?? r.orderCode ?? '').trim().toUpperCase(),\n      customer_name: String(r.customer_name ?? r.customerName ?? '').trim(),\n      customer_phone: normPhone(r.customer_phone ?? r.customerPhone ?? r.phone ?? ''),\n      customer_email: normEmail(r.customer_email ?? r.customerEmail ?? r.email ?? ''),\n      raw_status: String(r.status ?? 'PENDING').trim(),\n      total_amount: parseMoney(r.total_amount ?? r.totalAmount, 0),\n      shipping_fee: parseMoney(r.shipping_fee ?? r.shippingFee, 0),\n      payment_method: String(r.payment_method ?? r.paymentMethod ?? '').trim().toUpperCase(),\n      ordered_at: toIsoOrNull(r.ordered_at ?? r.orderedAt ?? r.created_at ?? r.order_date),\n      delivered_at: toIsoOrNull(r.delivered_at ?? r.deliveredAt),\n      expected_delivery_at: toIsoOrNull(r.expected_delivery_at ?? r.expectedDeliveryAt),\n      tracking_code: String(r.tracking_code ?? r.trackingCode ?? '').trim(),\n      product_name: String(r.product_name ?? r.productName ?? 'Sản phẩm VKU Store').trim(),\n      sku: String(r.sku ?? '').trim().toUpperCase(),\n      serial_number: normSerial(r.serial_number ?? r.serialNumber ?? r.serial ?? ''),\n      quantity: Math.max(1, Number(r.quantity ?? r.qty ?? 1) || 1),\n      unit_price: parseMoney(r.unit_price ?? r.unitPrice ?? r.price, parseMoney(r.total_amount ?? r.totalAmount, 0)),\n      warranty_months: Math.max(0, Number(r.warranty_months ?? r.warrantyMonths ?? 12) || 0),\n      source: String(r.source || 'EXTERNAL_SHOP_API').trim()\n    }\n  };\n});"
+      }
+    },
+    {
+      "id": "l17-code-map-status",
+      "name": "Code · Ánh xạ trạng thái",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        140
+      ],
+      "parameters": {
+        "jsCode": "const DIRECT = new Set(['PENDING', 'PAID', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'REFUNDED']);\n\nfunction mapStatus(raw) {\n  const s = String(raw || '').trim().toUpperCase();\n  if (DIRECT.has(s)) return s;\n  if (s.includes('ĐÃ GIAO') || s.includes('HOÀN THÀNH') || s.includes('DELIVER') || s.includes('COMPLETED')) return 'DELIVERED';\n  if (s.includes('ĐANG GIAO') || s.includes('VẬN CHUYỂN') || s.includes('SHIP') || s.includes('IN_TRANSIT')) return 'SHIPPING';\n  if (s.includes('THANH TOÁN') || s.includes('PAID') || s.includes('ĐÃ XÁC NHẬN')) return 'PAID';\n  if (s.includes('HOÀN TIỀN') || s.includes('REFUND')) return 'REFUNDED';\n  if (s.includes('HỦY') || s.includes('CANCEL')) return 'CANCELLED';\n  return 'PENDING';\n}\n\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    status: mapStatus(item.json.raw_status)\n  }\n}));"
+      }
+    },
+    {
+      "id": "l17-code-group-orders",
+      "name": "Code · Gom theo order_code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        140
+      ],
+      "parameters": {
+        "jsCode": "const grouped = new Map();\n\nfor (const item of $input.all()) {\n  const r = item.json;\n  const code = r.order_code;\n  if (!grouped.has(code)) {\n    grouped.set(code, {\n      orderCode: code,\n      externalId: r.external_id || null,\n      source: r.source || 'EXTERNAL_SHOP_API',\n      status: r.status,\n      totalAmount: r.total_amount,\n      shippingFee: r.shipping_fee,\n      paymentMethod: r.payment_method || null,\n      orderedAt: r.ordered_at,\n      deliveredAt: r.delivered_at,\n      expectedDeliveryAt: r.expected_delivery_at,\n      trackingCode: r.tracking_code || null,\n      customer: {\n        fullName: r.customer_name,\n        phone: r.customer_phone,\n        email: r.customer_email\n      },\n      items: [],\n      warranties: []\n    });\n  }\n  const order = grouped.get(code);\n  order.items.push({\n    productName: r.product_name,\n    sku: r.sku || null,\n    serialNumber: r.serial_number || null,\n    quantity: r.quantity,\n    unitPrice: r.unit_price,\n    warrantyMonths: r.warranty_months\n  });\n  if (order.status === 'DELIVERED' && r.serial_number && r.warranty_months > 0) {\n    order.warranties.push({\n      serialNumber: r.serial_number,\n      startDate: (order.deliveredAt || order.orderedAt || new Date().toISOString()).slice(0, 10),\n      warrantyMonths: r.warranty_months\n    });\n  }\n}\n\nreturn Array.from(grouped.values()).map(o => ({ json: o }));"
+      }
+    },
+    {
+      "id": "l17-split-batches",
+      "name": "Split In Batches (Loop Over Items)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1240,
+        140
+      ],
+      "parameters": {
+        "batchSize": 50,
+        "options": {}
+      }
+    },
+    {
+      "id": "l17-code-prep-batch",
+      "name": "Code · Chuẩn bị lô 50 đơn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const meta = $('Filter · Bỏ dòng thiếu dữ liệu').first().json;\nconst orders = $input.all().map(i => i.json);\nreturn [{\n  json: {\n    source: meta.source_name || 'EXTERNAL_SHOP_API',\n    orders\n  }\n}];"
+      }
+    },
+    {
+      "id": "l17-http-bulk-upsert",
+      "name": "HTTP Request · PUT /api/n8n/shop/orders/bulk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        1700,
+        240
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "http://172.17.0.1:8080/api/n8n/shop/orders/bulk",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Fa83jHlEDyP8CWMx",
+          "name": "Backend X-API-Key"
+        }
+      }
+    },
+    {
+      "id": "l17-if-batch-errors",
+      "name": "IF · Có lỗi từng dòng?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1920,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-batch-err",
+              "leftValue": "={{ Number($json.failed || 0) > 0 || Boolean($json.error) || (Array.isArray($json.errors) && $json.errors.length > 0) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l17-code-aggregate-errors",
+      "name": "Code · Gom lỗi lô",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2140,
+        140
+      ],
+      "parameters": {
+        "jsCode": "const res = $input.first().json;\nconst errors = Array.isArray(res.errors) ? res.errors : (res.error ? [{ error: res.error?.message || res.error }] : []);\nreturn [{ json: { ...res, batchErrors: errors } }];"
+      }
+    },
+    {
+      "id": "l17-wait-batch",
+      "name": "Wait · 1 giây giữa các lô",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2360,
+        240
+      ],
+      "parameters": {
+        "amount": 1,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "l17-code-summarize",
+      "name": "Code · Tổng hợp kết quả",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1620,
+        -40
+      ],
+      "parameters": {
+        "jsCode": "const params = $('Code · Chuẩn hóa chế độ & tham số').first().json;\nconst meta = $('Filter · Bỏ dòng thiếu dữ liệu').first().json;\nconst targetOrderCode = params.order_code || meta.order_code || '';\n\nlet created = 0;\nlet updated = 0;\nlet skipped = 0;\nlet failed = 0;\nconst errors = [];\nconst processedSet = new Set();\nlet sourceError = meta.sourceError || null;\n\nif (meta.hasValid) {\n  for (let runIdx = 0; ; runIdx++) {\n    let batchItems;\n    try {\n      batchItems = $('HTTP Request · PUT /api/n8n/shop/orders/bulk').all(0, runIdx);\n    } catch (e) {\n      break;\n    }\n    if (!batchItems || batchItems.length === 0) break;\n    for (const bi of batchItems) {\n      const r = bi.json || {};\n      if (r.error) {\n        failed += 1;\n        errors.push({ error: r.error?.message || String(r.error) });\n      } else {\n        created += Number(r.created || 0);\n        updated += Number(r.updated || 0);\n        skipped += Number(r.skipped || 0);\n        failed += Number(r.failed || 0);\n        if (Array.isArray(r.errors)) errors.push(...r.errors);\n        if (Array.isArray(r.processedOrderCodes)) {\n          for (const c of r.processedOrderCodes) processedSet.add(c);\n        }\n      }\n    }\n  }\n}\n\nconst rejected = Array.isArray(meta.rejected) ? meta.rejected : [];\nconst processedOrderCodes = Array.from(processedSet);\nconst durationMs = Math.max(0, Date.now() - Number(meta.started_at_ms || Date.now()));\nconst hasError = Boolean(sourceError) || failed > 0;\nconst syncStatus = hasError ? (created + updated > 0 ? 'PARTIAL_ERROR' : 'FAILED') : 'SUCCESS';\nconst found = targetOrderCode ? processedOrderCodes.includes(targetOrderCode) : (created + updated > 0);\n\nreturn [{\n  json: {\n    mode: meta.mode,\n    order_code: targetOrderCode,\n    found,\n    created,\n    updated,\n    skipped,\n    failed,\n    rejected_count: rejected.length,\n    rejected,\n    errors,\n    sourceError,\n    sync_status: syncStatus,\n    update_sync_state: !hasError && meta.mode === 'incremental',\n    duration_ms: durationMs,\n    processedOrderCodes\n  }\n}];"
+      }
+    },
+    {
+      "id": "l17-mysql-update-sync-state",
+      "name": "MySQL · Cập nhật sync_state",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        1860,
+        -40
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO sync_state (name, last_sync_at, last_status, last_error, created_at, updated_at)\nVALUES ('shop_orders', IF($1 = 1, NOW(6), '2020-01-01 00:00:00.000000'), $2, $3, NOW(6), NOW(6))\nON DUPLICATE KEY UPDATE\n  last_sync_at = IF($4 = 1, NOW(6), last_sync_at),\n  last_status = $5,\n  last_error = $6,\n  updated_at = NOW(6);",
+        "options": {
+          "queryReplacement": "={{ [$json.update_sync_state ? 1 : 0, $json.sync_status, $json.sourceError || ($json.errors && $json.errors.length ? JSON.stringify($json.errors).slice(0, 500) : null), $json.update_sync_state ? 1 : 0, $json.sync_status, $json.sourceError || ($json.errors && $json.errors.length ? JSON.stringify($json.errors).slice(0, 500) : null)] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l17-mysql-audit",
+      "name": "MySQL · Ghi audit_logs",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        2080,
+        -40
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit_logs (workflow, entity_type, entity_id, action, actor, detail, created_at, updated_at)\nVALUES ('L17_Shop_Data_Sync', 'sync_state', 1, 'SYNC_COMPLETED', 'SYSTEM',\n        JSON_OBJECT('mode', $1, 'status', $2, 'created', $3, 'updated', $4, 'skipped', $5, 'failed', $6, 'rejected', $7, 'durationMs', $8),\n        NOW(6), NOW(6));",
+        "options": {
+          "queryReplacement": "={{ [$('Code · Tổng hợp kết quả').first().json.mode, $('Code · Tổng hợp kết quả').first().json.sync_status, $('Code · Tổng hợp kết quả').first().json.created, $('Code · Tổng hợp kết quả').first().json.updated, $('Code · Tổng hợp kết quả').first().json.skipped, $('Code · Tổng hợp kết quả').first().json.failed, $('Code · Tổng hợp kết quả').first().json.rejected_count, $('Code · Tổng hợp kết quả').first().json.duration_ms] }}"
+        }
+      },
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "id": "l17-if-alert",
+      "name": "IF · failed > 0 hoặc nguồn lỗi?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2300,
+        -40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-alert",
+              "leftValue": "={{ Number($('Code · Tổng hợp kết quả').first().json.failed || 0) > 0 || Boolean($('Code · Tổng hợp kết quả').first().json.sourceError) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "l17-telegram-alert",
+      "name": "Telegram · Cảnh báo lỗi đồng bộ",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        2520,
+        -160
+      ],
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "7919420845",
+        "text": "=🚨 [L17_Shop_Data_Sync - CẢNH BÁO ĐỒNG BỘ]\n\n- Chế độ: {{ $('Code · Tổng hợp kết quả').first().json.mode }}\n- Trạng thái: {{ $('Code · Tổng hợp kết quả').first().json.sync_status }}\n- Created: {{ $('Code · Tổng hợp kết quả').first().json.created }} | Updated: {{ $('Code · Tổng hợp kết quả').first().json.updated }} | Failed: {{ $('Code · Tổng hợp kết quả').first().json.failed }} | Rejected: {{ $('Code · Tổng hợp kết quả').first().json.rejected_count }}\n- Lỗi nguồn: {{ $('Code · Tổng hợp kết quả').first().json.sourceError || 'Không' }}\n- Chi tiết lỗi: {{ JSON.stringify($('Code · Tổng hợp kết quả').first().json.errors).slice(0, 400) }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "VCo7LBLtexut3AfT",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "l17-set-return",
+      "name": "Edit Fields · Trả kết quả on-demand",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2760,
+        -40
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "out-1",
+              "name": "found",
+              "value": "={{ $('Code · Tổng hợp kết quả').first().json.found }}",
+              "type": "boolean"
+            },
+            {
+              "id": "out-2",
+              "name": "order_code",
+              "value": "={{ $('Code · Tổng hợp kết quả').first().json.order_code }}",
+              "type": "string"
+            },
+            {
+              "id": "out-3",
+              "name": "mode",
+              "value": "={{ $('Code · Tổng hợp kết quả').first().json.mode }}",
+              "type": "string"
+            },
+            {
+              "id": "out-4",
+              "name": "created",
+              "value": "={{ $('Code · Tổng hợp kết quả').first().json.created }}",
+              "type": "number"
+            },
+            {
+              "id": "out-5",
+              "name": "updated",
+              "value": "={{ $('Code · Tổng hợp kết quả').first().json.updated }}",
+              "type": "number"
+            },
+            {
+              "id": "out-6",
+              "name": "skipped",
+              "value": "={{ $('Code · Tổng hợp kết quả').first().json.skipped }}",
+              "type": "number"
+            },
+            {
+              "id": "out-7",
+              "name": "failed",
+              "value": "={{ $('Code · Tổng hợp kết quả').first().json.failed }}",
+              "type": "number"
+            },
+            {
+              "id": "out-8",
+              "name": "rejected_count",
+              "value": "={{ $('Code · Tổng hợp kết quả').first().json.rejected_count }}",
+              "type": "number"
+            },
+            {
+              "id": "out-9",
+              "name": "duration_ms",
+              "value": "={{ $('Code · Tổng hợp kết quả').first().json.duration_ms }}",
+              "type": "number"
+            },
+            {
+              "id": "out-10",
+              "name": "sync_status",
+              "value": "={{ $('Code · Tổng hợp kết quả').first().json.sync_status }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger · 02:00 hằng ngày": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn hóa chế độ & tham số",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn hóa chế độ & tham số",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook · shop-order-changed": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn hóa chế độ & tham số",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Chuẩn hóa chế độ & tham số": {
+      "main": [
+        [
+          {
+            "node": "Switch · Chế độ chạy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch · Chế độ chạy": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Lấy mốc last_sync_at",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Khởi tạo phân trang (Full)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Khởi tạo phân trang (On-demand)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Tạo dữ liệu Demo / Sự kiện Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Lấy mốc last_sync_at": {
+      "main": [
+        [
+          {
+            "node": "Code · Khởi tạo phân trang (Incremental)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Khởi tạo phân trang (Incremental)": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn bị trang nguồn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Khởi tạo phân trang (Full)": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn bị trang nguồn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Khởi tạo phân trang (On-demand)": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn bị trang nguồn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Tạo dữ liệu Demo / Sự kiện Webhook": {
+      "main": [
+        [
+          {
+            "node": "Filter · Bỏ dòng thiếu dữ liệu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Chuẩn bị trang nguồn": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request · Lấy đơn từ nguồn Shop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request · Lấy đơn từ nguồn Shop": {
+      "main": [
+        [
+          {
+            "node": "Code · Gom trang & Kiểm tra phân trang",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Gom trang & Kiểm tra phân trang": {
+      "main": [
+        [
+          {
+            "node": "IF · Còn trang tiếp theo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · Còn trang tiếp theo?": {
+      "main": [
+        [
+          {
+            "node": "Code · Tăng trang nguồn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Filter · Bỏ dòng thiếu dữ liệu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Tăng trang nguồn": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn bị trang nguồn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter · Bỏ dòng thiếu dữ liệu": {
+      "main": [
+        [
+          {
+            "node": "IF · Có dòng hợp lệ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · Có dòng hợp lệ?": {
+      "main": [
+        [
+          {
+            "node": "Code · Tách từng dòng hợp lệ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Tổng hợp kết quả",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Tách từng dòng hợp lệ": {
+      "main": [
+        [
+          {
+            "node": "Code · Chuẩn hóa dữ liệu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Chuẩn hóa dữ liệu": {
+      "main": [
+        [
+          {
+            "node": "Code · Ánh xạ trạng thái",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Ánh xạ trạng thái": {
+      "main": [
+        [
+          {
+            "node": "Code · Gom theo order_code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Gom theo order_code": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches (Loop Over Items)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split In Batches (Loop Over Items)": {
+      "main": [
+        [
+          {
+            "node": "Code · Tổng hợp kết quả",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Chuẩn bị lô 50 đơn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Chuẩn bị lô 50 đơn": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request · PUT /api/n8n/shop/orders/bulk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request · PUT /api/n8n/shop/orders/bulk": {
+      "main": [
+        [
+          {
+            "node": "IF · Có lỗi từng dòng?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · Có lỗi từng dòng?": {
+      "main": [
+        [
+          {
+            "node": "Code · Gom lỗi lô",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait · 1 giây giữa các lô",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Gom lỗi lô": {
+      "main": [
+        [
+          {
+            "node": "Wait · 1 giây giữa các lô",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait · 1 giây giữa các lô": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches (Loop Over Items)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Tổng hợp kết quả": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Cập nhật sync_state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Cập nhật sync_state": {
+      "main": [
+        [
+          {
+            "node": "MySQL · Ghi audit_logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL · Ghi audit_logs": {
+      "main": [
+        [
+          {
+            "node": "IF · failed > 0 hoặc nguồn lỗi?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · failed > 0 hoặc nguồn lỗi?": {
+      "main": [
+        [
+          {
+            "node": "Telegram · Cảnh báo lỗi đồng bộ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields · Trả kết quả on-demand",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram · Cảnh báo lỗi đồng bộ": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields · Trả kết quả on-demand",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
