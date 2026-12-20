@@ -1,0 +1,871 @@
+{
+  "name": "L00_Error_Handler_Health",
+  "nodes": [
+    {
+      "id": "10af6906-edee-4649-bb1a-78d36cd3d213",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "85d3bed2-ab7d-4a91-acc7-c875ee8bbed9",
+      "name": "Code – Phân loại lỗi",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const d = $input.first().json || {};\nconst wfName = d.workflow?.name || 'UNKNOWN_WORKFLOW';\nconst execId = d.execution?.id || '';\nconst execUrl = d.execution?.url || '';\nconst nodeName = d.execution?.lastNodeExecuted || d.execution?.error?.node?.name || 'UNKNOWN_NODE';\nconst rawMsg = String(d.execution?.error?.message || d.execution?.error?.description || JSON.stringify(d.execution?.error || 'Unknown error'));\nconst lower = rawMsg.toLowerCase();\n\nlet errorType = 'UNKNOWN';\nif (/401|403|unauthorized|forbidden|api key|auth|token/.test(lower)) errorType = 'AUTH';\nelse if (/429|rate limit|quota|too many requests/.test(lower)) errorType = 'RATE_LIMIT';\nelse if (/timeout|timed out|etimedout|econnreset|socket hang up/.test(lower)) errorType = 'TIMEOUT';\nelse if (/mysql|sql|er_|sequelize|hibernate|deadlock|connection refused.*3306/.test(lower)) errorType = 'DB';\nelse if (/400|validation|invalid|bad request|missing|required/.test(lower)) errorType = 'VALIDATION';\n\nconst criticalFlows = ['L05', 'L09', 'L15'];\nconst severity = criticalFlows.some(k => wfName.toUpperCase().includes(k)) ? 'HIGH' : 'NORMAL';\n\nreturn [{ json: { workflow_name: wfName, execution_id: execId, execution_url: execUrl, node_name: nodeName, error_type: errorType, severity, raw_message: rawMsg } }];"
+      }
+    },
+    {
+      "id": "dbabbb72-9d8c-469f-aef1-acd73edd1caa",
+      "name": "Code – Che dữ liệu nhạy cảm",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nlet msg = String(item.raw_message || '');\n// Che số thẻ 13-16 chữ số\nmsg = msg.replace(/\\b(?:\\d[ -]*?){13,16}\\b/g, '****-****-****-XXXX');\n// Che email\nmsg = msg.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}/g, '***@***.***');\n// Che số điện thoại VN (0xxx hoặc +84xxx)\nmsg = msg.replace(/(?:\\+84|0)(?:\\d[\\s.-]?){8,10}\\d/g, '0***XXX***');\nreturn [{ json: { ...item, safe_message: msg.slice(0, 1500) } }];"
+      }
+    },
+    {
+      "id": "534a6d47-040c-4247-8ce0-c862fae4af17",
+      "name": "MySQL – Đếm lỗi gần đây (10 phút)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        660,
+        200
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      },
+      "alwaysOutputData": true,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*) AS recent_count\nFROM audit_logs\nWHERE actor = 'L00'\n  AND action = 'ERROR'\n  AND created_at >= DATE_SUB(NOW(6), INTERVAL 10 MINUTE)\n  AND JSON_UNQUOTE(JSON_EXTRACT(detail, '$.workflow_name')) = $1\n  AND JSON_UNQUOTE(JSON_EXTRACT(detail, '$.node_name')) = $2;",
+        "options": {
+          "queryReplacement": "={{ [$json.workflow_name, $json.node_name] }}"
+        }
+      }
+    },
+    {
+      "id": "e9af470e-5dc0-49a1-818c-2954a71aa5d6",
+      "name": "MySQL – Ghi audit_logs (ERROR)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        880,
+        200
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit_logs (actor, action, entity_type, entity_id, detail, created_at, updated_at) VALUES ('L00', 'ERROR', 'WORKFLOW', 0, $1, NOW(6), NOW(6));",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify({ workflow_name: $(\"Code – Che dữ liệu nhạy cảm\").first().json.workflow_name, node_name: $(\"Code – Che dữ liệu nhạy cảm\").first().json.node_name, error_type: $(\"Code – Che dữ liệu nhạy cảm\").first().json.error_type, severity: $(\"Code – Che dữ liệu nhạy cảm\").first().json.severity, execution_id: $(\"Code – Che dữ liệu nhạy cảm\").first().json.execution_id, message: $(\"Code – Che dữ liệu nhạy cảm\").first().json.safe_message })] }}"
+        }
+      }
+    },
+    {
+      "id": "08409515-66e4-47f9-915f-59258be130b1",
+      "name": "IF – Đã cảnh báo trùng trong 10 phút?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "07a0607f-bb3e-4553-a6c4-3aea24cd4b80",
+              "leftValue": "={{ Number($(\"MySQL – Đếm lỗi gần đây (10 phút)\").first().json.recent_count || 0) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "66794087-31db-4c71-9703-8b2dbbd2c091",
+      "name": "Telegram – Cảnh báo lỗi Admin",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1340,
+        120
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "VCo7LBLtexut3AfT",
+          "name": "Telegram account"
+        }
+      },
+      "parameters": {
+        "chatId": "9274620117",
+        "text": "=🚨 *[L00 CẢNH BÁO LỖI]*\n• *Workflow:* {{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.workflow_name }}\n• *Node:* {{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.node_name }}\n• *Loại lỗi:* {{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.error_type }} ({{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.severity }})\n• *Chi tiết:* {{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.safe_message }}\n• *Execution:* {{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.execution_url || $(\"Code – Che dữ liệu nhạy cảm\").first().json.execution_id }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      }
+    },
+    {
+      "id": "65e24007-0df0-4eba-a1a8-8ab7a5adf5c8",
+      "name": "IF – HIGH và lặp >= 5 lần?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5710c1e8-796f-4a65-9ec1-91884a593f9b",
+              "leftValue": "={{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.severity }}",
+              "rightValue": "HIGH",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "4c3bcaca-26fa-47cf-b1c4-a467a822be44",
+              "leftValue": "={{ Number($(\"MySQL – Đếm lỗi gần đây (10 phút)\").first().json.recent_count || 0) }}",
+              "rightValue": 4,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9464cdd9-61e4-422d-ac3a-5266597473b6",
+      "name": "Email – Cảnh báo khẩn cấp Quản trị",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1580,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "f5ELIXOhZR2kN5Ky",
+          "name": "SMTP account 2"
+        }
+      },
+      "parameters": {
+        "fromEmail": "phucnh.24it@vku.udn.vn",
+        "toEmail": "hoangphuc2855@gmail.com",
+        "subject": "=[KHẨN CẤP L00] Workflow {{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.workflow_name }} lỗi lặp >= 5 lần",
+        "html": "=<h3>Cảnh báo lỗi mức HIGH lặp lại liên tục</h3><p><b>Workflow:</b> {{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.workflow_name }}</p><p><b>Node:</b> {{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.node_name }}</p><p><b>Loại lỗi:</b> {{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.error_type }}</p><p><b>Nội dung:</b> {{ $(\"Code – Che dữ liệu nhạy cảm\").first().json.safe_message }}</p>",
+        "options": {}
+      }
+    },
+    {
+      "id": "ca8b9830-6113-455b-851e-14917f26066c",
+      "name": "Schedule Trigger – Mỗi 5 phút",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        680
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "40191864-aaf2-4a6f-9c97-be6185798c39",
+      "name": "Webhook – health-ping",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        860
+      ],
+      "webhookId": "health-ping",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "health-ping",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "83bc6fa8-3093-48d6-ae9f-2a9685d70e46",
+      "name": "Code – Bắt đầu Health Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        760
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { started_at: Date.now() } }];"
+      }
+    },
+    {
+      "id": "06cffec3-3a4b-4da8-bf94-94ad2f26567b",
+      "name": "HTTP Request – Ping Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        540
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "header-auth-n8n",
+          "name": "Backend API Key"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "http://backend:8080/api/n8n/ping",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 5000
+        }
+      }
+    },
+    {
+      "id": "af817fb7-bd77-49df-9f9d-0b05bab257f1",
+      "name": "HTTP Request – Ping Qdrant",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        680
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "http://qdrant:6333/collections/vku_knowledge",
+        "options": {
+          "timeout": 5000
+        }
+      }
+    },
+    {
+      "id": "ba730767-6641-4ea5-859b-537ac70564f6",
+      "name": "MySQL – SELECT 1",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        460,
+        820
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT 1 AS mysql_ok;",
+        "options": {}
+      }
+    },
+    {
+      "id": "f4e8bcb8-94c6-4eb7-b662-120b61d66b0c",
+      "name": "HTTP Request – Ping Gemini LLM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        960
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key={{ $env.GEMINI_API_KEY || \"\" }}",
+        "options": {
+          "timeout": 5000
+        }
+      }
+    },
+    {
+      "id": "f3d36286-28e1-44f3-a83d-971f64101045",
+      "name": "Telegram – Kiểm tra Bot (getChat)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        460,
+        1100
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "VCo7LBLtexut3AfT",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "resource": "chat",
+        "operation": "get",
+        "chatId": "9274620117"
+      }
+    },
+    {
+      "id": "e622677f-1cf9-45c7-995e-f30d7a9ea29a",
+      "name": "Merge – Gom kết quả Health Check",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        740,
+        820
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 5
+      }
+    },
+    {
+      "id": "127e794a-245d-4d22-8685-125a55ee5f47",
+      "name": "MySQL – Lấy trạng thái lần trước",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        960,
+        820
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      },
+      "alwaysOutputData": true,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT h.component, h.status\nFROM health_checks h\nINNER JOIN (\n  SELECT component, MAX(checked_at) AS max_checked\n  FROM health_checks\n  GROUP BY component\n) latest ON h.component = latest.component AND h.checked_at = latest.max_checked;",
+        "options": {}
+      }
+    },
+    {
+      "id": "23d22fa2-28a6-4b2f-baa6-d2a92b54d746",
+      "name": "Code – Đánh giá trạng thái",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1180,
+        820
+      ],
+      "parameters": {
+        "jsCode": "const startTs = $('Code – Bắt đầu Health Check').first().json.started_at || Date.now();\nconst totalLatency = Math.max(1, Date.now() - startTs);\nconst prevRows = $input.all().map(i => i.json).filter(r => r.component);\nconst prevMap = {};\nfor (const r of prevRows) prevMap[r.component] = r.status;\n\nconst checks = [\n  { component: 'BACKEND', res: $('HTTP Request – Ping Backend').first()?.json || {} },\n  { component: 'QDRANT', res: $('HTTP Request – Ping Qdrant').first()?.json || {} },\n  { component: 'MYSQL', res: $('MySQL – SELECT 1').first()?.json || {} },\n  { component: 'LLM', res: $('HTTP Request – Ping Gemini LLM').first()?.json || {} },\n  { component: 'TELEGRAM', res: $('Telegram – Kiểm tra Bot (getChat)').first()?.json || {} }\n];\n\nconst results = [];\nconst transitions = [];\nfor (const c of checks) {\n  const err = c.res.error || (c.res.statusCode && c.res.statusCode >= 400 ? 'HTTP ' + c.res.statusCode : null);\n  let status = 'OK';\n  let message = 'Hoạt động bình thường';\n  if (err) {\n    status = 'DOWN';\n    message = typeof err === 'string' ? err : (err.message || JSON.stringify(err));\n  } else if (totalLatency > 3500) {\n    status = 'DEGRADED';\n    message = 'Phản hồi chậm (' + totalLatency + 'ms)';\n  }\n  const prev = prevMap[c.component] || 'OK';\n  if ((prev !== 'DOWN' && status === 'DOWN') || (prev === 'DOWN' && status === 'OK')) {\n    transitions.push({ component: c.component, from: prev, to: status, message });\n  }\n  results.push({ component: c.component, status, latency_ms: totalLatency, message: message.slice(0, 500), state_changed: transitions.length > 0, transitions });\n}\nreturn results.map(r => ({ json: r }));"
+      }
+    },
+    {
+      "id": "12ecdc68-81f2-46d2-87ed-50d992aed6db",
+      "name": "MySQL – Insert health_checks",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1420,
+        820
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO health_checks (component, status, latency_ms, checked_at, message) VALUES ($1, $2, $3, NOW(6), $4);",
+        "options": {
+          "queryReplacement": "={{ [$json.component, $json.status, $json.latency_ms, $json.message] }}"
+        }
+      }
+    },
+    {
+      "id": "9f478cf1-3e71-40b9-9d79-14eb95dec6f8",
+      "name": "IF – Trạng thái thay đổi (OK <-> DOWN)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1660,
+        820
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "92063b11-38bd-4cc3-a89b-999737a4614e",
+              "leftValue": "={{ $(\"Code – Đánh giá trạng thái\").first().json.state_changed === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "670a835a-63a2-4547-969f-e97a5c5d54d7",
+      "name": "Telegram – Cảnh báo thay đổi sức khỏe",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1900,
+        760
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "VCo7LBLtexut3AfT",
+          "name": "Telegram account"
+        }
+      },
+      "parameters": {
+        "chatId": "9274620117",
+        "text": "=🩺 *[L00 GIÁM SÁT SỨC KHỎE]*\n{{ $(\"Code – Đánh giá trạng thái\").first().json.transitions.map(t => `${t.to === \"DOWN\" ? \"🔴\" : \"🟢\"} *${t.component}*: ${t.from} → *${t.to}* (${t.message})`).join(\"\\n\") }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      }
+    },
+    {
+      "id": "97167465-fc28-449b-bb3b-61d7a35e91b6",
+      "name": "Schedule Trigger – Hằng ngày 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        1340
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "97050b39-2670-41c9-9128-3cc43210b754",
+      "name": "MySQL – Thống kê lỗi 24h theo workflow",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        240,
+        1340
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "Er1nZ02s6Z3n3w75",
+          "name": "MySQL account"
+        }
+      },
+      "alwaysOutputData": true,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT JSON_UNQUOTE(JSON_EXTRACT(detail, '$.workflow_name')) AS workflow_name,\n       JSON_UNQUOTE(JSON_EXTRACT(detail, '$.error_type')) AS error_type,\n       COUNT(*) AS error_count\nFROM audit_logs\nWHERE actor = 'L00' AND action = 'ERROR'\n  AND created_at >= DATE_SUB(NOW(6), INTERVAL 24 HOUR)\nGROUP BY workflow_name, error_type\nORDER BY error_count DESC;",
+        "options": {}
+      }
+    },
+    {
+      "id": "6945478e-d1ea-4c4e-bbfc-7e091e2f7741",
+      "name": "Code – Tổng hợp báo cáo lỗi 24h",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        1340
+      ],
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r.workflow_name);\nif (!rows.length) return [{ json: { summary: '✅ 24 giờ qua không ghi nhận lỗi nào từ các luồng.' } }];\nconst total = rows.reduce((s, r) => s + Number(r.error_count || 0), 0);\nconst lines = rows.map(r => `• ${r.workflow_name} [${r.error_type}]: ${r.error_count} lỗi`);\nreturn [{ json: { summary: `Tổng cộng *${total}* lỗi trong 24h qua:\\n` + lines.join('\\n') } }];"
+      }
+    },
+    {
+      "id": "2ab4c3bc-c388-4771-9781-73ba8c027d97",
+      "name": "Telegram – Báo cáo lỗi hằng ngày",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        1340
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "VCo7LBLtexut3AfT",
+          "name": "Telegram account"
+        }
+      },
+      "parameters": {
+        "chatId": "9274620117",
+        "text": "=📊 *[L00 BÁO CÁO LỖI 24H]*\n{{ $json.summary }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code – Phân loại lỗi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code – Phân loại lỗi": {
+      "main": [
+        [
+          {
+            "node": "Code – Che dữ liệu nhạy cảm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code – Che dữ liệu nhạy cảm": {
+      "main": [
+        [
+          {
+            "node": "MySQL – Đếm lỗi gần đây (10 phút)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL – Đếm lỗi gần đây (10 phút)": {
+      "main": [
+        [
+          {
+            "node": "MySQL – Ghi audit_logs (ERROR)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL – Ghi audit_logs (ERROR)": {
+      "main": [
+        [
+          {
+            "node": "IF – Đã cảnh báo trùng trong 10 phút?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF – Đã cảnh báo trùng trong 10 phút?": {
+      "main": [
+        [
+          {
+            "node": "Telegram – Cảnh báo lỗi Admin",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF – HIGH và lặp >= 5 lần?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF – HIGH và lặp >= 5 lần?": {
+      "main": [
+        [
+          {
+            "node": "Email – Cảnh báo khẩn cấp Quản trị",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger – Mỗi 5 phút": {
+      "main": [
+        [
+          {
+            "node": "Code – Bắt đầu Health Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook – health-ping": {
+      "main": [
+        [
+          {
+            "node": "Code – Bắt đầu Health Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code – Bắt đầu Health Check": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request – Ping Backend",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request – Ping Qdrant",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "MySQL – SELECT 1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request – Ping Gemini LLM",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Telegram – Kiểm tra Bot (getChat)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request – Ping Backend": {
+      "main": [
+        [
+          {
+            "node": "Merge – Gom kết quả Health Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request – Ping Qdrant": {
+      "main": [
+        [
+          {
+            "node": "Merge – Gom kết quả Health Check",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "MySQL – SELECT 1": {
+      "main": [
+        [
+          {
+            "node": "Merge – Gom kết quả Health Check",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "HTTP Request – Ping Gemini LLM": {
+      "main": [
+        [
+          {
+            "node": "Merge – Gom kết quả Health Check",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Telegram – Kiểm tra Bot (getChat)": {
+      "main": [
+        [
+          {
+            "node": "Merge – Gom kết quả Health Check",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Merge – Gom kết quả Health Check": {
+      "main": [
+        [
+          {
+            "node": "MySQL – Lấy trạng thái lần trước",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL – Lấy trạng thái lần trước": {
+      "main": [
+        [
+          {
+            "node": "Code – Đánh giá trạng thái",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code – Đánh giá trạng thái": {
+      "main": [
+        [
+          {
+            "node": "MySQL – Insert health_checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL – Insert health_checks": {
+      "main": [
+        [
+          {
+            "node": "IF – Trạng thái thay đổi (OK <-> DOWN)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF – Trạng thái thay đổi (OK <-> DOWN)?": {
+      "main": [
+        [
+          {
+            "node": "Telegram – Cảnh báo thay đổi sức khỏe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger – Hằng ngày 08:00": {
+      "main": [
+        [
+          {
+            "node": "MySQL – Thống kê lỗi 24h theo workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL – Thống kê lỗi 24h theo workflow": {
+      "main": [
+        [
+          {
+            "node": "Code – Tổng hợp báo cáo lỗi 24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code – Tổng hợp báo cáo lỗi 24h": {
+      "main": [
+        [
+          {
+            "node": "Telegram – Báo cáo lỗi hằng ngày",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "L00"
+    },
+    {
+      "name": "HealthCheck"
+    },
+    {
+      "name": "ErrorHandler"
+    }
+  ]
+}
