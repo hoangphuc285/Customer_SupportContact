@@ -107,7 +107,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return (
         <div className="min-h-screen bg-slate-50/80 text-slate-900 flex font-sans antialiased selection:bg-blue-600 selection:text-white">
             {/* SIDEBAR NAVIGATION (ENTERPRISE ADMIN STYLE) */}
-            <aside className="w-68 bg-white border-r border-slate-200/90 flex flex-col justify-between shrink-0 shadow-xs z-30">
+            <aside className="w-68 sticky top-0 h-screen bg-white border-r border-slate-200/90 flex flex-col justify-between shrink-0 shadow-xs z-30">
                 <div className="flex flex-col h-full overflow-hidden">
                     {/* BRAND LOGO */}
                     <div className="h-18 px-5 flex items-center gap-3 border-b border-slate-100 bg-white">

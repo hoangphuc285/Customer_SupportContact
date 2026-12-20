@@ -131,7 +131,7 @@ export default function StaffCustomersPage() {
 
                 {/* MODAL THÊM KHÁCH HÀNG */}
                 {showAddModal && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm animate-fade-in">
+                    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 pt-10 sm:pt-16 pb-8 px-4 overflow-y-auto backdrop-blur-sm animate-fade-in">
                         <div className="w-full max-w-md bg-white rounded-3xl p-6 md:p-8 shadow-2xl border border-slate-200 space-y-5 animate-scale-in">
                             <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
                                 <div className="flex items-center gap-2.5">

@@ -471,7 +471,7 @@ export default function StaffRefundsPage() {
 
             {/* MODAL CHAT VỚI KHÁCH HÀNG */}
             {chatModalOpen && selectedRefund && (
-                <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+                <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 pb-8 px-4 overflow-y-auto animate-in fade-in">
                     <div className="bg-white border border-slate-200/90 rounded-3xl max-w-2xl w-full flex flex-col max-h-[85vh] shadow-2xl overflow-hidden">
                         {/* MODAL HEADER */}
                         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-blue-700 to-blue-600 text-white">
