@@ -359,7 +359,7 @@ export default function StaffApprovalsPage() {
 
                 {/* EDIT MODAL */}
                 {editingTicket && (
-                    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+                    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 pb-8 px-4 overflow-y-auto animate-in fade-in">
                         <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
                             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                                 <h3 className="font-extrabold text-slate-900 text-base">
