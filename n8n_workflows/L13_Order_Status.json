@@ -86,26 +86,18 @@
           "options": {
             "caseSensitive": false,
             "leftValue": "",
-            "typeValidation": "strict",
+            "typeValidation": "loose",
             "version": 3
           },
           "conditions": [
             {
-              "id": "cond-ticket-exists",
-              "leftValue": "={{ $json.ticket_id }}",
-              "rightValue": "",
+              "id": "cond-ticket-valid-and-unlocked",
+              "leftValue": "={{ Number($json.ticket_id || 0) > 0 && Number($json.ai_locked?.data ? $json.ai_locked.data[0] : ($json.ai_locked || 0)) !== 1 && $json.ai_locked !== true && String($json.ai_locked) !== 'true' }}",
+              "rightValue": true,
               "operator": {
-                "type": "string",
-                "operation": "isNotEmpty"
-              }
-            },
-            {
-              "id": "cond-ai-not-locked",
-              "leftValue": "={{ $json.ai_locked }}",
-              "rightValue": "1",
-              "operator": {
-                "type": "string",
-                "operation": "notEquals"
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
               }
             }
           ],
@@ -159,7 +151,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "e84ed88c-f556-40b4-84f7-284e632166d0",
@@ -466,7 +458,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "4e7b59f1-2e54-4438-8a29-33a89ec13795",

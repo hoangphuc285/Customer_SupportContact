@@ -138,7 +138,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id, sender_type, COALESCE(NULLIF(TRIM(content_translated), ''), content_original) AS content, language, created_at\nFROM messages\nWHERE ticket_id = $1\nORDER BY created_at DESC, id DESC\nLIMIT 30;",
+        "query": "SELECT id, sender_type, COALESCE(NULLIF(TRIM(content_translated), ''), content_original) AS content, language, created_at\nFROM messages\nWHERE ticket_id = $1\nORDER BY created_at DESC, id DESC\nLIMIT 8;",
         "options": {
           "queryReplacement": "={{ [$json.ticket_id] }}"
         }
@@ -289,8 +289,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -321,12 +321,12 @@
       ],
       "onError": "continueRegularOutput",
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {
           "temperature": 0.2
         }
@@ -346,8 +346,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -365,12 +365,12 @@
       ],
       "onError": "continueRegularOutput",
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {
           "temperature": 0.2
         }
@@ -390,8 +390,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -410,12 +410,12 @@
       ],
       "onError": "continueRegularOutput",
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {
           "temperature": 0.3
         }
@@ -435,8 +435,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {

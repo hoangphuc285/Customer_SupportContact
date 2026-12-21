@@ -40,7 +40,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT t.id, t.ticket_code, t.status, t.priority, t.category, t.intent, t.csat_score, t.sla_breached, t.last_alert_level, t.assignee_id, t.customer_id, t.created_at, t.updated_at, s.full_name AS staff_name, s.email AS staff_email, c.full_name AS customer_name FROM tickets t LEFT JOIN staff s ON t.assignee_id = s.id LEFT JOIN customers c ON t.customer_id = c.id WHERE t.status IN ('CLOSED', 'RESOLVED') OR t.status = 'ESCALATED' OR t.sla_breached = 1 OR t.csat_score IS NOT NULL ORDER BY t.id DESC;",
+        "query": "SELECT t.id, t.ticket_code, t.status, t.priority, t.category, t.intent, t.csat_score, t.sla_breached, t.last_alert_level, t.assignee_id, t.customer_id, t.created_at, t.updated_at, s.full_name AS staff_name, s.email AS staff_email, c.full_name AS customer_name FROM tickets t LEFT JOIN staff s ON t.assignee_id = s.id LEFT JOIN customers c ON t.customer_id = c.id LEFT JOIN qa_scores qs ON qs.ticket_id = t.id WHERE qs.id IS NULL AND (t.status IN ('CLOSED', 'RESOLVED') OR t.status = 'ESCALATED' OR t.sla_breached = 1 OR t.csat_score IS NOT NULL) ORDER BY t.id DESC LIMIT 15;",
         "options": {}
       },
       "id": "c7bc2006-92b1-4146-94db-05955ee78f50",
@@ -60,7 +60,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\nif (!items || items.length === 0) {\n  return [];\n}\n\nconst sampled = [];\nconst remaining = [];\n\nitems.forEach(it => {\n  const t = it.json;\n  const isEscalated = t.status === 'ESCALATED' || t.sla_breached == 1 || (t.last_alert_level && t.last_alert_level >= 3);\n  const isLowCsat = t.csat_score !== null && t.csat_score !== undefined && Number(t.csat_score) <= 3;\n  \n  if (isEscalated) {\n    sampled.push({ ...t, sample_reason: 'ESCALATED' });\n  } else if (isLowCsat) {\n    sampled.push({ ...t, sample_reason: 'LOW_CSAT' });\n  } else {\n    remaining.push(t);\n  }\n});\n\n// Take 15% random sample of remaining (or at least 1 if remaining has items and sampled is small)\nconst sampleSize = Math.max(remaining.length > 0 && sampled.length < 3 ? 1 : 0, Math.ceil(remaining.length * 0.15));\nconst shuffled = remaining.sort(() => 0.5 - Math.random());\nfor (let i = 0; i < Math.min(sampleSize, shuffled.length); i++) {\n  sampled.push({ ...shuffled[i], sample_reason: 'RANDOM_SAMPLE' });\n}\n\nreturn sampled.map(s => ({ json: s }));"
+        "jsCode": "const items = $input.all();\nif (!items || items.length === 0) {\n  return [];\n}\n\nconst sampled = [];\nconst remaining = [];\n\nitems.forEach(it => {\n  const t = it.json;\n  const isEscalated = t.status === 'ESCALATED' || t.sla_breached == 1 || (t.last_alert_level && t.last_alert_level >= 3);\n  const isLowCsat = t.csat_score !== null && t.csat_score !== undefined && Number(t.csat_score) <= 3;\n  \n  if (isEscalated) {\n    sampled.push({ ...t, sample_reason: 'ESCALATED' });\n  } else if (isLowCsat) {\n    sampled.push({ ...t, sample_reason: 'LOW_CSAT' });\n  } else {\n    remaining.push(t);\n  }\n});\n\n// Take 15% random sample of remaining (or at least 1 if remaining has items and sampled is small)\nconst sampleSize = Math.max(remaining.length > 0 && sampled.length < 3 ? 1 : 0, Math.ceil(remaining.length * 0.15));\nconst shuffled = remaining.sort(() => 0.5 - Math.random());\nfor (let i = 0; i < Math.min(sampleSize, shuffled.length); i++) {\n  sampled.push({ ...shuffled[i], sample_reason: 'RANDOM_SAMPLE' });\n}\n\nreturn sampled.slice(0, 3).map(s => ({ json: s }));"
       },
       "id": "941a67f7-c440-4af9-9442-f3a9c494e858",
       "name": "Code - Lấy mẫu hội thoại (100% leo thang, CSAT thấp, 15% ngẫu nhiên)",
@@ -134,12 +134,12 @@
         0
       ],
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "2a567604-8f7d-4c94-9d70-51ba05cc96fa",
@@ -157,8 +157,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -217,8 +217,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -248,12 +248,12 @@
         0
       ],
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "fec67950-0327-4367-9436-beb836af0538",
@@ -271,8 +271,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -400,12 +400,12 @@
         384
       ],
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "2d71a3ad-85ea-40ed-9c35-38290ed1409f",
@@ -423,8 +423,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {

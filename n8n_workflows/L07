@@ -5,7 +5,10 @@
       "parameters": {
         "rule": {
           "interval": [
-            {}
+            {
+              "field": "cronExpression",
+              "expression": "20 9 * * *"
+            }
           ]
         }
       },
@@ -50,7 +53,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT \n  t.id AS ticket_id,\n  t.ticket_code,\n  t.status,\n  t.priority,\n  COALESCE(t.category, t.intent, 'DEFAULT') AS category,\n  t.due_at,\n  t.created_at,\n  t.updated_at,\n  t.first_response_at,\n  t.assignee_id,\n  t.customer_id,\n  t.department_id,\n  COALESCE(t.last_alert_level, 0) AS last_alert_level,\n  t.sla_breached,\n  c.full_name AS customer_name,\n  c.email AS customer_email,\n  COALESCE(c.telegram_id, '7919420845') AS customer_telegram_id,\n  s.full_name AS assignee_name,\n  s.email AS assignee_email,\n  COALESCE(s.telegram_chat_id, '7919420845') AS assignee_telegram_id,\n  s.current_load AS assignee_current_load,\n  COALESCE(sr.resolution_minutes, sr_def.resolution_minutes, 1440) AS sla_resolution_minutes,\n  COALESCE(sr.first_response_minutes, sr_def.first_response_minutes, 60) AS sla_first_response_minutes,\n  COALESCE(sr.category, sr_def.category, 'DEFAULT') AS matched_sla_category\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nLEFT JOIN staff s ON t.assignee_id = s.id\nLEFT JOIN sla_rules sr ON (sr.category = COALESCE(t.category, t.intent) AND sr.priority = t.priority)\nLEFT JOIN sla_rules sr_def ON (sr_def.category = 'DEFAULT' AND sr_def.priority = t.priority)\nWHERE t.status NOT IN ('CLOSED', 'RESOLVED')\nORDER BY t.created_at ASC;",
+        "query": "SELECT \n  t.id AS ticket_id,\n  t.ticket_code,\n  t.status,\n  t.priority,\n  COALESCE(t.category, t.intent, 'DEFAULT') AS category,\n  t.due_at,\n  t.created_at,\n  t.updated_at,\n  t.first_response_at,\n  t.assignee_id,\n  t.customer_id,\n  t.department_id,\n  COALESCE(t.last_alert_level, 0) AS last_alert_level,\n  t.sla_breached,\n  c.full_name AS customer_name,\n  c.email AS customer_email,\n  COALESCE(c.telegram_id, '7919420845') AS customer_telegram_id,\n  s.full_name AS assignee_name,\n  s.email AS assignee_email,\n  COALESCE(s.telegram_chat_id, '7919420845') AS assignee_telegram_id,\n  s.current_load AS assignee_current_load,\n  COALESCE(sr.resolution_minutes, sr_def.resolution_minutes, 1440) AS sla_resolution_minutes,\n  COALESCE(sr.first_response_minutes, sr_def.first_response_minutes, 60) AS sla_first_response_minutes,\n  COALESCE(sr.category, sr_def.category, 'DEFAULT') AS matched_sla_category\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nLEFT JOIN staff s ON t.assignee_id = s.id\nLEFT JOIN sla_rules sr ON (sr.category = COALESCE(t.category, t.intent) AND sr.priority = t.priority)\nLEFT JOIN sla_rules sr_def ON (sr_def.category = 'DEFAULT' AND sr_def.priority = t.priority)\nWHERE t.status NOT IN ('CLOSED', 'RESOLVED')\nORDER BY FIELD(t.priority,'P1','P2','P3','P4'), t.due_at ASC LIMIT 10;",
         "options": {}
       },
       "id": "bf2997e9-fdf4-4965-af5b-29d182ccaf37",
@@ -315,7 +318,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "e3d800c7-83a9-49d4-a06e-9e9421ead7da",
@@ -333,8 +336,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -351,8 +354,8 @@
         32
       ],
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -390,7 +393,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "c23dd89e-9fb9-4eab-ac6d-c1478028f812",
@@ -408,8 +411,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -426,8 +429,8 @@
         432
       ],
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 4000
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {

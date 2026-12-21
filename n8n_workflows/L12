@@ -7,7 +7,7 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 8 * * 1-5"
+              "expression": "15 8 * * 1-5"
             }
           ]
         }
@@ -146,7 +146,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "380aa9a1-906c-418c-8db3-3371a0de588c",
@@ -232,7 +232,7 @@
         "url": "http://backend:8080/api/staff/reports/tasks",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"title\": \"{{ $('Code - Gom chỉ số & So sánh phát hiện đột biến').first()?.json?.anomalies?.[0] || '[CẢI TIẾN LIÊN TỤC] Tối ưu hóa quy trình CSKH & Kho vận' }}\",\n  \"description\": \"{{ $('Code - Gom chỉ số & So sánh phát hiện đột biến').first()?.json?.anomalies?.join('\\n') || 'Bổ sung thêm tài liệu và tối ưu thời gian phản hồi SLA' }}\",\n  \"gapQuestion\": \"Cải tiến quy trình dựa trên báo cáo L12\",\n  \"priority\": \"HIGH\",\n  \"department\": \"OPERATIONS_AND_CSKH\"\n}",
+        "jsonBody": "={{ JSON.stringify({ title: $('Code - Gom chỉ số & So sánh phát hiện đột biến').first()?.json?.anomalies?.[0] || '[CẢI TIẾN LIÊN TỤC] Tối ưu hóa quy trình CSKH & Kho vận', description: ($('Code - Gom chỉ số & So sánh phát hiện đột biến').first()?.json?.anomalies || []).join('\\n') || 'Bổ sung thêm tài liệu và tối ưu thời gian phản hồi SLA', gapQuestion: 'Cải tiến quy trình dựa trên báo cáo L12', priority: 'HIGH', department: 'OPERATIONS_AND_CSKH' }) }}",
         "options": {},
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth"

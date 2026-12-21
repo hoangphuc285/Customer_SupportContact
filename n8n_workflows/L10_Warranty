@@ -58,7 +58,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "0235cae5-24e7-4d9b-bc14-b41cb772eab3",
@@ -294,7 +294,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "849bcc80-9383-44a1-b92d-5d2206be3221",
@@ -334,7 +334,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "ebe2afc0-cf5a-47e1-87dc-78f6b999695e",

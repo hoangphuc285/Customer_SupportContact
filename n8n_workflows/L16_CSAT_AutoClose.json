@@ -6,8 +6,8 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes",
-              "minutesInterval": 15
+              "field": "cronExpression",
+              "expression": "0 10 * * *"
             }
           ]
         }
@@ -987,13 +987,13 @@
             {
               "id": "13259469-8fa8-4b5e-a071-9005f3d03a62",
               "name": "ticket_id",
-              "value": "={{ Number($json.ticket_id ?? $json.id ?? 0) }}",
+              "value": "={{ Number($('Code – Chuẩn hóa Web/Email CSAT').first().json.ticket_id ?? 0) }}",
               "type": "number"
             },
             {
               "id": "7cfd8043-2aa2-4471-85e8-0bbf493b2b39",
               "name": "score",
-              "value": "={{ Number($json.score ?? $json.csat_score ?? 0) }}",
+              "value": "={{ Number($('Code – Chuẩn hóa Web/Email CSAT').first().json.score ?? 0) }}",
               "type": "number"
             },
             {
