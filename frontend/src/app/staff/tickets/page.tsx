@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -47,7 +48,7 @@ export default function StaffTicketListPage() {
 
     const fetchSlaOverview = async () => {
         try {
-            const res = await fetch('http://localhost:8080/api/sla/overview', { headers: getAuthHeaders() });
+            const res = await fetch(`${API_BASE}/api/sla/overview`, { headers: getAuthHeaders() });
             if (res.ok) {
                 setSlaOverview(await res.json());
             }
@@ -66,7 +67,7 @@ export default function StaffTicketListPage() {
             if (urgencyFilter) params.append('priority', urgencyFilter);
             if (needHumanReviewFilter !== null) params.append('needHumanReview', String(needHumanReviewFilter));
 
-            const res = await fetch(`http://localhost:8080/api/staff/tickets?${params.toString()}`, {
+            const res = await fetch(`${API_BASE}/api/staff/tickets?${params.toString()}`, {
                 headers: getAuthHeaders()
             });
             if (res.ok) {
@@ -88,7 +89,7 @@ export default function StaffTicketListPage() {
         setTriggeringSla(true);
         setSlaNotice(null);
         try {
-            const res = await fetch('http://localhost:8080/api/sla/trigger', {
+            const res = await fetch(`${API_BASE}/api/sla/trigger`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({ actor: 'TICKET_INBOX', reason: 'Quét SLA từ danh sách Ticket' })
@@ -115,7 +116,7 @@ export default function StaffTicketListPage() {
         setRoutingL14(true);
         setSlaNotice(null);
         try {
-            const res = await fetch('http://localhost:8080/api/staff/tickets/auto-route-all', {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/auto-route-all`, {
                 method: 'POST',
                 headers: getAuthHeaders(true)
             });

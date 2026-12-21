@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -142,8 +143,8 @@ export default function AdminStaffPage() {
         try {
             const headers = getAuthHeaders();
             const [resStaff, resDept] = await Promise.all([
-                fetch('http://localhost:8080/api/admin/staff', { headers }),
-                fetch('http://localhost:8080/api/admin/departments', { headers })
+                fetch(`${API_BASE}/api/admin/staff`, { headers }),
+                fetch(`${API_BASE}/api/admin/departments`, { headers })
             ]);
 
             if (resStaff.status === 401 || resStaff.status === 403) {
@@ -179,7 +180,7 @@ export default function AdminStaffPage() {
         setCreating(true);
 
         try {
-            const res = await fetch('http://localhost:8080/api/admin/staff', {
+            const res = await fetch(`${API_BASE}/api/admin/staff`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({
@@ -226,7 +227,7 @@ export default function AdminStaffPage() {
         setRoleUpdating(true);
 
         try {
-            const res = await fetch(`http://localhost:8080/api/admin/staff/${roleModalStaff.id}/role`, {
+            const res = await fetch(`${API_BASE}/api/admin/staff/${roleModalStaff.id}/role`, {
                 method: 'PUT',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({ role: selectedNewRole }),
@@ -253,7 +254,7 @@ export default function AdminStaffPage() {
         if (!confirm(`Bạn có chắc muốn ${action} tài khoản của "${staff.fullName}"?`)) return;
 
         try {
-            const res = await fetch(`http://localhost:8080/api/admin/staff/${staff.id}/toggle-status`, {
+            const res = await fetch(`${API_BASE}/api/admin/staff/${staff.id}/toggle-status`, {
                 method: 'POST',
                 headers: getAuthHeaders(),
             });
@@ -276,7 +277,7 @@ export default function AdminStaffPage() {
         setEditUpdating(true);
 
         try {
-            const res = await fetch(`http://localhost:8080/api/admin/staff/${editModalStaff.id}`, {
+            const res = await fetch(`${API_BASE}/api/admin/staff/${editModalStaff.id}`, {
                 method: 'PUT',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify(editForm),

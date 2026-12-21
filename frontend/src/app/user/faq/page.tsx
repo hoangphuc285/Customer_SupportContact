@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
@@ -170,7 +171,7 @@ function FaqContent() {
     const fetchKbDocuments = async () => {
         setLoading(true);
         try {
-            const res = await fetch('http://localhost:8080/api/portal/kb-documents');
+            const res = await fetch(`${API_BASE}/api/portal/kb-documents`);
             if (res.ok) {
                 const data = await res.json();
                 if (Array.isArray(data) && data.length > 0) {
@@ -271,7 +272,7 @@ function FaqContent() {
                     setSubmitting(false);
                     return;
                 }
-                const res = await fetch('http://localhost:8080/api/portal/warranties/claims', {
+                const res = await fetch(`${API_BASE}/api/portal/warranties/claims`, {
                     method: 'POST',
                     headers,
                     body: JSON.stringify({
@@ -301,7 +302,7 @@ function FaqContent() {
                     setSubmitting(false);
                     return;
                 }
-                const res = await fetch('http://localhost:8080/api/portal/refunds', {
+                const res = await fetch(`${API_BASE}/api/portal/refunds`, {
                     method: 'POST',
                     headers,
                     body: JSON.stringify({
@@ -332,7 +333,7 @@ function FaqContent() {
                     setSubmitting(false);
                     return;
                 }
-                const res = await fetch('http://localhost:8080/api/portal/complaints', {
+                const res = await fetch(`${API_BASE}/api/portal/complaints`, {
                     method: 'POST',
                     headers,
                     body: JSON.stringify({
@@ -358,7 +359,7 @@ function FaqContent() {
                     setSubmitError(err.message || 'Lỗi khi gửi khiếu nại');
                 }
             } else if (activeTab === 'SHIPPING') {
-                const res = await fetch('http://localhost:8080/api/portal/tickets', {
+                const res = await fetch(`${API_BASE}/api/portal/tickets`, {
                     method: 'POST',
                     headers,
                     body: JSON.stringify({

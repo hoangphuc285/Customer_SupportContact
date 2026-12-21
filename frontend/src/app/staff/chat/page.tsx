@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
 import { 
     MessageSquare, 
     Send, 
@@ -27,7 +28,7 @@ export default function StaffChatPage() {
     // 1. Tải danh sách các cuộc hội thoại cần Nhân viên hỗ trợ
     const fetchConversations = async () => {
         try {
-            const res = await fetch('http://localhost:8080/api/chat/staff/conversations');
+            const res = await fetch(`${API_BASE}/api/chat/staff/conversations`, { headers: getAuthHeaders() });
             if (res.ok) {
                 const data = await res.json();
                 setConversations(Array.isArray(data) ? data : []);
@@ -46,7 +47,7 @@ export default function StaffChatPage() {
     // 2. Tự động cập nhật lịch sử chat theo thời gian thực (3s/lần)
     const fetchHistory = async (convId: string) => {
         try {
-            const res = await fetch(`http://localhost:8080/api/chat/history/${convId}`);
+            const res = await fetch(`${API_BASE}/api/chat/history/${convId}`, { headers: getAuthHeaders() });
             if (res.ok) {
                 const data = await res.json();
                 setChatHistory(Array.isArray(data) ? data : []);
@@ -90,9 +91,9 @@ export default function StaffChatPage() {
         setLoading(true);
 
         try {
-            const res = await fetch('http://localhost:8080/api/chat/message', {
+            const res = await fetch(`${API_BASE}/api/chat/message`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAuthHeaders(true),
                 body: JSON.stringify({
                     conversationId: selectedChat.conversationId,
                     senderType: 'AGENT',

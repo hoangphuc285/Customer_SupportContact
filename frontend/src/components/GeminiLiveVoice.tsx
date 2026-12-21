@@ -1,4 +1,5 @@
 "use client";
+import { API_BASE } from '@/utils/api';
 
 import { useRef, useState } from "react";
 
@@ -12,7 +13,7 @@ interface GeminiLiveVoiceProps {
     customerId?: number;
 }
 
-const BACKEND_URL = "http://localhost:8080";
+const BACKEND_URL = API_BASE;
 
 const SUPPORT_TOOLS = [{
     functionDeclarations: [{

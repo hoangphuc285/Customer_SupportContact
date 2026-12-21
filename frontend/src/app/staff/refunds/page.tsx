@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -66,7 +67,7 @@ export default function StaffRefundsPage() {
     const fetchRefunds = async () => {
         setLoading(true);
         try {
-            const res = await fetch('http://localhost:8080/api/staff/refunds', {
+            const res = await fetch(`${API_BASE}/api/staff/refunds`, {
                 headers: getAuthHeaders()
             });
             if (res.ok) {
@@ -111,7 +112,7 @@ export default function StaffRefundsPage() {
 
     const handleApprove = async (id: number, code: string) => {
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/refunds/${id}/approve`, {
+            const res = await fetch(`${API_BASE}/api/staff/refunds/${id}/approve`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({})
@@ -155,7 +156,7 @@ export default function StaffRefundsPage() {
         }
 
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/tickets/${targetTicketId}`, {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${targetTicketId}`, {
                 headers: getAuthHeaders()
             });
             if (res.ok) {
@@ -215,7 +216,7 @@ export default function StaffRefundsPage() {
                 } catch (e) {}
             }
 
-            const res = await fetch(`http://localhost:8080/api/staff/tickets/${targetTicketId}/reply`, {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${targetTicketId}/reply`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({

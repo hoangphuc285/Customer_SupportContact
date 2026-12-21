@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
 import { 
     AlertTriangle, 
     Search, 
@@ -75,7 +76,7 @@ export default function StaffComplaintsPage() {
     const fetchComplaints = async () => {
         setLoading(true);
         try {
-            const res = await fetch('http://localhost:8080/api/staff/complaints', {
+            const res = await fetch(`${API_BASE}/api/staff/complaints`, {
                 headers: getAuthHeaders()
             });
             if (res.ok) {
@@ -120,7 +121,7 @@ export default function StaffComplaintsPage() {
         }
 
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/tickets/${targetTicketId}`, {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${targetTicketId}`, {
                 headers: getAuthHeaders()
             });
             if (res.ok) {
@@ -181,7 +182,7 @@ export default function StaffComplaintsPage() {
                 } catch (e) {}
             }
 
-            const res = await fetch(`http://localhost:8080/api/staff/tickets/${targetTicketId}/reply`, {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${targetTicketId}/reply`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({
@@ -255,9 +256,9 @@ export default function StaffComplaintsPage() {
         setSubmitting(true);
 
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/complaints/${selectedComplaint.complaintCode}/resolve`, {
+            const res = await fetch(`${API_BASE}/api/staff/complaints/${selectedComplaint.complaintCode}/resolve`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAuthHeaders(true),
                 body: JSON.stringify({
                     resolution,
                     rootCause,

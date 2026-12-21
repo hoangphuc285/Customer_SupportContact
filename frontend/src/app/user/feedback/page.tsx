@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -40,7 +41,7 @@ function FeedbackForm() {
                 if (u.email) params.set('email', u.email);
                 if (u.customerId || u.id) params.set('customerId', String(u.customerId || u.id));
 
-                const res = await fetch(`http://localhost:8080/api/portal/tickets?${params.toString()}`, { headers });
+                const res = await fetch(`${API_BASE}/api/portal/tickets?${params.toString()}`, { headers });
                 if (res.ok) {
                     const data = await res.json();
                     if (Array.isArray(data)) {
@@ -78,7 +79,7 @@ function FeedbackForm() {
                 if (token) headers['Authorization'] = `Bearer ${token}`;
             }
 
-            const res = await fetch(`http://localhost:8080/api/portal/tickets/${encodeURIComponent(ticketInput.trim())}/customer-feedback`, {
+            const res = await fetch(`${API_BASE}/api/portal/tickets/${encodeURIComponent(ticketInput.trim())}/customer-feedback`, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({

@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
@@ -101,7 +102,7 @@ function UserTicketsContent() {
             const qParam = effectiveQuery ? `q=${encodeURIComponent(effectiveQuery)}` : '';
 
             const queryParams = [emailParam, custIdParam, qParam].filter(Boolean).join('&');
-            const url = `http://localhost:8080/api/portal/tickets${queryParams ? `?${queryParams}` : ''}`;
+            const url = `${API_BASE}/api/portal/tickets${queryParams ? `?${queryParams}` : ''}`;
 
             const res = await fetch(url, { headers });
             if (res.ok) {
@@ -153,7 +154,7 @@ function UserTicketsContent() {
             const headers: Record<string, string> = {};
             if (token) headers['Authorization'] = `Bearer ${token}`;
 
-            const res = await fetch(`http://localhost:8080/api/portal/tickets/${ticketId}/messages`, { headers });
+            const res = await fetch(`${API_BASE}/api/portal/tickets/${ticketId}/messages`, { headers });
             if (res.ok) {
                 const data = await res.json();
                 if (Array.isArray(data)) {
@@ -188,7 +189,7 @@ function UserTicketsContent() {
             const headers: Record<string, string> = { 'Content-Type': 'application/json' };
             if (token) headers['Authorization'] = `Bearer ${token}`;
 
-            const res = await fetch(`http://localhost:8080/api/portal/tickets/${selectedTicket.id}/reply`, {
+            const res = await fetch(`${API_BASE}/api/portal/tickets/${selectedTicket.id}/reply`, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({ message: replyText.trim() }),

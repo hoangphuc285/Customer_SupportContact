@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
 import Link from 'next/link';
 import {
     Send,
@@ -31,7 +32,7 @@ interface OutboundMessage {
     customerName?: string;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+const API_URL = `${API_BASE}/api`;
 
 export default function OutboundMonitorPage() {
     const [messages, setMessages] = useState<OutboundMessage[]>([]);
@@ -44,7 +45,7 @@ export default function OutboundMonitorPage() {
     const fetchMessages = useCallback(async (isManual = false) => {
         if (isManual) setRefreshing(true);
         try {
-            const res = await fetch(`${API_BASE}/staff/messages/outbound-status`);
+            const res = await fetch(`${API_URL}/staff/messages/outbound-status`, { headers: getAuthHeaders() });
             if (res.ok) {
                 const data = await res.json();
                 setMessages(Array.isArray(data) ? data : []);
@@ -67,9 +68,9 @@ export default function OutboundMonitorPage() {
     const handleRetry = async (msg: OutboundMessage) => {
         setRetryingId(msg.id);
         try {
-            const res = await fetch(`${API_BASE}/staff/tickets/${msg.ticketId}/reply`, {
+            const res = await fetch(`${API_URL}/staff/tickets/${msg.ticketId}/reply`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAuthHeaders(true),
                 body: JSON.stringify({
                     message: msg.content,
                     retryMessageId: msg.id

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
 import { 
     Bell, 
     PackageCheck, 
@@ -85,7 +86,7 @@ export default function UserNotificationsPage() {
             const headers: Record<string, string> = {};
             if (token) headers['Authorization'] = `Bearer ${token}`;
 
-            const res = await fetch(`http://localhost:8080/api/portal/notifications?${params.toString()}`, { headers });
+            const res = await fetch(`${API_BASE}/api/portal/notifications?${params.toString()}`, { headers });
             if (res.ok) {
                 const data = await res.json();
                 setNotifications(Array.isArray(data) ? data : []);
@@ -107,9 +108,9 @@ export default function UserNotificationsPage() {
         setUpdatingOptOut(true);
         try {
             const customerId = user?.customerId || user?.id || 1;
-            const res = await fetch(`http://localhost:8080/api/portal/notifications/preferences?customerId=${customerId}`, {
+            const res = await fetch(`${API_BASE}/api/portal/notifications/preferences?customerId=${customerId}`, {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAuthHeaders(true),
                 body: JSON.stringify({ notifyOptOut: nextState, customerId })
             });
 
@@ -137,8 +138,9 @@ export default function UserNotificationsPage() {
     const handleMarkAsRead = async (id: number) => {
         try {
             const customerId = user?.customerId || user?.id || 1;
-            const res = await fetch(`http://localhost:8080/api/portal/notifications/${id}/read?customerId=${customerId}`, {
-                method: 'PATCH'
+            const res = await fetch(`${API_BASE}/api/portal/notifications/${id}/read?customerId=${customerId}`, {
+                method: 'PATCH',
+                headers: getAuthHeaders()
             });
             if (res.ok) {
                 setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));

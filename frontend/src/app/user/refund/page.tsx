@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -41,7 +42,7 @@ export default function UserRefundPage() {
     const [copied, setCopied] = useState(false);
 
     // Form inputs
-    const [orderCode, setOrderCode] = useState('ORD-1001');
+    const [orderCode, setOrderCode] = useState('DH-1001');
     const [amount, setAmount] = useState('1250000');
     const [selectedReason, setSelectedReason] = useState(REASONS[0]);
     const [customReason, setCustomReason] = useState('');
@@ -90,7 +91,7 @@ export default function UserRefundPage() {
             : '';
 
         const payload = {
-            orderCode: orderCode.trim() || 'ORD-1001',
+            orderCode: orderCode.trim() || 'DH-1001',
             amount: Number(amount) || 500000,
             reason: fullReason + bankInfo,
             evidenceUrl: evidenceUrl.trim() || 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=800&q=80',
@@ -98,7 +99,7 @@ export default function UserRefundPage() {
         };
 
         try {
-            const res = await fetch('http://localhost:8080/api/portal/refunds', {
+            const res = await fetch(`${API_BASE}/api/portal/refunds`, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify(payload)
@@ -272,7 +273,7 @@ export default function UserRefundPage() {
                                         required
                                         value={orderCode}
                                         onChange={(e) => setOrderCode(e.target.value)}
-                                        placeholder="Ví dụ: ORD-1001, DH1024..."
+                                        placeholder="Ví dụ: DH-1001, DH-1024..."
                                         className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold uppercase placeholder:normal-case placeholder:font-normal focus:outline-none focus:bg-white focus:border-emerald-600 transition"
                                     />
                                     <span className="text-[11px] text-slate-400 block">

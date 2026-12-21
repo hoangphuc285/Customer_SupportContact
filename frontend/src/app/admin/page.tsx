@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -61,9 +62,9 @@ export default function AdminDashboardPage() {
         try {
             const headers = getAuthHeaders();
             const [resStats, resDepts, resSla] = await Promise.all([
-                fetch('http://localhost:8080/api/admin/stats', { headers }),
-                fetch('http://localhost:8080/api/admin/departments', { headers }),
-                fetch('http://localhost:8080/api/sla/overview', { headers }),
+                fetch(`${API_BASE}/api/admin/stats`, { headers }),
+                fetch(`${API_BASE}/api/admin/departments`, { headers }),
+                fetch(`${API_BASE}/api/sla/overview`, { headers }),
             ]);
 
             if (resStats.ok) {
@@ -89,7 +90,7 @@ export default function AdminDashboardPage() {
         setTriggeringSla(true);
         setSlaNotice(null);
         try {
-            const res = await fetch('http://localhost:8080/api/sla/trigger', {
+            const res = await fetch(`${API_BASE}/api/sla/trigger`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({ actor: 'ADMIN_CONSOLE', reason: 'Kích hoạt từ giao diện Quản trị' })

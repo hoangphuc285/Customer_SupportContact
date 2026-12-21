@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -85,8 +86,8 @@ export default function StaffWarrantyPage() {
 
         try {
             const [resCases, resWarranties] = await Promise.all([
-                fetch('http://localhost:8080/api/portal/warranty-cases', { headers }),
-                fetch('http://localhost:8080/api/portal/warranties', { headers })
+                fetch(`${API_BASE}/api/portal/warranty-cases`, { headers }),
+                fetch(`${API_BASE}/api/portal/warranties`, { headers })
             ]);
 
             if (resCases.ok) {
@@ -136,7 +137,7 @@ export default function StaffWarrantyPage() {
     const handleAssignTech = async (serial: string) => {
         const token = localStorage.getItem('jwt_token') || localStorage.getItem('agent_token');
         try {
-            const res = await fetch('http://localhost:8080/api/portal/warranties/claims', {
+            const res = await fetch(`${API_BASE}/api/portal/warranties/claims`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -164,7 +165,7 @@ export default function StaffWarrantyPage() {
     const handleCompleteCase = async (caseId: number, code: string) => {
         const token = localStorage.getItem('jwt_token') || localStorage.getItem('agent_token');
         try {
-            const res = await fetch(`http://localhost:8080/api/portal/warranty-cases/${caseId}/complete`, {
+            const res = await fetch(`${API_BASE}/api/portal/warranty-cases/${caseId}/complete`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -216,7 +217,7 @@ export default function StaffWarrantyPage() {
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/tickets/${targetTicketId}`, { headers });
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${targetTicketId}`, { headers });
             if (res.ok) {
                 const ticketData = await res.json();
                 const custName = ticketData.ticket?.customerName || ticketData.customerName || item.customerName || 'Khách hàng';
@@ -276,7 +277,7 @@ export default function StaffWarrantyPage() {
                 } catch (e) {}
             }
 
-            const res = await fetch(`http://localhost:8080/api/staff/tickets/${targetTicketId}/reply`, {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${targetTicketId}/reply`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

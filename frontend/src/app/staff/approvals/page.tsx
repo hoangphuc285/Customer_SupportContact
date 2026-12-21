@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
 import { 
     CheckSquare, 
     RotateCcw, 
@@ -36,7 +37,7 @@ export default function StaffApprovalsPage() {
     const fetchApprovals = async () => {
         setLoading(true);
         try {
-            const res = await fetch('http://localhost:8080/api/staff/approvals');
+            const res = await fetch(`${API_BASE}/api/staff/approvals`, { headers: getAuthHeaders() });
             if (res.ok) {
                 const json = await res.json();
                 if (json.pendingRefunds && Array.isArray(json.pendingRefunds)) {
@@ -74,9 +75,9 @@ export default function StaffApprovalsPage() {
     const handleAiDraftAction = async (ticketId: number, action: 'APPROVE' | 'EDIT' | 'REJECT', customText?: string) => {
         setActionLoading(true);
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/approvals/ai-draft/${ticketId}/action`, {
+            const res = await fetch(`${API_BASE}/api/staff/approvals/ai-draft/${ticketId}/action`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAuthHeaders(true),
                 body: JSON.stringify({
                     action,
                     revisedContent: customText || ''
@@ -100,8 +101,9 @@ export default function StaffApprovalsPage() {
     const handleRefundAction = async (refundId: number, action: 'approve' | 'reject') => {
         setActionLoading(true);
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/refunds/${refundId}/${action}`, {
-                method: 'POST'
+            const res = await fetch(`${API_BASE}/api/staff/refunds/${refundId}/${action}`, {
+                method: 'POST',
+                headers: getAuthHeaders()
             });
 
             if (res.ok) {

@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -56,7 +57,7 @@ interface TicketPreview {
 const FAQS_TOP = [
     {
         q: 'Tôi muốn yêu cầu hoàn tiền đơn hàng thì cần chuẩn bị những gì?',
-        a: 'Bạn chỉ cần cung cấp Mã đơn hàng (ví dụ: ORD-1001 hoặc DH1024), nêu rõ lý do (sản phẩm lỗi, giao sai hoặc hư hại trong vận chuyển) và hình ảnh chụp bưu kiện. Sau khi bạn gửi yêu cầu, bộ phận Kế toán sẽ xét duyệt và chuyển tiền về tài khoản ngân hàng của bạn trong vòng 24 - 48 giờ.'
+        a: 'Bạn chỉ cần cung cấp Mã đơn hàng (ví dụ: DH-1001 hoặc DH-1024), nêu rõ lý do (sản phẩm lỗi, giao sai hoặc hư hại trong vận chuyển) và hình ảnh chụp bưu kiện. Sau khi bạn gửi yêu cầu, bộ phận Kế toán sẽ xét duyệt và chuyển tiền về tài khoản ngân hàng của bạn trong vòng 24 - 48 giờ.'
     },
     {
         q: 'Chính sách bảo hành thiết bị phần cứng tại LotusCare như thế nào?',
@@ -102,7 +103,7 @@ export default function UserPortalHomePage() {
             if (!token) return;
             setLoadingTickets(true);
             try {
-                const res = await fetch('http://localhost:8080/api/portal/tickets', {
+                const res = await fetch(`${API_BASE}/api/portal/tickets`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (res.ok) {
