@@ -39,12 +39,12 @@ jobs:
             echo "### Commits"
             git log --oneline "$BASE_SHA..$HEAD_SHA"
             echo ""
-            echo "### Diff (truncated to 35KB)"
+            echo "### Diff (truncated to 40KB)"
             git diff "$BASE_SHA...$HEAD_SHA" -- \
               ':!*package-lock.json' \
               ':!*.png' ':!*.jpg' ':!*.jpeg' ':!*.webp' ':!*.gif' \
               ':!*.pdf' ':!*.jar' ':!*.zip' \
-              | head -c 35000
+              | head -c 40000
           } > /tmp/pr_diff.txt
 
       - name: Call Gemini API & update PR description
@@ -79,10 +79,10 @@ jobs:
           if not diff_text:
               raise SystemExit("No diff found to summarize.")
 
-          prompt = f"""Bạn là trợ lý kỹ thuật. Dựa vào git diff dưới đây, hãy viết mô tả Pull Request bằng tiếng Việt ngắn gọn, chính xác (chỉ nêu những gì thực sự có trong diff, không bịa thêm), theo ĐÚNG cấu trúc markdown sau (không bọc toàn bộ câu trả lời trong block ```markdown):
+          prompt = f"""Bạn là trợ lý kỹ thuật. Dựa vào `### Changed files (stat)`, `### Commits` và `### Diff` dưới đây, hãy viết mô tả Pull Request bằng tiếng Việt ngắn gọn, chính xác (chỉ nêu những gì thực sự có trong dữ liệu, không bịa thêm). BẮT BUỘC tóm tắt đủ mọi nhóm thư mục/file xuất hiện trong `### Changed files (stat)` và `### Commits` (không chỉ phần diff đầu tiên). Theo ĐÚNG cấu trúc markdown sau (không bọc toàn bộ câu trả lời trong block ```markdown):
 
           ## Mô tả thay đổi (Description)
-          - Liệt kê ngắn gọn các thay đổi chính theo nhóm liên quan (Backend / Frontend / Database / n8n_workflows / CI-CD).
+          - Liệt kê ngắn gọn các thay đổi chính theo từng nhóm liên quan (Backend / Frontend / Database / n8n_workflows / CI-CD).
 
           ## Loại thay đổi (Type of Change)
           - [ ] Bug fix (sửa lỗi)
@@ -104,7 +104,10 @@ jobs:
           url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
           payload = json.dumps({
               "contents": [{"parts": [{"text": prompt}]}],
-              "generationConfig": {"temperature": 0.2},
+              "generationConfig": {
+                  "temperature": 0.2,
+                  "maxOutputTokens": 4096,
+              },
           }).encode("utf-8")
 
           req = urllib.request.Request(
@@ -126,7 +129,16 @@ jobs:
           if not candidates:
               raise SystemExit(f"Gemini API returned no candidates: {json.dumps(data, ensure_ascii=False)}")
 
-          ai_body = candidates[0]["content"]["parts"][0]["text"].strip()
+          finish_reason = candidates[0].get("finishReason", "UNKNOWN")
+          parts = (candidates[0].get("content") or {}).get("parts") or []
+          ai_body = "".join(
+              p.get("text", "") for p in parts if not p.get("thought")
+          ).strip()
+          print(f"Gemini model={model} | finishReason={finish_reason} | parts={len(parts)} | chars={len(ai_body)}")
+          if not ai_body:
+              raise SystemExit(f"Gemini returned empty text: {json.dumps(candidates[0], ensure_ascii=False)}")
+          if finish_reason == "MAX_TOKENS":
+              print("WARNING: Gemini output hit maxOutputTokens.")
           if ai_body.startswith("```") and ai_body.endswith("```"):
               ai_body = re.sub(r"^```[a-zA-Z]*\n", "", ai_body)
               ai_body = re.sub(r"\n```$", "", ai_body).strip()
@@ -135,10 +147,25 @@ jobs:
           END = "<!-- AI-PR-DESCRIPTION:END -->"
           block = f"{START}\n{ai_body}\n{END}"
 
+          def normalize_md(s: str) -> str:
+              return re.sub(r"\s+", " ", (s or "").replace("\r\n", "\n")).strip()
+
+          template_text = ""
+          template_path = ".github/pull_request_template.md"
+          if os.path.exists(template_path):
+              with open(template_path, "r", encoding="utf-8") as tf:
+                  template_text = tf.read()
+
           current_body = subprocess.check_output(
               ["gh", "pr", "view", pr_number, "--repo", repo, "--json", "body", "-q", ".body"],
               text=True,
           ) or ""
+
+          # Strip HTML comments only when checking whether body is still the untouched default template
+          strip_comments = lambda s: re.sub(r"<!--.*?-->", "", s, flags=re.DOTALL)
+          is_default_template = bool(template_text) and (
+              normalize_md(strip_comments(current_body)) == normalize_md(strip_comments(template_text))
+          )
 
           if START in current_body and END in current_body:
               new_body = re.sub(
@@ -147,10 +174,10 @@ jobs:
                   current_body,
                   flags=re.DOTALL,
               )
-          elif current_body.strip():
-              new_body = f"{current_body.rstrip()}\n\n---\n{block}"
-          else:
+          elif not current_body.strip() or is_default_template:
               new_body = block
+          else:
+              new_body = f"{current_body.rstrip()}\n\n---\n{block}"
 
           with open("/tmp/pr_body.md", "w", encoding="utf-8") as f:
               f.write(new_body)
