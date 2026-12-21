@@ -53,7 +53,7 @@ public class AuthService {
         if (accounts.existsByEmailIgnoreCase(email)) {
             throw new ApiException(HttpStatus.CONFLICT, "Email da duoc dang ky");
         }
-        Customer c = customers.findByEmail(email).orElseGet(Customer::new);
+        Customer c = customers.findFirstByEmailOrderByIdAsc(email).orElseGet(Customer::new);
         c.setEmail(email);
         if (c.getFullName() == null) c.setFullName(req.fullName());
         if (c.getPhone() == null) c.setPhone(req.phone());

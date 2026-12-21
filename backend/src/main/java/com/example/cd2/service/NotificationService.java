@@ -313,7 +313,7 @@ public class NotificationService {
             customer = customerRepo.findById(customerId).orElse(null);
         }
         if (customer == null && body.get("email") != null) {
-            customer = customerRepo.findByEmail(body.get("email").toString()).orElse(null);
+            customer = customerRepo.findFirstByEmailOrderByIdAsc(body.get("email").toString()).orElse(null);
         }
         if (customer == null) {
             customer = customerRepo.findAll().stream().findFirst().orElse(null);
@@ -357,7 +357,7 @@ public class NotificationService {
             c = customerRepo.findById(customerId).orElse(null);
         }
         if (c == null && email != null && !email.isBlank()) {
-            c = customerRepo.findByEmail(email).orElse(null);
+            c = customerRepo.findFirstByEmailOrderByIdAsc(email).orElse(null);
         }
         if (c == null) {
             return Collections.emptyList();
@@ -396,7 +396,7 @@ public class NotificationService {
             c = customerRepo.findById(customerId).orElse(null);
         }
         if (c == null && email != null && !email.isBlank()) {
-            c = customerRepo.findByEmail(email).orElse(null);
+            c = customerRepo.findFirstByEmailOrderByIdAsc(email).orElse(null);
         }
         if (c == null) {
             return Map.of("success", false, "error", "Không tìm thấy khách hàng");

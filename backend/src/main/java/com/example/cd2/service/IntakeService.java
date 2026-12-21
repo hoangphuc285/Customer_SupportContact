@@ -131,12 +131,12 @@ public class IntakeService {
             case TELEGRAM -> customers.findByTelegramId(senderId);
             case ZALO -> customers.findByZaloId(senderId);
             case MESSENGER -> customers.findByMessengerId(senderId);
-            case EMAIL -> customers.findByEmail(normalizeEmail(senderId));
-            case PHONE -> customers.findByPhone(senderId);
+            case EMAIL -> customers.findFirstByEmailOrderByIdAsc(normalizeEmail(senderId));
+            case PHONE -> customers.findFirstByPhoneOrderByIdAsc(senderId);
             default -> Optional.empty();
         };
-        if (found.isEmpty() && email != null) found = customers.findByEmail(email);
-        if (found.isEmpty() && phone != null) found = customers.findByPhone(phone);
+        if (found.isEmpty() && email != null) found = customers.findFirstByEmailOrderByIdAsc(email);
+        if (found.isEmpty() && phone != null) found = customers.findFirstByPhoneOrderByIdAsc(phone);
         return found;
     }
 

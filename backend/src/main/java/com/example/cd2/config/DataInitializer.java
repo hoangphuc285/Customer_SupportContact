@@ -76,7 +76,7 @@ public class DataInitializer implements CommandLineRunner {
 
     private void seedCustomer(String email, String name) {
         if (accounts.existsByEmailIgnoreCase(email)) return;
-        Customer c = customerRepo.findByEmail(email).orElseGet(() -> {
+        Customer c = customerRepo.findFirstByEmailOrderByIdAsc(email).orElseGet(() -> {
             Customer n = new Customer();
             n.setFullName(name);
             n.setEmail(email);

@@ -68,7 +68,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                         "/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
-                .requestMatchers("/api/chat/**", "/api/escalation/**", "/api/sla/**", "/api/agent/**", "/api/payments/**", "/api/notifications/**").permitAll()
+                .requestMatchers("/api/payments/**").hasAnyRole("N8N", "ADMIN")
+                .requestMatchers("/api/chat/**", "/api/escalation/**", "/api/sla/**", "/api/agent/**", "/api/notifications/**").permitAll()
+                // TODO: Sau khi bo sung Authorization header cho tat ca fetch() o frontend, xoa cac rule permitAll ben duoi de kich hoat hasAnyRole.
                 .requestMatchers(HttpMethod.GET, "/api/portal/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/portal/**").permitAll()
                 .requestMatchers(HttpMethod.PATCH, "/api/portal/**").permitAll()
