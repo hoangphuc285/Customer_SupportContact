@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -58,8 +59,8 @@ export default function StaffQaPage() {
         try {
             const headers = getAuthHeaders();
             const [resScores, resOverview] = await Promise.all([
-                fetch('http://localhost:8080/api/staff/qa', { headers }),
-                fetch('http://localhost:8080/api/staff/qa/overview', { headers })
+                fetch(`${API_BASE}/api/staff/qa`, { headers }),
+                fetch(`${API_BASE}/api/staff/qa/overview`, { headers })
             ]);
 
             if (resScores.ok) {
@@ -86,7 +87,7 @@ export default function StaffQaPage() {
         setNotice(null);
         setErrorMsg(null);
         try {
-            const res = await fetch('http://localhost:8080/api/staff/qa/trigger', {
+            const res = await fetch(`${API_BASE}/api/staff/qa/trigger`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({ actor: 'STAFF_PORTAL' })

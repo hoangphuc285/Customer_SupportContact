@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -164,7 +165,7 @@ export default function UserComplaintPage() {
         };
 
         try {
-            const res = await fetch('http://localhost:8080/api/portal/complaints', {
+            const res = await fetch(`${API_BASE}/api/portal/complaints`, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify(payload)

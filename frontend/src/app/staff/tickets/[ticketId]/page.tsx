@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
@@ -67,7 +68,7 @@ export default function ProcessTicketDetailPage() {
         setLoading(true);
         setErrorMsg(null);
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/tickets/${ticketId}`, {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${ticketId}`, {
                 headers: getAuthHeaders()
             });
             if (res.ok) {
@@ -89,7 +90,7 @@ export default function ProcessTicketDetailPage() {
         if (!ticketId) return;
         setTogglingAi(true);
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/tickets/${ticketId}/toggle-ai`, {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${ticketId}/toggle-ai`, {
                 method: 'PATCH',
                 headers: getAuthHeaders()
             });
@@ -124,7 +125,7 @@ export default function ProcessTicketDetailPage() {
                 } catch (e) {}
             }
 
-            const res = await fetch(`http://localhost:8080/api/staff/tickets/${ticketId}/reply`, {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${ticketId}/reply`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({
@@ -156,7 +157,7 @@ export default function ProcessTicketDetailPage() {
         if (!ticketId) return;
         setRoutingL14(true);
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/tickets/${ticketId}/auto-route`, {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${ticketId}/auto-route`, {
                 method: 'POST',
                 headers: getAuthHeaders(true)
             });
@@ -197,15 +198,18 @@ export default function ProcessTicketDetailPage() {
             const payload = {
                 ticket_id: Number(ticketId),
                 case_type: l13CaseType,
+                status: l13Status,
                 resolution_status: l13Status,
+                response_note: l13Note || 'Đã kiểm tra và xử lý xong yêu cầu của quý khách.',
                 internal_note: l13Note || 'Đã kiểm tra và xử lý xong yêu cầu của quý khách.',
+                compensation: l13Compensation || '',
                 compensation_note: l13Compensation || '',
                 staff_id: staffId,
                 staff_name: staffName,
                 channel: ticket.channel || 'WEB'
             };
 
-            const res = await fetch('http://localhost:8080/api/portal/staff-response/trigger', {
+            const res = await fetch(`${API_BASE}/api/staff/response`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify(payload)

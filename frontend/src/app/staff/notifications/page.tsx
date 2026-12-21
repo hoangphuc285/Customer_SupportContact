@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -85,7 +86,7 @@ export default function StaffNotificationsPage() {
             if (statusFilter !== 'ALL') params.set('status', statusFilter);
             if (eventFilter !== 'ALL') params.set('eventType', eventFilter);
 
-            const res = await fetch(`http://localhost:8080/api/staff/notifications?${params.toString()}`, {
+            const res = await fetch(`${API_BASE}/api/staff/notifications?${params.toString()}`, {
                 headers: getAuthHeaders()
             });
 
@@ -110,7 +111,7 @@ export default function StaffNotificationsPage() {
     const handleTriggerScan = async () => {
         setScanning(true);
         try {
-            const res = await fetch('http://localhost:8080/api/staff/notifications/trigger', {
+            const res = await fetch(`${API_BASE}/api/staff/notifications/trigger`, {
                 method: 'POST',
                 headers: getAuthHeaders(),
                 body: JSON.stringify({ actor: 'STAFF_PORTAL' })

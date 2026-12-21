@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -123,7 +124,7 @@ export default function UserWarrantyPage() {
         };
 
         try {
-            const res = await fetch('http://localhost:8080/api/portal/warranties/claims', {
+            const res = await fetch(`${API_BASE}/api/portal/warranties/claims`, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify(payload)
@@ -312,7 +313,7 @@ export default function UserWarrantyPage() {
                                         type="text"
                                         value={orderCode}
                                         onChange={(e) => setOrderCode(e.target.value)}
-                                        placeholder="Ví dụ: ORD-1001, DH1024..."
+                                        placeholder="Ví dụ: DH-1001, DH-1024..."
                                         className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold uppercase placeholder:normal-case placeholder:font-normal focus:outline-none focus:bg-white focus:border-blue-600 transition"
                                     />
                                     <span className="text-[11px] text-slate-400 block">

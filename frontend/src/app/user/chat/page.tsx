@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import GeminiLiveVoice from "@/components/GeminiLiveVoice";
 import SupportMascot from "@/components/SupportMascot";
@@ -108,7 +109,7 @@ export default function UserPortalChatPage() {
         try {
             const custId = account?.id;
             const email = account?.email;
-            let url = 'http://localhost:8080/api/chat/sessions';
+            let url = `${API_BASE}/api/chat/sessions`;
             if (custId) {
                 url += `?customerId=${custId}`;
             } else if (email) {
@@ -148,7 +149,7 @@ export default function UserPortalChatPage() {
         setNeedHumanSupport(false);
 
         try {
-            await fetch('http://localhost:8080/api/chat/start', {
+            await fetch(`${API_BASE}/api/chat/start`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -178,7 +179,7 @@ export default function UserPortalChatPage() {
     const fetchChatHistory = async (convId: string) => {
         if (!convId) return;
         try {
-            const res = await fetch(`http://localhost:8080/api/chat/history/${encodeURIComponent(convId)}`);
+            const res = await fetch(`${API_BASE}/api/chat/history/${encodeURIComponent(convId)}`);
             if (res.ok) {
                 const data = await res.json();
                 if (Array.isArray(data)) {
@@ -197,7 +198,7 @@ export default function UserPortalChatPage() {
 
         const interval = setInterval(() => {
             if (!pollingActiveRef.current && !loading) {
-                fetch(`http://localhost:8080/api/chat/history/${encodeURIComponent(conversationId)}`)
+                fetch(`${API_BASE}/api/chat/history/${encodeURIComponent(conversationId)}`)
                     .then(res => res.ok ? res.json() : null)
                     .then(data => {
                         if (data && Array.isArray(data)) {
@@ -236,7 +237,7 @@ export default function UserPortalChatPage() {
             if (!pollingActiveRef.current) return;
 
             try {
-                const url = `http://localhost:8080/api/chat/history/${encodeURIComponent(convId)}?afterId=${afterMsgId}`;
+                const url = `${API_BASE}/api/chat/history/${encodeURIComponent(convId)}?afterId=${afterMsgId}`;
                 const res = await fetch(url);
                 if (res.ok) {
                     const newMsgs: any[] = await res.json();
@@ -298,7 +299,7 @@ export default function UserPortalChatPage() {
 
         try {
             // Gửi lên Backend Spring Boot: Lưu tin nhắn khách hàng & kích hoạt duy nhất n8n L01 Intake
-            const res = await fetch('http://localhost:8080/api/chat/send', {
+            const res = await fetch(`${API_BASE}/api/chat/send`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -345,7 +346,7 @@ export default function UserPortalChatPage() {
         setLoading(true);
 
         try {
-            const res = await fetch('http://localhost:8080/api/chat/escalate', {
+            const res = await fetch(`${API_BASE}/api/chat/escalate`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ 

@@ -57,7 +57,10 @@
       "parameters": {
         "rule": {
           "interval": [
-            {}
+            {
+              "field": "cronExpression",
+              "expression": "40 8 * * *"
+            }
           ]
         }
       },
@@ -734,7 +737,7 @@
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"status\": \"SENT\",\n  \"sentAt\": \"{{ $json.sent_at }}\",\n  \"providerMessageId\": \"{{ $json.provider_message_id }}\"\n}",
+        "jsonBody": "={{ JSON.stringify({ status: 'SENT', sentAt: $json.sent_at || new Date().toISOString(), providerMessageId: $json.provider_message_id ?? null }) }}",
         "options": {
           "response": {
             "response": {
@@ -779,7 +782,7 @@
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"status\": \"FAILED\",\n  \"deliveryError\": \"{{ $json.delivery_error }}\",\n  \"attempts\": {{ $json.delivery_attempts }}\n}",
+        "jsonBody": "={{ JSON.stringify({ status: 'FAILED', deliveryError: String($json.delivery_error ?? 'Unknown error'), attempts: Number($json.delivery_attempts ?? 1) }) }}",
         "options": {
           "response": {
             "response": {

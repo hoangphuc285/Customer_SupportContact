@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -102,7 +103,7 @@ export default function UserCreateTicketPage() {
 
         try {
             // Gửi trực tiếp đến Backend Spring Boot -> Backend lưu MySQL và kích hoạt Luồng 1 (Intake Omnichannel)
-            const res = await fetch('http://localhost:8080/api/portal/tickets', {
+            const res = await fetch(`${API_BASE}/api/portal/tickets`, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify(payload),

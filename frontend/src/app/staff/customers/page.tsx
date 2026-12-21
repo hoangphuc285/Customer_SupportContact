@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
 import { 
     Users, 
     UserPlus, 
@@ -30,7 +31,7 @@ export default function StaffCustomersPage() {
     const fetchCustomers = async () => {
         setLoading(true);
         try {
-            const res = await fetch('http://localhost:8080/api/customers');
+            const res = await fetch(`${API_BASE}/api/customers`, { headers: getAuthHeaders() });
             if (res.ok) {
                 const data = await res.json();
                 setCustomers(Array.isArray(data) ? data : []);
@@ -50,9 +51,9 @@ export default function StaffCustomersPage() {
         e.preventDefault();
         setSubmitting(true);
         try {
-            const res = await fetch('http://localhost:8080/api/customers', {
+            const res = await fetch(`${API_BASE}/api/customers`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAuthHeaders(true),
                 body: JSON.stringify({ name, email, phone }),
             });
 

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import { API_BASE, getAuthHeaders } from '@/utils/api';
 import {
   Inbox,
   AlertCircle,
@@ -37,7 +38,8 @@ export default function StaffDashboardPage() {
     try {
       setLoading(true);
       const res = await fetch(
-        "http://localhost:8080/api/support/dashboard/stats",
+        `${API_BASE}/api/support/dashboard/stats`,
+        { headers: getAuthHeaders() },
       );
       if (res.ok) {
         const data = await res.json();

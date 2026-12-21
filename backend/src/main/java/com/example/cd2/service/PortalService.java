@@ -94,7 +94,9 @@ public class PortalService {
     }
 
     public OrderDto getOrderByCode(String orderCode) {
-        if (orderCode == null) return null;
+        if (orderCode == null || orderCode.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thiếu mã đơn hàng");
+        }
         String clean = orderCode.trim().replace("#", "");
         return orders.findByOrderCode(clean)
                 .or(() -> {
@@ -106,7 +108,7 @@ public class PortalService {
                     return Optional.empty();
                 })
                 .map(this::toOrderDto)
-                .orElse(null);
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng " + clean));
     }
 
     public List<WarrantyDto> myWarranties(Long customerId) {
@@ -212,7 +214,7 @@ public class PortalService {
 
     public List<TicketDto> myTickets(Long customerId, String email) {
         if (customerId == null && email != null && !email.isBlank()) {
-            customerId = customers.findByEmail(email.trim().toLowerCase())
+            customerId = customers.findFirstByEmailOrderByIdAsc(email.trim().toLowerCase())
                     .map(Customer::getId)
                     .orElse(null);
         }
@@ -735,7 +737,7 @@ public class PortalService {
 
         Customer c = (customerId != null) ? customers.findById(customerId).orElse(null) : null;
         if (c == null && customerEmail != null && !customerEmail.isBlank()) {
-            c = customers.findByEmail(customerEmail.trim()).orElse(null);
+            c = customers.findFirstByEmailOrderByIdAsc(customerEmail.trim()).orElse(null);
             if (c == null) {
                 c = new Customer();
                 c.setFullName(customerName != null && !customerName.isBlank() ? customerName.trim() : "Khách hàng Web");

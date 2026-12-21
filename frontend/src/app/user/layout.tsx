@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import BrandLogo from '@/components/BrandLogo';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
 import FloatingContactDock from '@/components/FloatingContactDock';
 import { 
     Package, 
@@ -41,7 +42,7 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                 if (customerId) params.set('customerId', String(customerId));
                 if (email) params.set('email', email);
 
-                fetch(`http://localhost:8080/api/portal/notifications?${params.toString()}`)
+                fetch(`${API_BASE}/api/portal/notifications?${params.toString()}`, { headers: getAuthHeaders() })
                     .then(res => res.ok ? res.json() : [])
                     .then(data => {
                         if (Array.isArray(data)) {

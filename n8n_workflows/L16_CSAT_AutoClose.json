@@ -6,8 +6,8 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes",
-              "minutesInterval": 15
+              "field": "cronExpression",
+              "expression": "0 10 * * *"
             }
           ]
         }
@@ -973,6 +973,47 @@
         32,
         1024
       ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e68eeec1-7caf-47e2-97e9-0d107b8fd32f",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "13259469-8fa8-4b5e-a071-9005f3d03a62",
+              "name": "ticket_id",
+              "value": "={{ Number($('Code – Chuẩn hóa Web/Email CSAT').first().json.ticket_id ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "7cfd8043-2aa2-4471-85e8-0bbf493b2b39",
+              "name": "score",
+              "value": "={{ Number($('Code – Chuẩn hóa Web/Email CSAT').first().json.score ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "3b7ccab5-11cf-4288-8182-dafbd54e748a",
+              "name": "follow_up",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "95e9610c-9b7e-4ac1-810a-1504534ff0be",
+      "name": "Edit Fields – Trả kết quả CSAT (>=3)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -336,
+        1664
+      ]
     }
   ],
   "connections": {
@@ -1329,6 +1370,13 @@
         [
           {
             "node": "Execute Workflow – Gọi L14 (Web/Email CSAT_LOW)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields – Trả kết quả CSAT (>=3)",
             "type": "main",
             "index": 0
           }

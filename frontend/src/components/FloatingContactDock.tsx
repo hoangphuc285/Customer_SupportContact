@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -118,7 +119,7 @@ export default function FloatingContactDock() {
 
         // 2. GỬI LÊN BACKEND SPRING BOOT
         try {
-            const res = await fetch('http://localhost:8080/api/chat/send', {
+            const res = await fetch(`${API_BASE}/api/chat/send`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -169,7 +170,7 @@ export default function FloatingContactDock() {
         const currentCustomerId = activeUser?.customerId || activeUser?.id || 1;
 
         try {
-            await fetch('http://localhost:8080/api/chat/escalate', {
+            await fetch(`${API_BASE}/api/chat/escalate`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

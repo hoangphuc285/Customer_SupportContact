@@ -58,7 +58,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.1-flash-lite",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "0235cae5-24e7-4d9b-bc14-b41cb772eab3",
@@ -74,7 +74,10 @@
           "id": "SJLHvzSS8Ttxpv8k",
           "name": "Google Gemini(PaLM) Api account"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {
@@ -291,7 +294,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.1-flash-lite",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "849bcc80-9383-44a1-b92d-5d2206be3221",
@@ -307,7 +310,10 @@
           "id": "SJLHvzSS8Ttxpv8k",
           "name": "Google Gemini(PaLM) Api account"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {
@@ -328,7 +334,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.1-flash-lite",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
       "id": "ebe2afc0-cf5a-47e1-87dc-78f6b999695e",
@@ -344,7 +350,10 @@
           "id": "SJLHvzSS8Ttxpv8k",
           "name": "Google Gemini(PaLM) Api account"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {
@@ -442,7 +451,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO warranty_cases (case_code, fault_type, issue_description, repair_fee, resolution_type, service_center, status, ticket_id, warranty_id, created_at, updated_at) VALUES ('{{ $json.case_code }}', '{{ $json.fault_type }}', '{{ ($json.issue_desc || \"Bảo hành thiết bị\").replace(/'/g, \"\\'\") }}', {{ $json.repair_fee }}, '{{ $json.resolution_type }}', '{{ $json.service_center }}', 'CREATED', {{ $json.ticket_id || 1 }}, {{ $json.warranty_id }}, NOW(), NOW());\nUPDATE tickets SET status = 'OPEN', updated_at = NOW() WHERE id = {{ $json.ticket_id || 1 }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $json.ticket_id || 1 }}, 'AI', 'WEB', 'Phiếu bảo hành {{ $json.case_code }} đã được khởi tạo thành công và chuyển cho Kỹ thuật viên xử lý.', 'Phiếu bảo hành {{ $json.case_code }} đã được khởi tạo thành công và chuyển cho Kỹ thuật viên xử lý.', 'vi', 0, NOW(), NOW());",
+        "query": "INSERT INTO warranty_cases (case_code, fault_type, issue_description, repair_fee, resolution_type, service_center, status, ticket_id, warranty_id, created_at, updated_at) VALUES ('{{ $('Code - Chuẩn hóa Case Bảo hành').first().json.case_code }}', '{{ $('Code - Chuẩn hóa Case Bảo hành').first().json.fault_type || \"MANUFACTURER\" }}', '{{ String($('Code - Chuẩn hóa Case Bảo hành').first().json.issue_desc || \"Bảo hành thiết bị\").replace(/\\\\/g, \"\\\\\\\\\").replace(/'/g, \"\\\\'\") }}', {{ Number($('Code - Chuẩn hóa Case Bảo hành').first().json.repair_fee || 0) }}, '{{ $('Code - Chuẩn hóa Case Bảo hành').first().json.resolution_type || \"SERVICE_CENTER\" }}', '{{ String($('Code - Chuẩn hóa Case Bảo hành').first().json.service_center || \"\").replace(/\\\\/g, \"\\\\\\\\\").replace(/'/g, \"\\\\'\") }}', 'CREATED', {{ Number($('Code - Chuẩn hóa Case Bảo hành').first().json.ticket_id || 1) }}, {{ Number($('Code - Chuẩn hóa Case Bảo hành').first().json.warranty_id) }}, NOW(), NOW());\nUPDATE tickets SET status = 'OPEN', updated_at = NOW() WHERE id = {{ Number($('Code - Chuẩn hóa Case Bảo hành').first().json.ticket_id || 1) }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ Number($('Code - Chuẩn hóa Case Bảo hành').first().json.ticket_id || 1) }}, 'AI', 'WEB', 'Phiếu bảo hành {{ $('Code - Chuẩn hóa Case Bảo hành').first().json.case_code }} đã được khởi tạo thành công và chuyển cho Kỹ thuật viên xử lý.', 'Phiếu bảo hành {{ $('Code - Chuẩn hóa Case Bảo hành').first().json.case_code }} đã được khởi tạo thành công và chuyển cho Kỹ thuật viên xử lý.', 'vi', 0, NOW(), NOW());",
         "options": {}
       },
       "id": "3007fbcf-a5ec-4b68-9c36-37a21f34018c",

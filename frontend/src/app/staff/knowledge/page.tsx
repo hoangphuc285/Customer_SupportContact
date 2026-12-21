@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
 import { 
     BookOpen, 
     Upload, 
@@ -39,7 +40,7 @@ export default function StaffKnowledgePage() {
     const fetchDocuments = async () => {
         setLoading(true);
         try {
-            const res = await fetch('http://localhost:8080/api/staff/kb/documents');
+            const res = await fetch(`${API_BASE}/api/staff/kb/documents`, { headers: getAuthHeaders() });
             if (res.ok) {
                 const data = await res.json();
                 setDocs(Array.isArray(data) ? data : []);
@@ -58,8 +59,9 @@ export default function StaffKnowledgePage() {
     const handleReloadKb = async () => {
         setReloading(true);
         try {
-            const res = await fetch('http://localhost:8080/api/staff/kb/reload', {
-                method: 'POST'
+            const res = await fetch(`${API_BASE}/api/staff/kb/reload`, {
+                method: 'POST',
+                headers: getAuthHeaders()
             });
             if (res.ok) {
                 setActionMsg('Đã kích hoạt n8n L04 KBIngestion! Hệ thống đang phân mảnh và nạp vector vào Qdrant.');
@@ -78,9 +80,9 @@ export default function StaffKnowledgePage() {
         setTesting(true);
 
         try {
-            const res = await fetch('http://localhost:8080/api/staff/kb/test-query', {
+            const res = await fetch(`${API_BASE}/api/staff/kb/test-query`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAuthHeaders(true),
                 body: JSON.stringify({ query: testQuery.trim() })
             });
             if (res.ok) {
@@ -100,9 +102,9 @@ export default function StaffKnowledgePage() {
         setUploading(true);
 
         try {
-            const res = await fetch('http://localhost:8080/api/staff/kb/upload', {
+            const res = await fetch(`${API_BASE}/api/staff/kb/upload`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAuthHeaders(true),
                 body: JSON.stringify({
                     title: newTitle.trim(),
                     category: newCategory,

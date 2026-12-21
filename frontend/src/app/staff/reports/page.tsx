@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -45,7 +46,7 @@ export default function StaffReportsPage() {
         setLoading(true);
         setErrorMsg(null);
         try {
-            const res = await fetch('http://localhost:8080/api/staff/reports', {
+            const res = await fetch(`${API_BASE}/api/staff/reports`, {
                 headers: getAuthHeaders()
             });
             if (res.ok) {
@@ -68,7 +69,7 @@ export default function StaffReportsPage() {
         setNotice(null);
         setErrorMsg(null);
         try {
-            const res = await fetch('http://localhost:8080/api/staff/reports/trigger', {
+            const res = await fetch(`${API_BASE}/api/staff/reports/trigger`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({ actor: 'STAFF_PORTAL' })
@@ -100,7 +101,7 @@ export default function StaffReportsPage() {
         setUpdatingGapId(gapId);
         setErrorMsg(null);
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/reports/gaps/${gapId}`, {
+            const res = await fetch(`${API_BASE}/api/staff/reports/gaps/${gapId}`, {
                 method: 'PATCH',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({ status, actor: 'STAFF_PORTAL' })
@@ -126,7 +127,7 @@ export default function StaffReportsPage() {
         setCreatingTask(true);
         setErrorMsg(null);
         try {
-            const res = await fetch('http://localhost:8080/api/staff/reports/tasks', {
+            const res = await fetch(`${API_BASE}/api/staff/reports/tasks`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({
