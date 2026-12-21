@@ -100,7 +100,7 @@ export default function StaffApprovalsPage() {
     const handleRefundAction = async (refundId: number, action: 'approve' | 'reject') => {
         setActionLoading(true);
         try {
-            const res = await fetch(`http://localhost:8080/api/staff/approvals/refund/${refundId}/${action}`, {
+            const res = await fetch(`http://localhost:8080/api/staff/refunds/${refundId}/${action}`, {
                 method: 'POST'
             });
 

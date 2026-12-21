@@ -197,15 +197,18 @@ export default function ProcessTicketDetailPage() {
             const payload = {
                 ticket_id: Number(ticketId),
                 case_type: l13CaseType,
+                status: l13Status,
                 resolution_status: l13Status,
+                response_note: l13Note || 'Đã kiểm tra và xử lý xong yêu cầu của quý khách.',
                 internal_note: l13Note || 'Đã kiểm tra và xử lý xong yêu cầu của quý khách.',
+                compensation: l13Compensation || '',
                 compensation_note: l13Compensation || '',
                 staff_id: staffId,
                 staff_name: staffName,
                 channel: ticket.channel || 'WEB'
             };
 
-            const res = await fetch('http://localhost:8080/api/portal/staff-response/trigger', {
+            const res = await fetch('http://localhost:8080/api/staff/response', {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify(payload)

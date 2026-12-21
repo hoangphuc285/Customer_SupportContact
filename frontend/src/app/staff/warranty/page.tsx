@@ -136,7 +136,7 @@ export default function StaffWarrantyPage() {
     const handleAssignTech = async (serial: string) => {
         const token = localStorage.getItem('jwt_token') || localStorage.getItem('agent_token');
         try {
-            const res = await fetch('http://localhost:8080/api/portal/warranty/create', {
+            const res = await fetch('http://localhost:8080/api/portal/warranties/claims', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
