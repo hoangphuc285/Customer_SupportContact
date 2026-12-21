@@ -30,7 +30,11 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/n8n/");
+        String uri = request.getRequestURI();
+        return !uri.startsWith("/api/n8n/")
+                && !uri.startsWith("/api/payments/")
+                && !uri.startsWith("/api/staff/reports/tasks")
+                && !uri.startsWith("/api/notifications/events");
     }
 
     @Override
