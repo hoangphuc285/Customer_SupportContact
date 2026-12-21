@@ -79,7 +79,7 @@ jobs:
           if not diff_text:
               raise SystemExit("No diff found to summarize.")
 
-          prompt = f"""Bạn là trợ lý kỹ thuật. Dựa vào `### Changed files (stat)`, `### Commits` và `### Diff` dưới đây, hãy viết mô tả Pull Request bằng tiếng Việt ngắn gọn, chính xác (chỉ nêu những gì thực sự có trong dữ liệu, không bịa thêm). BẮT BUỘC tóm tắt đủ mọi nhóm thư mục/file xuất hiện trong `### Changed files (stat)` và `### Commits` (không chỉ phần diff đầu tiên). Theo ĐÚNG cấu trúc markdown sau (không bọc toàn bộ câu trả lời trong block ```markdown):
+          prompt = f"""Bạn là trợ lý kỹ thuật. Dựa vào `### Changed files (stat)`, `### Commits` và `### Diff` dưới đây, hãy viết mô tả Pull Request bằng tiếng Việt ngắn gọn, chính xác (chỉ nêu những gì thực sự có trong dữ liệu, không bịa thêm). BẮT BUỘC tóm tắt đủ mọi nhóm thư mục/file xuất hiện trong `### Changed files (stat)` và `### Commits` (không chỉ phần diff đầu tiên). Theo ĐÚNG cấu trúc markdown sau (KHÔNG viết thêm mục Checklist và KHÔNG bọc toàn bộ câu trả lời trong block ```markdown):
 
           ## Mô tả thay đổi (Description)
           - Liệt kê ngắn gọn các thay đổi chính theo từng nhóm liên quan (Backend / Frontend / Database / n8n_workflows / CI-CD).
@@ -89,12 +89,7 @@ jobs:
           - [ ] New feature (tính năng mới)
           - [ ] DevOps / CI-CD / Docker
           - [ ] Refactor / Documentation
-          (Đánh dấu [x] vào các mục phù hợp dựa trên diff.)
-
-          ## Checklist trước khi merge (Code Pull Checklist)
-          - [ ] Code đã được test local (`./gradlew test` cho backend, `npm run build` cho frontend)
-          - [ ] Không commit file `.env`, `.env.local` hoặc thông tin nhạy cảm (API keys, passwords)
-          - [ ] CI workflow (`Continuous Integration`) đã pass trên GitHub Actions
+          (Chỉ đánh dấu [x] vào các mục thực sự phù hợp dựa trên diff.)
 
           Git diff:
           ```
@@ -147,37 +142,25 @@ jobs:
           END = "<!-- AI-PR-DESCRIPTION:END -->"
           block = f"{START}\n{ai_body}\n{END}"
 
-          def normalize_md(s: str) -> str:
-              return re.sub(r"\s+", " ", (s or "").replace("\r\n", "\n")).strip()
-
-          template_text = ""
-          template_path = ".github/pull_request_template.md"
-          if os.path.exists(template_path):
-              with open(template_path, "r", encoding="utf-8") as tf:
-                  template_text = tf.read()
-
           current_body = subprocess.check_output(
               ["gh", "pr", "view", pr_number, "--repo", repo, "--json", "body", "-q", ".body"],
               text=True,
           ) or ""
 
-          # Strip HTML comments only when checking whether body is still the untouched default template
-          strip_comments = lambda s: re.sub(r"<!--.*?-->", "", s, flags=re.DOTALL)
-          is_default_template = bool(template_text) and (
-              normalize_md(strip_comments(current_body)) == normalize_md(strip_comments(template_text))
-          )
-
           if START in current_body and END in current_body:
+              # Chỉ thay đúng phần AI giữa 2 marker; giữ nguyên Checklist và ghi chú tay bên ngoài
               new_body = re.sub(
                   re.escape(START) + r".*?" + re.escape(END),
                   lambda _: block,
                   current_body,
                   flags=re.DOTALL,
               )
-          elif not current_body.strip() or is_default_template:
+          elif not current_body.strip():
               new_body = block
           else:
-              new_body = f"{current_body.rstrip()}\n\n---\n{block}"
+              # Nếu PR không có marker (ví dụ người dùng xóa marker hoặc dùng template cũ),
+              # chèn block AI lên trên và giữ nguyên phần ghi chú/checklist bên dưới
+              new_body = f"{block}\n\n---\n{current_body.strip()}"
 
           with open("/tmp/pr_body.md", "w", encoding="utf-8") as f:
               f.write(new_body)
