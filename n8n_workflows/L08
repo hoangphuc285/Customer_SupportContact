@@ -1,4 +1,5 @@
 {
+  "name": "L08_Complaint – Quản lý khiếu nại",
   "nodes": [
     {
       "parameters": {
@@ -107,8 +108,7 @@
         112
       ],
       "retryOnFail": true,
-      "waitBetweenTries": 5000,
-      "continueOnFail": true
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -341,28 +341,6 @@
     },
     {
       "parameters": {
-        "chatId": "9274620117",
-        "text": "=Chào Quý khách! Khiếu nại của Quý khách đã được tiếp nhận chính thức với mã: {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.complaint_code }}.\\n\\nBộ phận {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.department_name }} đang tích cực xử lý. Thời hạn phản hồi dự kiến: {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.due_at }}. Trân trọng cảm ơn Quý khách!",
-        "additionalFields": {}
-      },
-      "id": "0e277392-4156-43c2-b04e-46e3403dbd87",
-      "name": "Telegram - Gửi mã khiếu nại & SLA cho khách",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        3776,
-        208
-      ],
-      "webhookId": "af67f166-03fe-477d-bf92-22a36064585a",
-      "credentials": {
-        "telegramApi": {
-          "id": "0LI2dFdVJM6rrl0k",
-          "name": "Telegram account"
-        }
-      }
-    },
-    {
-      "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
@@ -521,7 +499,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET status = 'RESOLVED', resolved_at = NOW(), updated_at = NOW() WHERE id = {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json?.ticket_id }};",
+        "query": "UPDATE tickets SET status = 'RESOLVED', resolved_at = NOW(6), csat_due_at = DATE_ADD(NOW(6), INTERVAL 1 HOUR), updated_at = NOW(6) WHERE id = {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json?.ticket_id }};",
         "options": {}
       },
       "id": "85e17fb1-2568-497a-a2b6-271feed31604",
@@ -647,6 +625,201 @@
       ],
       "id": "3c4b2f8a-de49-42a0-84e9-103daae77f0e",
       "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "fldNTCAMu9CJxJBs",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/fldNTCAMu9CJxJBs",
+          "cachedResultName": "L14_Department_Routing"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Chuẩn bị dữ liệu Complaint Case').first().json.ticket_id }}",
+            "reason": "NEW",
+            "intent": "COMPLAINT",
+            "category": "={{ $('Chuẩn bị dữ liệu Complaint Case').first().json.complaint_type || 'COMPLAINT' }}",
+            "priority": "={{ $('Chuẩn bị dữ liệu Complaint Case').first().json.priority || 'P2' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "5c4de0a5-42f0-5569-b1d4-3bc9382423d3",
+      "name": "Execute Workflow - Gọi L14 (COMPLAINT)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "Luồng 15: L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Chuẩn bị dữ liệu Complaint Case').first().json.ticket_id }}",
+            "content": "={{ 'VKU Store đã tiếp nhận khiếu nại của Quý khách. Mã khiếu nại: ' + ($('Chuẩn bị dữ liệu Complaint Case').first().json.complaint_code || '') + '. Hạn xử lý dự kiến: ' + ($('Chuẩn bị dữ liệu Complaint Case').first().json.due_at || '') + '.' }}",
+            "sender_type": "AI",
+            "needs_translation": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "03611391-d209-5579-96c0-346404d36e3b",
+      "name": "Execute Workflow - Gọi L15 (Báo mã khiếu nại)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "dQBK4LVmOIy6UeSp",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/dQBK4LVmOIy6UeSp",
+          "cachedResultName": "L19_Summary_Agent_Assist"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Chuẩn bị dữ liệu Complaint Case').first().json.ticket_id }}",
+            "reason": "COMPLAINT_CRITICAL"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "55f74e76-3e72-5a22-ac8c-9ae814b5d0b8",
+      "name": "Execute Workflow - Gọi L19 (Khiếu nại nặng)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2160,
+        -140
+      ]
     }
   ],
   "connections": {
@@ -822,7 +995,12 @@
             "index": 0
           },
           {
-            "node": "Telegram - Gửi mã khiếu nại & SLA cho khách",
+            "node": "Execute Workflow - Gọi L14 (COMPLAINT)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Execute Workflow - Gọi L15 (Báo mã khiếu nại)",
             "type": "main",
             "index": 0
           }
@@ -845,6 +1023,11 @@
         [
           {
             "node": "Execute Workflow - Gọi L06 Leo thang",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Execute Workflow - Gọi L19 (Khiếu nại nặng)",
             "type": "main",
             "index": 0
           }
@@ -971,5 +1154,9 @@
   "pinData": {},
   "meta": {
     "instanceId": "0db469902008c5b164b9b47c64fbfa3bcd25269ee05dd5c24f3eb8ff87d54f28"
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "L00_Error_Handler_Health"
   }
 }

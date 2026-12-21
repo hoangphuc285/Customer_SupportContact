@@ -1,15 +1,7 @@
 {
-  "name": "L16_CSAT_AutoClose",
+  "name": "L16_CSAT_AutoClose – Khảo sát CSAT và tự đóng ticket",
   "nodes": [
     {
-      "id": "7d19570a-1474-466d-9185-40faa283c118",
-      "name": "Schedule Trigger – Mỗi 15 phút",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
-      "position": [
-        0,
-        300
-      ],
       "parameters": {
         "rule": {
           "interval": [
@@ -19,17 +11,17 @@
             }
           ]
         }
-      }
+      },
+      "id": "1ddecd9b-2744-498f-b5c6-7b7553999288",
+      "name": "Schedule Trigger – Mỗi 15 phút",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1168,
+        112
+      ]
     },
     {
-      "id": "b5044f38-9e2f-4259-a2e8-6faf5a5e48c9",
-      "name": "Edit Fields – Hằng số cấu hình L16",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        220,
-        300
-      ],
       "parameters": {
         "assignments": {
           "assignments": [
@@ -84,40 +76,39 @@
           ]
         },
         "options": {}
-      }
+      },
+      "id": "99afbe1a-26af-4c84-b0d0-a93d10d4c1e0",
+      "name": "Edit Fields – Hằng số cấu hình L16",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -944,
+        112
+      ]
     },
     {
-      "id": "31ff4b0c-cfba-4cab-8824-20e0d1851ed9",
-      "name": "HTTP Request – GET csat-due",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        480,
-        40
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "header-auth-n8n",
-          "name": "Backend API Key"
-        }
-      },
       "parameters": {
-        "method": "GET",
         "url": "={{ $json.BACKEND_URL }}/api/n8n/tickets/csat-due",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {}
+      },
+      "id": "c651fd41-557d-4dd6-9705-8e8c29d73d8d",
+      "name": "HTTP Request – GET csat-due",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -688,
+        -160
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
       }
     },
     {
-      "id": "7e69ed60-6c9e-4b91-8917-662424c8e84d",
-      "name": "IF – Trong giờ làm việc (08:00-21:00)?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        720,
-        40
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -141,35 +132,37 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "065f1b06-cc43-4b59-ad17-92f544abe0d4",
+      "name": "IF – Trong giờ làm việc (08:00-21:00)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -448,
+        -160
+      ]
     },
     {
-      "id": "03534b63-6cd7-4463-8b45-acf413e9ff41",
+      "parameters": {
+        "jsCode": "const cfg = $('Edit Fields – Hằng số cấu hình L16').first().json;\nreturn $input.all().map(item => {\n  const t = item.json;\n  const ticketId = t.ticketId;\n  const ticketCode = t.ticketCode || ('#' + ticketId);\n  const channel = (t.channel || 'WEB').toUpperCase();\n  const token = t.csatToken || '';\n  const baseUrl = `${cfg.PORTAL_BASE_URL}/csat?ticketId=${ticketId}&token=${token}`;\n\n  const replyMarkup = {\n    inline_keyboard: [[\n      { text: '⭐ 1', callback_data: `csat:${ticketId}:1` },\n      { text: '⭐⭐ 2', callback_data: `csat:${ticketId}:2` },\n      { text: '⭐⭐⭐ 3', callback_data: `csat:${ticketId}:3` },\n      { text: '⭐⭐⭐⭐ 4', callback_data: `csat:${ticketId}:4` },\n      { text: '⭐⭐⭐⭐⭐ 5', callback_data: `csat:${ticketId}:5` }\n    ]]\n  };\n\n  let content = `Cảm ơn Quý khách đã liên hệ VKU Store về yêu cầu ${ticketCode}. Quý khách vui lòng đánh giá mức độ hài lòng từ 1 đến 5 sao:`;\n  if (channel === 'EMAIL' || channel === 'WEB' || channel === 'LIVECHAT') {\n    content += `\\nĐánh giá nhanh tại: ${baseUrl}`;\n  }\n\n  return {\n    json: {\n      ticket_id: ticketId,\n      ticket_code: ticketCode,\n      channel,\n      sender_type: 'SYSTEM',\n      content,\n      reply_markup: channel === 'TELEGRAM' ? replyMarkup : null,\n      needs_translation: (t.preferredLanguage && t.preferredLanguage !== 'vi')\n    }\n  };\n});"
+      },
+      "id": "6ac1c376-c1d9-47ee-a92c-0d097f5ba9b2",
       "name": "Code – Soạn tin CSAT",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        960,
-        20
-      ],
-      "parameters": {
-        "jsCode": "const cfg = $('Edit Fields – Hằng số cấu hình L16').first().json;\nreturn $input.all().map(item => {\n  const t = item.json;\n  const ticketId = t.ticketId;\n  const ticketCode = t.ticketCode || ('#' + ticketId);\n  const channel = (t.channel || 'WEB').toUpperCase();\n  const token = t.csatToken || '';\n  const baseUrl = `${cfg.PORTAL_BASE_URL}/csat?ticketId=${ticketId}&token=${token}`;\n\n  const replyMarkup = {\n    inline_keyboard: [[\n      { text: '⭐ 1', callback_data: `csat:${ticketId}:1` },\n      { text: '⭐⭐ 2', callback_data: `csat:${ticketId}:2` },\n      { text: '⭐⭐⭐ 3', callback_data: `csat:${ticketId}:3` },\n      { text: '⭐⭐⭐⭐ 4', callback_data: `csat:${ticketId}:4` },\n      { text: '⭐⭐⭐⭐⭐ 5', callback_data: `csat:${ticketId}:5` }\n    ]]\n  };\n\n  let content = `Cảm ơn Quý khách đã liên hệ VKU Store về yêu cầu ${ticketCode}. Quý khách vui lòng đánh giá mức độ hài lòng từ 1 đến 5 sao:`;\n  if (channel === 'EMAIL' || channel === 'WEB' || channel === 'LIVECHAT') {\n    content += `\\nĐánh giá nhanh tại: ${baseUrl}`;\n  }\n\n  return {\n    json: {\n      ticket_id: ticketId,\n      ticket_code: ticketCode,\n      channel,\n      sender_type: 'SYSTEM',\n      content,\n      reply_markup: channel === 'TELEGRAM' ? replyMarkup : null,\n      needs_translation: (t.preferredLanguage && t.preferredLanguage !== 'vi')\n    }\n  };\n});"
-      }
+        -208,
+        -176
+      ]
     },
     {
-      "id": "37382be9-dfbc-40dc-858f-bc6aa59aa44f",
-      "name": "Execute Workflow – Gọi L15 (Gửi CSAT)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        1200,
-        20
-      ],
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "L15_Outbound_Dispatcher",
-          "mode": "name"
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "Luồng 15: L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -184,86 +177,85 @@
           }
         },
         "options": {}
-      }
+      },
+      "id": "fb97ed31-fc73-4f00-9470-fa9a5a35fd46",
+      "name": "Execute Workflow – Gọi L15 (Gửi CSAT)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        -176
+      ]
     },
     {
-      "id": "3d34b046-a158-4521-acea-45ee09b834a9",
-      "name": "HTTP Request – Đánh dấu csat_requested_at",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1440,
-        20
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "header-auth-n8n",
-          "name": "Backend API Key"
-        }
-      },
       "parameters": {
         "method": "POST",
         "url": "={{ $(\"Edit Fields – Hằng số cấu hình L16\").first().json.BACKEND_URL }}/api/n8n/tickets/{{ $(\"Code – Soạn tin CSAT\").item.json.ticket_id }}/csat-requested",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {}
+      },
+      "id": "8c2bb71b-a99e-45c1-a4ac-7eb89b9a1f2c",
+      "name": "HTTP Request – Đánh dấu csat_requested_at",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        272,
+        -176
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
       }
     },
     {
-      "id": "980676f8-a374-4820-801f-56deb7371a21",
-      "name": "MySQL – Ghi audit_logs (CSAT_REQUESTED)",
-      "type": "n8n-nodes-base.mySql",
-      "typeVersion": 2.4,
-      "position": [
-        1680,
-        20
-      ],
-      "credentials": {
-        "mySql": {
-          "id": "Er1nZ02s6Z3n3w75",
-          "name": "MySQL account"
-        }
-      },
       "parameters": {
         "operation": "executeQuery",
         "query": "INSERT INTO audit_logs (actor, action, entity_type, entity_id, detail, created_at, updated_at) VALUES ('L16', 'CSAT_REQUESTED', 'TICKET', $1, $2, NOW(6), NOW(6));",
         "options": {
           "queryReplacement": "={{ [$json.ticketId || $(\"Code – Soạn tin CSAT\").item.json.ticket_id, JSON.stringify({ message: \"Đã gửi khảo sát CSAT\" })] }}"
         }
+      },
+      "id": "80a2950d-b591-4766-8ba7-7c93b7113f95",
+      "name": "MySQL – Ghi audit_logs (CSAT_REQUESTED)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        512,
+        -176
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "sRWvZ8HDAQebbIOB",
+          "name": "MySQL account"
+        }
       }
     },
     {
-      "id": "1b370432-5ed7-4180-b3b8-943571d42a48",
-      "name": "HTTP Request – GET csat-reminder-due",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        480,
-        300
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "header-auth-n8n",
-          "name": "Backend API Key"
-        }
-      },
       "parameters": {
-        "method": "GET",
         "url": "={{ $json.BACKEND_URL }}/api/n8n/tickets/csat-reminder-due",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {}
+      },
+      "id": "a85e64dd-6abf-464e-afa8-2d1f0bbd08e9",
+      "name": "HTTP Request – GET csat-reminder-due",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -688,
+        112
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
       }
     },
     {
-      "id": "8a3a3e41-0779-4f4c-870d-96c46bef940d",
-      "name": "IF – Trong giờ làm việc (Nhắc CSAT)?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        720,
-        300
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -287,35 +279,37 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "3f2366c7-8247-41d2-97f8-3cd9ca9ae779",
+      "name": "IF – Trong giờ làm việc (Nhắc CSAT)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -448,
+        112
+      ]
     },
     {
-      "id": "a1ab829f-71e7-4585-baf4-2c8a1a15b97f",
+      "parameters": {
+        "jsCode": "const cfg = $('Edit Fields – Hằng số cấu hình L16').first().json;\nreturn $input.all().map(item => {\n  const t = item.json;\n  const ticketId = t.ticketId;\n  const ticketCode = t.ticketCode || ('#' + ticketId);\n  const channel = (t.channel || 'WEB').toUpperCase();\n  const replyMarkup = channel === 'TELEGRAM' ? {\n    inline_keyboard: [[\n      { text: '⭐ 1', callback_data: `csat:${ticketId}:1` },\n      { text: '⭐⭐ 2', callback_data: `csat:${ticketId}:2` },\n      { text: '⭐⭐⭐ 3', callback_data: `csat:${ticketId}:3` },\n      { text: '⭐⭐⭐⭐ 4', callback_data: `csat:${ticketId}:4` },\n      { text: '⭐⭐⭐⭐⭐ 5', callback_data: `csat:${ticketId}:5` }\n    ]]\n  } : null;\n  const content = `Nhắc nhẹ: VKU Store rất mong nhận được đánh giá của Quý khách cho yêu cầu ${ticketCode} để cải thiện chất lượng phục vụ.`;\n  return {\n    json: {\n      ticket_id: ticketId,\n      ticket_code: ticketCode,\n      channel,\n      sender_type: 'SYSTEM',\n      content,\n      reply_markup: replyMarkup\n    }\n  };\n});"
+      },
+      "id": "d36a9890-b7dc-460e-ae1d-ada0fe007e2a",
       "name": "Code – Soạn tin nhắc CSAT",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        960,
-        280
-      ],
-      "parameters": {
-        "jsCode": "const cfg = $('Edit Fields – Hằng số cấu hình L16').first().json;\nreturn $input.all().map(item => {\n  const t = item.json;\n  const ticketId = t.ticketId;\n  const ticketCode = t.ticketCode || ('#' + ticketId);\n  const channel = (t.channel || 'WEB').toUpperCase();\n  const replyMarkup = channel === 'TELEGRAM' ? {\n    inline_keyboard: [[\n      { text: '⭐ 1', callback_data: `csat:${ticketId}:1` },\n      { text: '⭐⭐ 2', callback_data: `csat:${ticketId}:2` },\n      { text: '⭐⭐⭐ 3', callback_data: `csat:${ticketId}:3` },\n      { text: '⭐⭐⭐⭐ 4', callback_data: `csat:${ticketId}:4` },\n      { text: '⭐⭐⭐⭐⭐ 5', callback_data: `csat:${ticketId}:5` }\n    ]]\n  } : null;\n  const content = `Nhắc nhẹ: VKU Store rất mong nhận được đánh giá của Quý khách cho yêu cầu ${ticketCode} để cải thiện chất lượng phục vụ.`;\n  return {\n    json: {\n      ticket_id: ticketId,\n      ticket_code: ticketCode,\n      channel,\n      sender_type: 'SYSTEM',\n      content,\n      reply_markup: replyMarkup\n    }\n  };\n});"
-      }
+        -208,
+        96
+      ]
     },
     {
-      "id": "385f232d-ecc2-4fa1-8c7d-a09548653f8a",
-      "name": "Execute Workflow – Gọi L15 (Nhắc CSAT)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        1200,
-        280
-      ],
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "L15_Outbound_Dispatcher",
-          "mode": "name"
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "Luồng 15: L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -329,76 +323,75 @@
           }
         },
         "options": {}
-      }
+      },
+      "id": "c033eda7-f21a-44e9-b1ad-46934e3978e1",
+      "name": "Execute Workflow – Gọi L15 (Nhắc CSAT)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        96
+      ]
     },
     {
-      "id": "71df7820-a409-4be2-9c38-1d6c4ddef894",
-      "name": "HTTP Request – Đánh dấu csat_reminded_at",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1440,
-        280
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "header-auth-n8n",
-          "name": "Backend API Key"
-        }
-      },
       "parameters": {
         "method": "POST",
         "url": "={{ $(\"Edit Fields – Hằng số cấu hình L16\").first().json.BACKEND_URL }}/api/n8n/tickets/{{ $(\"Code – Soạn tin nhắc CSAT\").item.json.ticket_id }}/csat-reminded",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {}
-      }
-    },
-    {
-      "id": "beaf55d4-02d0-42a2-8db8-079d515aebd9",
-      "name": "HTTP Request – GET auto-close-due",
+      },
+      "id": "40336552-5b13-41a3-a63a-359ad741f0c5",
+      "name": "HTTP Request – Đánh dấu csat_reminded_at",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        480,
-        560
+        272,
+        96
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "header-auth-n8n",
-          "name": "Backend API Key"
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
         }
-      },
+      }
+    },
+    {
       "parameters": {
-        "method": "GET",
         "url": "={{ $json.BACKEND_URL }}/api/n8n/tickets/auto-close-due",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {}
+      },
+      "id": "cbef3177-b65e-432f-b8da-51a2822766f2",
+      "name": "HTTP Request – GET auto-close-due",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -688,
+        368
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
       }
     },
     {
-      "id": "ca2ff6f2-28df-459a-ba88-1d4fa610c10d",
+      "parameters": {
+        "options": {}
+      },
+      "id": "f4a59931-71dc-44d4-8929-b2755eaf5df6",
       "name": "Loop Over Items – Từng ticket quá hạn",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        720,
-        560
-      ],
-      "parameters": {
-        "options": {}
-      }
+        -448,
+        368
+      ]
     },
     {
-      "id": "12ee4a86-7cb0-4184-a68d-83ca7b1a92d9",
-      "name": "IF – Đã cảnh báo sắp đóng?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        960,
-        560
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -422,23 +415,17 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "b6b317b2-4506-4da5-8895-8e43fea5867e",
+      "name": "IF – Đã cảnh báo sắp đóng?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -208,
+        368
+      ]
     },
     {
-      "id": "8a6b5bef-8f92-4cad-b98b-281110ced0cb",
-      "name": "HTTP Request – POST close ticket",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1200,
-        480
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "header-auth-n8n",
-          "name": "Backend API Key"
-        }
-      },
       "parameters": {
         "method": "POST",
         "url": "={{ $(\"Edit Fields – Hằng số cấu hình L16\").first().json.BACKEND_URL }}/api/n8n/tickets/{{ $json.ticketId }}/close",
@@ -448,73 +435,143 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ reason: \"AUTO_NO_RESPONSE\" }) }}",
         "options": {}
+      },
+      "id": "8d4f1854-617d-49f6-9a3c-d5a47636d8b4",
+      "name": "HTTP Request – POST close ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        32,
+        288
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
       }
     },
     {
-      "id": "523e9279-6a18-4e0a-8a16-d9f1f042cf03",
-      "name": "Execute Workflow – Gọi L15 (Thông báo đã đóng)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        1440,
-        480
-      ],
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "L15_Outbound_Dispatcher",
-          "mode": "name"
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "Luồng 15: L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
             "ticket_id": "={{ $(\"Loop Over Items – Từng ticket quá hạn\").item.json.ticketId }}",
-            "ticket_code": "={{ $(\"Loop Over Items – Từng ticket quá hạn\").item.json.ticketCode }}",
-            "channel": "={{ $(\"Loop Over Items – Từng ticket quá hạn\").item.json.channel }}",
             "sender_type": "SYSTEM",
             "content": "=Yêu cầu {{ $(\"Loop Over Items – Từng ticket quá hạn\").item.json.ticketCode }} đã được tự động đóng do không có phản hồi mới. Nếu cần hỗ trợ thêm, Quý khách hãy nhắn lại bất cứ lúc nào!"
-          }
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "reply_markup",
+              "displayName": "reply_markup",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
         },
         "options": {}
-      }
+      },
+      "id": "55153dba-cb57-4434-b8df-4b6085891c9e",
+      "name": "Execute Workflow – Gọi L15 (Thông báo đã đóng)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        272,
+        288
+      ]
     },
     {
-      "id": "a8658f86-763d-414b-87da-32e656c755af",
-      "name": "MySQL – Ghi audit_logs (AUTO_CLOSED)",
-      "type": "n8n-nodes-base.mySql",
-      "typeVersion": 2.4,
-      "position": [
-        1680,
-        480
-      ],
-      "credentials": {
-        "mySql": {
-          "id": "Er1nZ02s6Z3n3w75",
-          "name": "MySQL account"
-        }
-      },
       "parameters": {
         "operation": "executeQuery",
         "query": "INSERT INTO audit_logs (actor, action, entity_type, entity_id, detail, created_at, updated_at) VALUES ('L16', 'AUTO_CLOSED', 'TICKET', $1, $2, NOW(6), NOW(6));",
         "options": {
           "queryReplacement": "={{ [$(\"Loop Over Items – Từng ticket quá hạn\").item.json.ticketId, JSON.stringify({ reason: \"AUTO_NO_RESPONSE\" })] }}"
         }
+      },
+      "id": "707d7037-fe68-4f17-9784-49130b8b3dfd",
+      "name": "MySQL – Ghi audit_logs (AUTO_CLOSED)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        512,
+        288
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "sRWvZ8HDAQebbIOB",
+          "name": "MySQL account"
+        }
       }
     },
     {
-      "id": "23373628-6c53-4474-b10b-be4a6d0346d0",
-      "name": "Execute Workflow – Gọi L15 (Cảnh báo sắp đóng)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        1200,
-        680
-      ],
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "L15_Outbound_Dispatcher",
-          "mode": "name"
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "Luồng 15: L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -527,72 +584,66 @@
           }
         },
         "options": {}
-      }
+      },
+      "id": "1bbfbf06-75df-4c14-bde0-644e09eb53bb",
+      "name": "Execute Workflow – Gọi L15 (Cảnh báo sắp đóng)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        496
+      ]
     },
     {
-      "id": "75fb3b51-06ac-4707-a32c-af14a0d214df",
-      "name": "HTTP Request – Đánh dấu close_warned_at",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1440,
-        680
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "header-auth-n8n",
-          "name": "Backend API Key"
-        }
-      },
       "parameters": {
         "method": "POST",
         "url": "={{ $(\"Edit Fields – Hằng số cấu hình L16\").first().json.BACKEND_URL }}/api/n8n/tickets/{{ $(\"Loop Over Items – Từng ticket quá hạn\").item.json.ticketId }}/close-warned",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {}
+      },
+      "id": "21ed8221-5fde-45f0-b38d-c92efcb2459f",
+      "name": "HTTP Request – Đánh dấu close_warned_at",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        272,
+        496
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
       }
     },
     {
-      "id": "e8364d58-a0c7-4f68-ab1e-d19b27391a55",
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "db5ffcd9-aaaa-4e9c-b24d-ae7e713b325b",
       "name": "Execute Workflow Trigger – Callback L01",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
-        0,
-        960
-      ],
-      "parameters": {
-        "inputSource": "passthrough"
-      }
+        -1168,
+        768
+      ]
     },
     {
-      "id": "97e484e3-a5bb-4c0b-bb8e-bd16fba7ec3c",
+      "parameters": {
+        "jsCode": "const d = $input.first().json || {};\nconst cbData = String(d.callback_data || '');\nconst parts = cbData.split(':');\nif (parts.length !== 3 || parts[0] !== 'csat') {\n  throw new Error('Callback data không hợp lệ: ' + cbData);\n}\nconst ticketId = Number(parts[1]);\nconst score = Number(parts[2]);\nif (!ticketId || score < 1 || score > 5) {\n  throw new Error('ticketId hoặc score không hợp lệ');\n}\nreturn [{\n  json: {\n    ticket_id: ticketId,\n    score,\n    source: 'TELEGRAM',\n    chat_id: d.chat_id ? String(d.chat_id) : null,\n    message_id: d.message_id || null,\n    callback_query_id: d.callback_query_id || null\n  }\n}];"
+      },
+      "id": "46b6f34d-8dc7-470c-8d4b-f3217791f69f",
       "name": "Code – Kiểm tra callback Telegram",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        240,
-        960
-      ],
-      "parameters": {
-        "jsCode": "const d = $input.first().json || {};\nconst cbData = String(d.callback_data || '');\nconst parts = cbData.split(':');\nif (parts.length !== 3 || parts[0] !== 'csat') {\n  throw new Error('Callback data không hợp lệ: ' + cbData);\n}\nconst ticketId = Number(parts[1]);\nconst score = Number(parts[2]);\nif (!ticketId || score < 1 || score > 5) {\n  throw new Error('ticketId hoặc score không hợp lệ');\n}\nreturn [{\n  json: {\n    ticket_id: ticketId,\n    score,\n    source: 'TELEGRAM',\n    chat_id: d.chat_id ? String(d.chat_id) : null,\n    message_id: d.message_id || null,\n    callback_query_id: d.callback_query_id || null\n  }\n}];"
-      }
+        -928,
+        768
+      ]
     },
     {
-      "id": "574fdef0-9bcb-4f0e-b16f-31e3982b9729",
-      "name": "HTTP Request – POST lưu CSAT (Telegram)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        480,
-        960
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "header-auth-n8n",
-          "name": "Backend API Key"
-        }
-      },
       "parameters": {
         "method": "POST",
         "url": "=http://backend:8080/api/n8n/tickets/{{ $json.ticket_id }}/csat",
@@ -602,43 +653,47 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ score: $json.score, source: \"TELEGRAM\", chatId: $json.chat_id }) }}",
         "options": {}
+      },
+      "id": "6bdf1eda-0c43-49a3-92cc-47172e3579d8",
+      "name": "HTTP Request – POST lưu CSAT (Telegram)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -688,
+        768
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
       }
     },
     {
-      "id": "cbd4a2d0-b71b-42b7-9d16-c43e295a0d77",
-      "name": "Telegram – Cập nhật tin nhắn & Ẩn nút",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        720,
-        960
-      ],
-      "credentials": {
-        "telegramApi": {
-          "id": "VCo7LBLtexut3AfT",
-          "name": "Telegram account"
-        }
-      },
       "parameters": {
-        "resource": "message",
         "operation": "editMessageText",
         "chatId": "={{ $(\"Code – Kiểm tra callback Telegram\").first().json.chat_id }}",
         "messageId": "={{ $(\"Code – Kiểm tra callback Telegram\").first().json.message_id }}",
         "text": "=Cảm ơn Quý khách đã đánh giá {{ $(\"Code – Kiểm tra callback Telegram\").first().json.score }}/5 ⭐ cho VKU Store!",
-        "additionalFields": {
-          "reply_markup": "{\"inline_keyboard\":[]}"
+        "additionalFields": {}
+      },
+      "id": "60cbf0f5-6760-4b57-b634-a6b8c77c4f3f",
+      "name": "Telegram – Cập nhật tin nhắn & Ẩn nút",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -448,
+        768
+      ],
+      "webhookId": "7e8a38fa-4c4d-4f06-9433-d1863a2dcfae",
+      "credentials": {
+        "telegramApi": {
+          "id": "0LI2dFdVJM6rrl0k",
+          "name": "Telegram account"
         }
       }
     },
     {
-      "id": "eb805c86-5524-4f05-b160-1aaf8b86269d",
-      "name": "IF – Điểm <= 2 (Telegram)?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        960,
-        960
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -661,46 +716,41 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "99088955-f1d9-4c7f-a341-04c879728ab4",
+      "name": "IF – Điểm <= 2 (Telegram)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -208,
+        768
+      ]
     },
     {
-      "id": "26f70402-1490-4d0f-b5c3-29c059d9e366",
-      "name": "Telegram – Hỏi lý do (Send and Wait)",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        1200,
-        940
-      ],
-      "credentials": {
-        "telegramApi": {
-          "id": "VCo7LBLtexut3AfT",
-          "name": "Telegram account"
-        }
-      },
       "parameters": {
         "operation": "sendAndWait",
         "chatId": "={{ $(\"Code – Kiểm tra callback Telegram\").first().json.chat_id }}",
         "message": "Rất tiếc vì trải nghiệm chưa tốt. Quý khách vui lòng chia sẻ ngắn gọn lý do để VKU Store khắc phục ngay ạ:",
         "responseType": "freeText",
         "options": {}
+      },
+      "id": "8fa1faad-e2d5-4417-aed2-1ce4d813bbb1",
+      "name": "Telegram – Hỏi lý do (Send and Wait)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        752
+      ],
+      "webhookId": "747d383e-15f8-43a5-bf36-c0f27205def6",
+      "credentials": {
+        "telegramApi": {
+          "id": "0LI2dFdVJM6rrl0k",
+          "name": "Telegram account"
+        }
       }
     },
     {
-      "id": "fa274cd5-54bb-4621-b5d1-ca229a575a1a",
-      "name": "HTTP Request – POST lưu csat_comment",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1440,
-        940
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "header-auth-n8n",
-          "name": "Backend API Key"
-        }
-      },
       "parameters": {
         "method": "POST",
         "url": "=http://backend:8080/api/n8n/tickets/{{ $(\"Code – Kiểm tra callback Telegram\").first().json.ticket_id }}/csat-comment",
@@ -710,22 +760,30 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ comment: $json.data?.text || $json.text || $json.response || \"\" }) }}",
         "options": {}
+      },
+      "id": "60d38215-7bf1-46ac-9f20-89592f3e974d",
+      "name": "HTTP Request – POST lưu csat_comment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        272,
+        752
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
       }
     },
     {
-      "id": "908a9e96-384a-448b-8819-d78095503aab",
-      "name": "Execute Workflow – Gọi L14 (CSAT_LOW, TEAM_LEAD)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        1680,
-        940
-      ],
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "L14_Department_Routing",
-          "mode": "name"
+          "value": "fldNTCAMu9CJxJBs",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/fldNTCAMu9CJxJBs",
+          "cachedResultName": "L14_Department_Routing"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -736,22 +794,24 @@
           }
         },
         "options": {}
-      }
-    },
-    {
-      "id": "b1b06bd2-86b5-45a5-b7ca-ab9ba2aabffc",
-      "name": "Execute Workflow – Gọi L19 Assist (CSAT thấp)",
+      },
+      "id": "28cd95c9-591c-493c-93cd-79ecb3c937d2",
+      "name": "Execute Workflow – Gọi L14 (CSAT_LOW, TEAM_LEAD)",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1920,
-        940
-      ],
+        512,
+        752
+      ]
+    },
+    {
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "L19_Agent_Assist",
-          "mode": "name"
+          "value": "dQBK4LVmOIy6UeSp",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/dQBK4LVmOIy6UeSp",
+          "cachedResultName": "L19_Summary_Agent_Assist"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -760,53 +820,47 @@
           }
         },
         "options": {}
-      }
+      },
+      "id": "98d6a693-ce06-4dae-8743-2031fb274925",
+      "name": "Execute Workflow – Gọi L19 Assist (CSAT thấp)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        752,
+        752
+      ]
     },
     {
-      "id": "6969a5bf-bdf1-4331-99bd-35cc616e28a2",
-      "name": "Webhook – csat-submit (Web/Email)",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [
-        0,
-        1240
-      ],
-      "webhookId": "csat-submit",
       "parameters": {
         "httpMethod": "POST",
         "path": "csat-submit",
         "responseMode": "lastNode",
         "options": {}
-      }
+      },
+      "id": "ee04f85b-55cc-40e1-9dee-56d983315250",
+      "name": "Webhook – csat-submit (Web/Email)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1168,
+        1056
+      ],
+      "webhookId": "csat-submit"
     },
     {
-      "id": "13773b93-8f54-463d-8657-5e7e9b785141",
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst d = raw.body || raw;\nreturn [{\n  json: {\n    ticket_id: Number(d.ticketId || d.ticket_id),\n    score: Number(d.score),\n    comment: d.comment || null,\n    token: d.token || null,\n    source: (d.source || 'WEB').toUpperCase()\n  }\n}];"
+      },
+      "id": "d72c1cde-e919-42a1-8aa1-6235b3ef34b2",
       "name": "Code – Chuẩn hóa Web/Email CSAT",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        240,
-        1240
-      ],
-      "parameters": {
-        "jsCode": "const raw = $input.first().json;\nconst d = raw.body || raw;\nreturn [{\n  json: {\n    ticket_id: Number(d.ticketId || d.ticket_id),\n    score: Number(d.score),\n    comment: d.comment || null,\n    token: d.token || null,\n    source: (d.source || 'WEB').toUpperCase()\n  }\n}];"
-      }
+        -928,
+        1056
+      ]
     },
     {
-      "id": "de838ead-2435-46ff-b7d2-6bbc22aeab2b",
-      "name": "HTTP Request – POST lưu CSAT (Web/Email)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        480,
-        1240
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "header-auth-n8n",
-          "name": "Backend API Key"
-        }
-      },
       "parameters": {
         "method": "POST",
         "url": "=http://backend:8080/api/n8n/tickets/{{ $json.ticket_id }}/csat",
@@ -816,17 +870,23 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ score: $json.score, comment: $json.comment, token: $json.token, source: $json.source }) }}",
         "options": {}
+      },
+      "id": "fa72ea3f-cd54-4b2d-8db5-e848745f976c",
+      "name": "HTTP Request – POST lưu CSAT (Web/Email)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -688,
+        1056
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
       }
     },
     {
-      "id": "4a014e5f-15a2-40e9-b826-0a1c98c5117a",
-      "name": "IF – Điểm <= 2 (Web/Email)?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        720,
-        1240
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -850,22 +910,24 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "e6756c7a-b362-4312-8721-d26c9ec27bbc",
+      "name": "IF – Điểm <= 2 (Web/Email)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -448,
+        1056
+      ]
     },
     {
-      "id": "154f5061-1ae1-4c3e-8a69-516a9024f7bd",
-      "name": "Execute Workflow – Gọi L14 (Web/Email CSAT_LOW)",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        960,
-        1220
-      ],
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "L14_Department_Routing",
-          "mode": "name"
+          "value": "fldNTCAMu9CJxJBs",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/fldNTCAMu9CJxJBs",
+          "cachedResultName": "L14_Department_Routing"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -876,22 +938,24 @@
           }
         },
         "options": {}
-      }
-    },
-    {
-      "id": "52ae3fa5-f341-4512-9381-77bebf655d12",
-      "name": "Execute Workflow – Gọi L19 Assist (Web/Email)",
+      },
+      "id": "a4ee2911-9ea3-44ae-b216-c151701dacf3",
+      "name": "Execute Workflow – Gọi L14 (Web/Email CSAT_LOW)",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1200,
-        1220
-      ],
+        -208,
+        1024
+      ]
+    },
+    {
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "L19_Agent_Assist",
-          "mode": "name"
+          "value": "dQBK4LVmOIy6UeSp",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/dQBK4LVmOIy6UeSp",
+          "cachedResultName": "L19_Summary_Agent_Assist"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -900,7 +964,15 @@
           }
         },
         "options": {}
-      }
+      },
+      "id": "1beb70ed-78eb-4ada-bef3-681d7f5f4123",
+      "name": "Execute Workflow – Gọi L19 Assist (Web/Email)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        1024
+      ]
     }
   ],
   "connections": {
@@ -1275,20 +1347,12 @@
       ]
     }
   },
-  "active": false,
+  "pinData": {},
+  "meta": {
+    "instanceId": "0db469902008c5b164b9b47c64fbfa3bcd25269ee05dd5c24f3eb8ff87d54f28"
+  },
   "settings": {
     "executionOrder": "v1",
     "errorWorkflow": "L00_Error_Handler_Health"
-  },
-  "tags": [
-    {
-      "name": "L16"
-    },
-    {
-      "name": "CSAT"
-    },
-    {
-      "name": "AutoClose"
-    }
-  ]
+  }
 }

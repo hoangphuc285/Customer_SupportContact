@@ -1,0 +1,162 @@
+name: AI PR Description
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ai-pr-desc-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  describe-pr:
+    name: Generate PR Description with Gemini
+    # Skip PRs from forks to avoid missing secrets or permission errors
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Collect git diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          {
+            echo "### Changed files (stat)"
+            git diff --stat "$BASE_SHA...$HEAD_SHA"
+            echo ""
+            echo "### Commits"
+            git log --oneline "$BASE_SHA..$HEAD_SHA"
+            echo ""
+            echo "### Diff (truncated to 35KB)"
+            git diff "$BASE_SHA...$HEAD_SHA" -- \
+              ':!*package-lock.json' \
+              ':!*.png' ':!*.jpg' ':!*.jpeg' ':!*.webp' ':!*.gif' \
+              ':!*.pdf' ':!*.jar' ':!*.zip' \
+              | head -c 35000
+          } > /tmp/pr_diff.txt
+
+      - name: Call Gemini API & update PR description
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - << 'EOF'
+          import json
+          import os
+          import re
+          import subprocess
+          import urllib.error
+          import urllib.request
+
+          api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+          if not api_key:
+              raise SystemExit(
+                  "Missing GEMINI_API_KEY secret. Add it under Settings -> Secrets and variables -> Actions."
+              )
+
+          model = os.environ["GEMINI_MODEL"].strip()
+          pr_number = os.environ["PR_NUMBER"]
+          repo = os.environ["REPO"]
+
+          with open("/tmp/pr_diff.txt", "r", encoding="utf-8", errors="replace") as f:
+              diff_text = f.read().strip()
+
+          if not diff_text:
+              raise SystemExit("No diff found to summarize.")
+
+          prompt = f"""Bạn là trợ lý kỹ thuật. Dựa vào git diff dưới đây, hãy viết mô tả Pull Request bằng tiếng Việt ngắn gọn, chính xác (chỉ nêu những gì thực sự có trong diff, không bịa thêm), theo ĐÚNG cấu trúc markdown sau (không bọc toàn bộ câu trả lời trong block ```markdown):
+
+          ## Mô tả thay đổi (Description)
+          - Liệt kê ngắn gọn các thay đổi chính theo nhóm liên quan (Backend / Frontend / Database / n8n_workflows / CI-CD).
+
+          ## Loại thay đổi (Type of Change)
+          - [ ] Bug fix (sửa lỗi)
+          - [ ] New feature (tính năng mới)
+          - [ ] DevOps / CI-CD / Docker
+          - [ ] Refactor / Documentation
+          (Đánh dấu [x] vào các mục phù hợp dựa trên diff.)
+
+          ## Checklist trước khi merge (Code Pull Checklist)
+          - [ ] Code đã được test local (`./gradlew test` cho backend, `npm run build` cho frontend)
+          - [ ] Không commit file `.env`, `.env.local` hoặc thông tin nhạy cảm (API keys, passwords)
+          - [ ] CI workflow (`Continuous Integration`) đã pass trên GitHub Actions
+
+          Git diff:
+          ```
+          {diff_text}
+          ```"""
+
+          url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+          payload = json.dumps({
+              "contents": [{"parts": [{"text": prompt}]}],
+              "generationConfig": {"temperature": 0.2},
+          }).encode("utf-8")
+
+          req = urllib.request.Request(
+              url,
+              data=payload,
+              headers={
+                  "Content-Type": "application/json",
+                  "x-goog-api-key": api_key,
+              },
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  data = json.loads(resp.read().decode("utf-8"))
+          except urllib.error.HTTPError as e:
+              err_body = e.read().decode("utf-8", errors="replace")
+              raise SystemExit(f"Gemini API error HTTP {e.code}: {err_body}")
+
+          candidates = data.get("candidates") or []
+          if not candidates:
+              raise SystemExit(f"Gemini API returned no candidates: {json.dumps(data, ensure_ascii=False)}")
+
+          ai_body = candidates[0]["content"]["parts"][0]["text"].strip()
+          if ai_body.startswith("```") and ai_body.endswith("```"):
+              ai_body = re.sub(r"^```[a-zA-Z]*\n", "", ai_body)
+              ai_body = re.sub(r"\n```$", "", ai_body).strip()
+
+          START = "<!-- AI-PR-DESCRIPTION:START -->"
+          END = "<!-- AI-PR-DESCRIPTION:END -->"
+          block = f"{START}\n{ai_body}\n{END}"
+
+          current_body = subprocess.check_output(
+              ["gh", "pr", "view", pr_number, "--repo", repo, "--json", "body", "-q", ".body"],
+              text=True,
+          ) or ""
+
+          if START in current_body and END in current_body:
+              new_body = re.sub(
+                  re.escape(START) + r".*?" + re.escape(END),
+                  lambda _: block,
+                  current_body,
+                  flags=re.DOTALL,
+              )
+          elif current_body.strip():
+              new_body = f"{current_body.rstrip()}\n\n---\n{block}"
+          else:
+              new_body = block
+
+          with open("/tmp/pr_body.md", "w", encoding="utf-8") as f:
+              f.write(new_body)
+
+          subprocess.check_call(
+              ["gh", "pr", "edit", pr_number, "--repo", repo, "--body-file", "/tmp/pr_body.md"]
+          )
+          print(f"Updated PR #{pr_number} description successfully.")
+          EOF

@@ -9,10 +9,10 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        128,
-        48
+        -704,
+        192
       ],
-      "id": "3384793c-680c-434e-97e1-cdabadd990a0",
+      "id": "65d0b775-8ecf-4ef3-8fe2-b4435edbc41d",
       "name": "Webhook",
       "webhookId": "b7a14e03-4ba0-4b62-b4a2-769605f5356e"
     },
@@ -20,9 +20,7 @@
       "parameters": {
         "pollTimes": {
           "item": [
-            {
-              "mode": "everyMinute"
-            }
+            {}
           ]
         },
         "filters": {
@@ -32,10 +30,10 @@
       "type": "n8n-nodes-base.gmailTrigger",
       "typeVersion": 1.4,
       "position": [
-        128,
-        224
+        -704,
+        368
       ],
-      "id": "efde974f-75c5-41d9-868e-c88c3e216ef2",
+      "id": "663c0b75-78e4-46b9-80a6-bfca05ffe6d8",
       "name": "Gmail Trigger",
       "credentials": {
         "gmailOAuth2": {
@@ -115,10 +113,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        480,
-        48
+        -352,
+        192
       ],
-      "id": "2552f34b-204e-4a92-92eb-7868956ea8b4",
+      "id": "051ef468-fe32-43af-a294-7120491f6ea6",
       "name": "Edit Fields - Webhook"
     },
     {
@@ -134,43 +132,43 @@
             {
               "id": "5f6bd9b0-d595-4b91-8c0e-6dd70ef01c29",
               "name": "sender_id",
-              "value": "=={{ $json.from.value[0].address }}",
+              "value": "={{ $json.from.value[0].address }}",
               "type": "string"
             },
             {
               "id": "57b8e1be-6dc1-49d1-ac24-435b9e14836b",
               "name": "sender_name",
-              "value": "=={{ $json.from.value[0].name}}",
+              "value": "={{ $json.from.value[0].name}}",
               "type": "string"
             },
             {
               "id": "36b5a702-6d2a-4c0b-be97-b7c851f70ff2",
               "name": "email",
-              "value": "=={{ $json.from.value[0].address }}",
+              "value": "={{ $json.from.value[0].address }}",
               "type": "string"
             },
             {
               "id": "1a0bcbdf-e641-47d3-ad23-ac35995bce6a",
               "name": "phone",
-              "value": "=={{ null }}",
+              "value": "={{ null }}",
               "type": "string"
             },
             {
               "id": "ac6fbfa8-b698-482d-a68f-412d7134c3c9",
               "name": "message",
-              "value": "=={{ $json.textAsHtml}}",
+              "value": "={{ $json.textAsHtml}}",
               "type": "string"
             },
             {
               "id": "cd888948-bfb3-4500-b75b-0a8683d4386d",
               "name": "has_attachment",
-              "value": "=={{ $json.attachments && $json.attachments.length > 0 }}",
+              "value": "={{ $json.attachments && $json.attachments.length > 0 }}",
               "type": "boolean"
             },
             {
               "id": "22c0dd95-ebde-4271-b47d-bce0b2937e2d",
               "name": "attachment_url",
-              "value": "=={{ $json.attachments && $json.attachments.length > 0 ? $json.attachments[0].url : null }}",
+              "value": "={{ $json.attachments && $json.attachments.length > 0 ? $json.attachments[0].url : null }}",
               "type": "string"
             }
           ]
@@ -180,10 +178,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        480,
-        224
+        -352,
+        368
       ],
-      "id": "e48d5bd2-5eaa-42b6-8dda-c3948a91289e",
+      "id": "a5c28a15-7afa-4e76-a19d-ee913018fbc9",
       "name": "Edit Fields - Gmail"
     },
     {
@@ -193,49 +191,55 @@
             {
               "id": "d85cbf98-b5d8-4b20-8a04-7a9b559c255d",
               "name": "channel",
-              "value": "=TELEGRAM",
+              "value": "TELEGRAM",
               "type": "string"
             },
             {
               "id": "72e65a09-036d-411d-9f6b-1718e8d4c4b0",
               "name": "sender_id",
-              "value": "=={{ $json.message.from.id.toString() }}",
+              "value": "={{ ($json.message?.from?.id || '').toString() }}",
               "type": "string"
             },
             {
               "id": "d022e23f-3392-49c6-ab77-aeaccc229955",
               "name": "sender_name",
-              "value": "={{ $json.message.from.first_name + ($json.message.from.last_name ? ' ' + $json.message.from.last_name : '') }}",
+              "value": "={{ ($json.message?.from?.first_name || '') + ($json.message?.from?.last_name ? ' ' + $json.message.from.last_name : '') }}",
               "type": "string"
             },
             {
               "id": "b7dad484-a223-4cd9-930d-1a4bbb424902",
               "name": "email",
-              "value": "=={{ null }}",
+              "value": "={{ null }}",
               "type": "string"
             },
             {
               "id": "cd483c00-ab70-4103-9350-0730191a8d82",
               "name": "phone",
-              "value": "=={{ null }}",
+              "value": "={{ null }}",
               "type": "string"
             },
             {
               "id": "6ff8beba-f571-478e-be89-92ce3ef8fa58",
               "name": "message",
-              "value": "=`={{ $json.message.text",
+              "value": "={{ $json.message?.text || $json.message?.caption || '' }}",
               "type": "string"
             },
             {
               "id": "7b850ea0-1d10-4c18-8bfc-f5df733a95af",
               "name": "has_attachment",
-              "value": "=`={{ !!($json.message.photo",
+              "value": "={{ !!($json.message?.photo?.length || $json.message?.document) }}",
               "type": "boolean"
             },
             {
               "id": "e23b2369-88ae-412c-8206-d6fb92e534c5",
               "name": "attachment_url",
-              "value": "=={{ $json.message.photo ? $json.message.photo.slice(-1)[0].file_id : ($json.message.document ? $json.message.document.file_id : null) }}",
+              "value": "={{ $json.message?.photo ? $json.message.photo.slice(-1)[0].file_id : ($json.message?.document ? $json.message.document.file_id : null) }}",
+              "type": "string"
+            },
+            {
+              "id": "l01-tg-msgid",
+              "name": "external_message_id",
+              "value": "={{ ($json.message?.message_id || '').toString() }}",
               "type": "string"
             }
           ]
@@ -245,10 +249,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        480,
-        -160
+        -352,
+        -16
       ],
-      "id": "21782aa1-ca28-4b6d-bd17-6a4af236e07e",
+      "id": "2591d2fe-5979-4dbe-acfc-7df014b5a9ce",
       "name": "Edit Fields - Telegram"
     },
     {
@@ -288,10 +292,10 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.3,
       "position": [
-        1040,
-        48
+        208,
+        192
       ],
-      "id": "705aea5c-c412-4d60-8d25-6b55b20e5e64",
+      "id": "f4746cf3-8093-43a1-84e6-5ad4f7382a03",
       "name": "Filter"
     },
     {
@@ -316,10 +320,10 @@
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        1712,
-        -144
+        880,
+        0
       ],
-      "id": "4e0fdf6a-e8da-419d-9d8b-eb469fd6f806",
+      "id": "67a38ba8-9fec-4ba5-93f4-c89894771d4d",
       "name": "Upload file",
       "credentials": {
         "googleDriveOAuth2Api": {
@@ -342,10 +346,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1504,
-        -144
+        672,
+        0
       ],
-      "id": "a13f9e93-ab98-4661-8a27-a86421cb3cab",
+      "id": "1db512b8-088d-4c7d-bfd4-8f8670750b58",
       "name": "Tải File đính kèm"
     },
     {
@@ -406,28 +410,28 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.4,
       "position": [
-        2752,
-        32
+        1920,
+        176
       ],
-      "id": "c121d15a-f7a6-4b5e-9292-883f8f2c1c40",
+      "id": "6fd76fc4-5666-497c-9fbc-b41d7c14d626",
       "name": "Switch1"
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "[https://openapi.zalo.me/v2.0/oa/message](https://openapi.zalo.me/v2.0/oa/message)",
+        "url": "https://openapi.zalo.me/v2.0/oa/message",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"recipient\": {\n    \"user_id\": \"={{ $('Set Header').item.json.sender_id }}\"\n  },\n  \"message\": {\n    \"text\": \"Cảm ơn bạn! Yêu cầu hỗ trợ đã được ghi nhận. Mã Ticket của bạn là #{{ $('Create Ticket mới').item.json.ticket_code || $('Update ticket').item.json.ticket_code }}.\"\n  }\n}",
+        "jsonBody": "={{ JSON.stringify({ recipient: { user_id: $('Set Header').first().json.sender_id }, message: { text: 'Cảm ơn bạn! Yêu cầu hỗ trợ đã được ghi nhận. Mã Ticket của bạn là #' + ($('HTTP Request1').first().json.ticketCode || '') + '.' } }) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        2992,
-        48
+        2160,
+        192
       ],
-      "id": "362614a9-1ee1-4fa0-951f-71637217281a",
+      "id": "2541866f-04fe-478f-a710-3c2fbfe9ff6e",
       "name": "HTTP Request"
     },
     {
@@ -439,10 +443,10 @@
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.5,
       "position": [
-        3248,
-        48
+        2416,
+        192
       ],
-      "id": "9703ee21-a57f-420a-87e6-8a62581e2b8d",
+      "id": "dc597371-f249-466c-8b49-6a8e97e601f5",
       "name": "Insert Audit Log",
       "credentials": {
         "mySql": {
@@ -453,17 +457,17 @@
     },
     {
       "parameters": {
-        "chatId": "9274620117",
-        "text": "=Cảm ơn bạn! Hệ thống đã ghi nhận yêu cầu hỗ trợ.  📌 Mã Ticket của bạn: #{{ $('If1').item.json.ticketCode }} 💬 Nội dung: \"{{ $('Set Header').item.json.message }}\"  Đội ngũ CSKH sẽ phản hồi bạn trong thời gian sớm nhất!",
+        "chatId": "={{ $('Set Header').first().json.sender_id || '9274620117' }}",
+        "text": "=Cảm ơn bạn! Hệ thống đã ghi nhận yêu cầu hỗ trợ.\n📌 Mã Ticket của bạn: #{{ $('HTTP Request1').first().json.ticketCode }}\n💬 Nội dung: \"{{ $('Set Header').first().json.message }}\"\nĐội ngũ CSKH sẽ phản hồi bạn trong thời gian sớm nhất!",
         "additionalFields": {}
       },
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        2992,
-        -128
+        2160,
+        16
       ],
-      "id": "06d39d9d-1d7a-408d-aa3e-56ec13e0eb81",
+      "id": "e792acd1-b640-4f4f-8c6c-6616f82ba4b1",
       "name": "Send a text message",
       "webhookId": "1fb33757-0375-4a66-a4e6-71355d29aeda",
       "credentials": {
@@ -480,10 +484,10 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        816,
-        32
+        -16,
+        176
       ],
-      "id": "812e3820-83f5-4a34-a40a-371325cc09ab",
+      "id": "9b5afdb8-e90b-461d-a392-3aeba50b65af",
       "name": "Set Header"
     },
     {
@@ -514,38 +518,37 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        1248,
-        48
+        416,
+        192
       ],
-      "id": "a19e3a05-1ad4-4a95-be64-ac2fc1aee0f2",
+      "id": "3a07d498-04c6-4e8b-8409-b44257ebd875",
       "name": "kiểm tra File đính kèm"
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://172.17.0.1:8080/api/n8n/tickets",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-API-KEY",
-              "value": "n8n-super-secret-key-2026"
-            }
-          ]
-        },
+        "url": "http://backend:8080/api/n8n/tickets",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{\n  {\n    \"channel\": $('Set Header').first().json.channel ? $('Set Header').first().json.channel.toUpperCase() : null,\n    \"senderId\": $('Set Header').first().json.sender_id ? $('Set Header').first().json.sender_id.toString() : null,\n    \"name\": $('Set Header').first().json.sender_name ?? null,\n    \"email\": $('Set Header').first().json.email ?? null,\n    \"phone\": $('Set Header').first().json.phone ?? null,\n    \"hasAttachment\": $('Set Header').first().json.has_attachment ?? false,\n    \"text\": $('Set Header').first().json.text ?? $('Set Header').first().json.message ?? \"\",\n    \"ticket_id\": $('Set Header').first().json.ticket_id ?? null,\n    \"ticket_code\": $('Set Header').first().json.ticket_code ?? null\n  }\n}}",
+        "jsonBody": "={{ JSON.stringify({\n  channel: ($('Set Header').first().json.channel || 'WEB').toString().toUpperCase(),\n  senderId: $('Set Header').first().json.sender_id ? $('Set Header').first().json.sender_id.toString() : null,\n  name: $('Set Header').first().json.sender_name ?? null,\n  email: $('Set Header').first().json.email ?? null,\n  phone: $('Set Header').first().json.phone ?? null,\n  message: $('Set Header').first().json.text ?? $('Set Header').first().json.message ?? '',\n  externalMessageId: $('Set Header').first().json.external_message_id || null,\n  attachments: $('Set Header').first().json.has_attachment && $('Set Header').first().json.attachment_url\n    ? [{ url: $('Set Header').first().json.attachment_url, fileName: 'attachment', mimeType: 'application/octet-stream' }]\n    : [],\n  ticket_id: $('Set Header').first().json.ticket_id ?? null,\n  ticket_code: $('Set Header').first().json.ticket_code ?? null\n}) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        2048,
-        64
+        1216,
+        208
       ],
-      "id": "a08451a7-2aef-40de-830d-39e1beb8b4b4",
-      "name": "HTTP Request1"
+      "id": "5804852c-e96d-46d4-8a10-b24019bf948b",
+      "name": "HTTP Request1",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
+      }
     },
     {
       "parameters": {
@@ -575,27 +578,27 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        2208,
-        64
+        1376,
+        208
       ],
-      "id": "42e4768d-06cb-4355-8142-e488dd18c526",
+      "id": "7d6d38c3-9603-4285-b690-154d6c459a5a",
       "name": "If1"
     },
     {
       "parameters": {
         "fromEmail": "phucnh.24it@vku.udn.vn",
-        "toEmail": "hoangphucsjw@gmail.com",
-        "subject": "==[Re: Ticket #{{ $json.ticket_code || $('HTTP Request1').first().json.ticketCode }}] Xác nhận tiếp nhận thông tin",
-        "html": "=={{ \n  $json.is_new_ticket \n    ? 'Cảm ơn bạn! Yêu cầu hỗ trợ của bạn đã được khởi tạo. Mã hỗ trợ của bạn là: #' + ($json.ticket_code || $('HTTP Request1').first().json.ticketCode)\n    : 'Hệ thống đã ghi nhận thêm tin nhắn mới vào Ticket: #' + ($json.ticket_code || $('HTTP Request1').first().json.ticketCode)\n}}",
+        "toEmail": "={{ $('Set Header').first().json.email || 'hoangphucsjw@gmail.com' }}",
+        "subject": "=[Re: Ticket #{{ $('HTTP Request1').first().json.ticketCode }}] Xác nhận tiếp nhận thông tin",
+        "html": "={{ $('HTTP Request1').first().json.newTicket ? 'Cảm ơn bạn! Yêu cầu hỗ trợ của bạn đã được khởi tạo. Mã hỗ trợ của bạn là: #' + $('HTTP Request1').first().json.ticketCode : 'Yêu cầu của bạn đã được bổ sung vào Ticket #' + $('HTTP Request1').first().json.ticketCode }}",
         "options": {}
       },
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        2992,
-        224
+        2160,
+        368
       ],
-      "id": "a1f995ab-67a8-4496-99e0-3d68ad072f1d",
+      "id": "3aa65fc2-fdeb-4d9c-87e9-1b5c4586cab3",
       "name": "Send an Email",
       "webhookId": "650b8cbe-3a94-40d6-bc90-b84f17d820f3",
       "credentials": {
@@ -604,6 +607,103 @@
           "name": "SMTP account"
         }
       }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tickets \nSET status = IF(status = 'PENDING_CUSTOMER', 'OPEN', status), \n    updated_at = NOW() \nWHERE id = {{ $json.ticketId }};\n\nINSERT INTO audit_logs (\n  created_at, updated_at, action, actor,\n  entity_type, entity_id, workflow, detail\n)\nVALUES (\n  NOW(), NOW(),\n  'MESSAGE_APPENDED', 'SYSTEM',\n  'TICKET',\n  {{ $json.ticketId }},\n  'L01_Intake',\n  '{{ JSON.stringify({ ticket_code: $json.ticketCode, channel: $(\"Set Header\").first().json.channel, sender_id: $(\"Set Header\").first().json.sender_id }) }}'\n);",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        1632,
+        416
+      ],
+      "id": "9d7d97c9-ee4b-42e5-b635-d864e2d0e3c9",
+      "name": "Cập nhật Ticket & Ghi nhận bổ sung",
+      "credentials": {
+        "mySql": {
+          "id": "sRWvZ8HDAQebbIOB",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "JhubOjn6p7V4rMnf",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/JhubOjn6p7V4rMnf",
+          "cachedResultName": "L06_Escalation – Phát hiện rủi ro cao"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('HTTP Request1').first()?.json?.ticketId }}",
+            "urgency": "MEDIUM",
+            "sentiment": "NEUTRAL",
+            "need_human_review": false
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "need_human_review",
+              "displayName": "need_human_review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1824,
+        416
+      ],
+      "id": "d9fe3e38-85db-4fef-be41-e5cdad9ca729",
+      "name": "Call L06_Escalation (Kiểm tra rủi ro)"
     },
     {
       "parameters": {
@@ -719,85 +819,147 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        2464,
-        48
+        1632,
+        192
       ],
-      "id": "71a05960-24ad-447f-902b-5ed25bf487f4",
-      "name": "Call 'My Sub-Workflow 1'"
+      "id": "9cc7ac0b-36e4-4b2f-ada7-3a7d2da263ad",
+      "name": "Call 'L02_Intent – Phân loại ý định và cảm xúc'"
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "UPDATE tickets \nSET status = IF(status = 'PENDING_CUSTOMER', 'OPEN', status), \n    updated_at = NOW() \nWHERE id = {{ $json.ticketId }};\n\nINSERT INTO audit_logs (\n  created_at, updated_at, action, actor,\n  entity_type, entity_id, workflow, detail\n)\nVALUES (\n  NOW(), NOW(),\n  'MESSAGE_APPENDED', 'SYSTEM',\n  'TICKET',\n  {{ $json.ticketId }},\n  'L01_Intake',\n  '{{ JSON.stringify({ ticket_code: $json.ticketCode, channel: $(\"Set Header\").first().json.channel, sender_id: $(\"Set Header\").first().json.sender_id }) }}'\n);",
-        "options": {}
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
       },
-      "type": "n8n-nodes-base.mySql",
-      "typeVersion": 2.5,
+      "id": "6e6b0e79-6ecb-4216-a892-356af52dba5a",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
       "position": [
-        2464,
-        272
+        -1328,
+        -32
       ],
-      "id": "e1f2a3b4-5678-4c90-9abc-def123456789",
-      "name": "Cập nhật Ticket & Ghi nhận bổ sung",
+      "webhookId": "586b6c1b-9263-41d6-bdca-ffebe87c7c86",
       "credentials": {
-        "mySql": {
-          "id": "sRWvZ8HDAQebbIOB",
-          "name": "MySQL account"
+        "telegramApi": {
+          "id": "0LI2dFdVJM6rrl0k",
+          "name": "Telegram account"
         }
-      }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "521bcedc-ba72-5ae9-8e5d-89335ef83a22",
+                    "leftValue": "={{ String($json.callback_query?.data || '') }}",
+                    "rightValue": "csat:",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "CSAT Callback"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "cfde76d1-422b-402d-b77a-d991836fe177",
+      "name": "Switch - Telegram Update Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -1104,
+        -32
+      ]
     },
     {
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "JhubOjn6p7V4rMnf",
+          "value": "1FPH7NnNh3e6ElKH",
           "mode": "list",
-          "cachedResultUrl": "/workflow/JhubOjn6p7V4rMnf",
-          "cachedResultName": "L06_Escalation"
+          "cachedResultUrl": "/workflow/1FPH7NnNh3e6ElKH",
+          "cachedResultName": "L16_CSAT_AutoClose – Khảo sát CSAT và tự đóng ticket"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "ticket_id": "={{ $('HTTP Request1').first()?.json?.ticketId }}",
-            "urgency": "MEDIUM",
-            "sentiment": "NEUTRAL",
-            "need_human_review": false
+            "chat_id": "={{ $json.callback_query?.from?.id || $json.callback_query?.message?.chat?.id }}",
+            "callback_data": "={{ $json.callback_query?.data || '' }}",
+            "message_id": "={{ $json.callback_query?.message?.message_id }}",
+            "callback_query_id": "={{ $json.callback_query?.id }}"
           },
+          "matchingColumns": [],
           "schema": [
             {
-              "id": "ticket_id",
-              "displayName": "ticket_id",
-              "type": "number"
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
             },
             {
-              "id": "urgency",
-              "displayName": "urgency",
-              "type": "string"
+              "id": "callback_data",
+              "displayName": "callback_data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
             },
             {
-              "id": "sentiment",
-              "displayName": "sentiment",
-              "type": "string"
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
             },
             {
-              "id": "need_human_review",
-              "displayName": "need_human_review",
-              "type": "boolean"
+              "id": "callback_query_id",
+              "displayName": "callback_query_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
             }
-          ]
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
         },
         "options": {
           "waitForSubWorkflow": false
         }
       },
+      "id": "1ad538e7-a930-4863-ac36-047ec2dff430",
+      "name": "Execute Workflow - Gọi L16 (CSAT Callback)",
       "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.3,
+      "typeVersion": 1.2,
       "position": [
-        2656,
-        272
-      ],
-      "id": "f2a3b4c5-6789-4d01-abcd-ef1234567890",
-      "name": "Call L06_Escalation (Kiểm tra rủi ro)"
+        -848,
+        -192
+      ]
     }
   ],
   "connections": {
@@ -980,7 +1142,7 @@
       "main": [
         [
           {
-            "node": "Call 'My Sub-Workflow 1'",
+            "node": "Call 'L02_Intent – Phân loại ý định và cảm xúc'",
             "type": "main",
             "index": 0
           }
@@ -1005,17 +1167,6 @@
         ]
       ]
     },
-    "Call 'My Sub-Workflow 1'": {
-      "main": [
-        [
-          {
-            "node": "Switch1",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Cập nhật Ticket & Ghi nhận bổ sung": {
       "main": [
         [
@@ -1032,6 +1183,46 @@
         [
           {
             "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'L02_Intent – Phân loại ý định và cảm xúc'": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Switch - Telegram Update Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch - Telegram Update Type": {
+      "main": [
+        [
+          {
+            "node": "Execute Workflow - Gọi L16 (CSAT Callback)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields - Telegram",
             "type": "main",
             "index": 0
           }
