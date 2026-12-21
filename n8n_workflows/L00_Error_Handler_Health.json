@@ -569,6 +569,47 @@
           "parse_mode": "Markdown"
         }
       }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4c9bd79d-ba16-4b2a-bd62-0266cf5e13ac",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "b293939f-3566-4d0a-b59c-489a693ffe2b",
+              "name": "status",
+              "value": "ok",
+              "type": "string"
+            },
+            {
+              "id": "d359acfe-a3a8-4cde-ab25-28a57d42ad00",
+              "name": "changed",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "9eef1030-1d27-4eaf-bb9d-5ace9ac93e31",
+              "name": "timestamp",
+              "value": "={{ new Date().toISOString() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d81db81d-b6eb-4f2b-a37a-00ff929f85e1",
+      "name": "Edit Fields – Trả trạng thái không đổi",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        688
+      ]
     }
   ],
   "connections": {
@@ -813,6 +854,13 @@
         [
           {
             "node": "Telegram – Cảnh báo thay đổi sức khỏe",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields – Trả trạng thái không đổi",
             "type": "main",
             "index": 0
           }

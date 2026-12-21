@@ -50,7 +50,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT * FROM messages WHERE ticket_id = {{ $json.ticket_id }} ORDER BY created_at ASC;",
+        "query": "SELECT * FROM messages WHERE ticket_id = {{ Number($json.body?.ticket_id ?? $json.ticket_id ?? 0) }} ORDER BY created_at ASC;",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",
@@ -169,7 +169,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets \nSET status = 'ESCALATED', ai_locked = 1, risk_score = {{ $json.riskScore }} \nWHERE id = {{ $json.ticket_id }};",
+        "query": "UPDATE tickets \nSET status = 'ESCALATED', ai_locked = 1, risk_score = {{ $json.riskScore }} \nWHERE id = {{ Number($json.body?.ticket_id ?? $json.ticket_id ?? 0) }};",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",
@@ -214,7 +214,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (entity_id, entity_type, action, detail, created_at, updated_at) \nVALUES ({{ $('Switch').first().json.ticket_id }}, 'ticket', 'ESCALATED', JSON_OBJECT('reason', 'High risk detected: keyword/sentiment trigger'), NOW(), NOW());",
+        "query": "INSERT INTO audit_logs (entity_id, entity_type, action, detail, created_at, updated_at) \nVALUES ({{ Number($('Switch').first().json.body?.ticket_id ?? $('Switch').first().json.ticket_id ?? 0) }}, 'ticket', 'ESCALATED', JSON_OBJECT('reason', 'High risk detected: keyword/sentiment trigger'), NOW(), NOW());",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",
@@ -235,7 +235,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets \nSET status = 'OPEN', risk_score = {{ $json.riskScore }} \nWHERE id = {{ $json.ticket_id }};",
+        "query": "UPDATE tickets \nSET status = 'OPEN', risk_score = {{ $json.riskScore }} \nWHERE id = {{ Number($json.body?.ticket_id ?? $json.ticket_id ?? 0) }};",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",
@@ -256,7 +256,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets\nSET status = 'OPEN', risk_score = {{ $json.riskScore }}\nWHERE id = {{ $json.ticket_id }}",
+        "query": "UPDATE tickets\nSET status = 'OPEN', risk_score = {{ $json.riskScore }}\nWHERE id = {{ Number($json.body?.ticket_id ?? $json.ticket_id ?? 0) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",
@@ -287,11 +287,14 @@
         1168
       ],
       "id": "baa98582-c66d-4014-9655-19329053e031",
-      "name": "Basic LLM Chain"
+      "name": "Basic LLM Chain",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.1-flash-lite",
+        "modelName": "models/gemini-2.5-flash",
         "options": {}
       },
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
@@ -307,7 +310,10 @@
           "id": "SJLHvzSS8Ttxpv8k",
           "name": "Google Gemini(PaLM) Api account"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {

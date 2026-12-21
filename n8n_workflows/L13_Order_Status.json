@@ -62,16 +62,8 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT t.id AS ticket_id, t.ticket_code, t.customer_id, t.status AS ticket_status,\n       t.channel, t.ai_locked,\n       c.full_name AS customer_name, c.email AS customer_email,\n       c.phone AS customer_phone, c.preferred_language,\n       c.telegram_id AS customer_telegram_id\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nWHERE t.id = :ticket_id\nLIMIT 1;",
-        "options": {
-          "queryBatching": "independently",
-          "queryReplacement": [
-            {
-              "name": "ticket_id",
-              "value": "={{ $json.ticket_id }}"
-            }
-          ]
-        }
+        "query": "SELECT t.id AS ticket_id, t.ticket_code, t.customer_id, t.status AS ticket_status, t.channel, t.ai_locked, c.full_name AS customer_name, c.email AS customer_email, c.phone AS customer_phone, c.preferred_language, c.telegram_id AS customer_telegram_id FROM tickets t LEFT JOIN customers c ON t.customer_id = c.id WHERE t.id = {{ Number($json.ticket_id || 0) }} LIMIT 1;",
+        "options": {}
       },
       "id": "43ed87ae-6361-4a2c-88fc-a7d575c6f437",
       "name": "MySQL – Lấy ticket và khách",
@@ -160,11 +152,14 @@
       "position": [
         -1952,
         176
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.0-flash",
+        "modelName": "models/gemini-2.5-flash",
         "options": {}
       },
       "id": "e84ed88c-f556-40b4-84f7-284e632166d0",
@@ -180,7 +175,10 @@
           "id": "SJLHvzSS8Ttxpv8k",
           "name": "Google Gemini(PaLM) Api account"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {
@@ -218,16 +216,8 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT o.id, o.order_code, o.status, o.ordered_at, o.delivered_at, o.tracking_code, o.total_amount\nFROM orders o\nWHERE o.customer_id = :customer_id\nORDER BY o.ordered_at DESC\nLIMIT 3;",
-        "options": {
-          "queryBatching": "independently",
-          "queryReplacement": [
-            {
-              "name": "customer_id",
-              "value": "={{ $('MySQL – Lấy ticket và khách').item.json.customer_id }}"
-            }
-          ]
-        }
+        "query": "SELECT o.id, o.order_code, o.status, o.ordered_at, o.delivered_at, o.tracking_code, o.total_amount FROM orders o WHERE o.customer_id = {{ Number($('MySQL – Lấy ticket và khách').item.json.customer_id || 0) }} ORDER BY o.ordered_at DESC LIMIT 3;",
+        "options": {}
       },
       "id": "20e89b79-ed11-4f40-a561-4e7399e91809",
       "name": "MySQL – Tìm đơn gần nhất của khách",
@@ -469,11 +459,14 @@
       "position": [
         224,
         16
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.0-flash",
+        "modelName": "models/gemini-2.5-flash",
         "options": {}
       },
       "id": "4e7b59f1-2e54-4438-8a29-33a89ec13795",
@@ -489,7 +482,10 @@
           "id": "SJLHvzSS8Ttxpv8k",
           "name": "Google Gemini(PaLM) Api account"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {
@@ -507,28 +503,8 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets\nSET status = 'PENDING_CUSTOMER',\n    first_response_at = COALESCE(first_response_at, NOW(6)),\n    intent = 'ORDER_STATUS',\n    updated_at = NOW(6)\nWHERE id = :ticket_id;\n\nINSERT INTO audit_logs (action, actor, detail, entity_id, entity_type, workflow, created_at, updated_at)\nVALUES ('ORDER_STATUS_ANSWERED', 'AI_L13', JSON_OBJECT('orderCode', :order_code, 'orderStatus', :order_status, 'lateDays', :late_days), :ticket_id, 'ticket', 'L13_Order_Status', NOW(6), NOW(6));",
-        "options": {
-          "queryBatching": "independently",
-          "queryReplacement": [
-            {
-              "name": "ticket_id",
-              "value": "={{ $json.ticket_id }}"
-            },
-            {
-              "name": "order_code",
-              "value": "={{ $json.order_code }}"
-            },
-            {
-              "name": "order_status",
-              "value": "={{ $json.order_status }}"
-            },
-            {
-              "name": "late_days",
-              "value": "={{ $json.late_days }}"
-            }
-          ]
-        }
+        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', first_response_at = COALESCE(first_response_at, NOW(6)), intent = 'ORDER_STATUS', updated_at = NOW(6) WHERE id = {{ Number($json.ticket_id || 0) }}; INSERT INTO audit_logs (action, actor, detail, entity_id, entity_type, workflow, created_at, updated_at) VALUES ('ORDER_STATUS_ANSWERED', 'AI_L13', JSON_OBJECT('orderCode', '{{ String($json.order_code || \"\").replace(/'/g, \"\\\\'\") }}', 'orderStatus', '{{ String($json.order_status || \"\").replace(/'/g, \"\\\\'\") }}', 'lateDays', {{ Number($json.late_days || 0) }}), {{ Number($json.ticket_id || 0) }}, 'ticket', 'L13_Order_Status', NOW(6), NOW(6));",
+        "options": {}
       },
       "id": "2481639c-7925-40e0-857c-614a87dc7c86",
       "name": "MySQL – Cập nhật ticket",

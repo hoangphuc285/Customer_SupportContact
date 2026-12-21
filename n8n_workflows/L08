@@ -320,7 +320,7 @@
         "fromEmail": "nguyenphucphi2102@gmail.com",
         "toEmail": "=hoangphuc2855@gmail.com",
         "subject": "=🔔 [KHIẾU NẠI MỚI - {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.complaint_code }}] Phòng ban {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.department_name }} cần xử lý",
-        "html": "=<h2>KHIẾU NẠI MỚI CẦN BỘ PHẬN XỬ LÝ</h2>\n<p><b>Mã khiếu nại:</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.complaint_code }}</p>\n<p><b>Mã Ticket:</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.ticket_id }}</p>\n<p><b>Khách hàng:</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.customer_name }}</p>\n<p><b>Loại khiếu nại:</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.complaint_type }}</p>\n<p><b>Mức độ nghiêm trọng:</b> <span style=\"color:red;\">{{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.severity }}</span></p>\n<p><b>Thời hạn xử lý (SLA Due At):</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.due_at }}</p>\n<p><b>Nội dung sự cố:</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.description }}</p>\n<hr>\n<p><b>Link bằng chứng/tài liệu đính kèm:</b> <a href=\"http://localhost:5678/api/v1/tickets/{{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.ticket_id }}/attachments\">Xem bằng chứng đính kèm</a></p>\n<p>Sau khi xử lý, vui lòng gửi phản hồi về webhook giải quyết khiếu nại.</p>",
+        "html": "=<h2>KHIẾU NẠI MỚI CẦN BỘ PHẬN XỬ LÝ</h2>\n<p><b>Mã khiếu nại:</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.complaint_code }}</p>\n<p><b>Mã Ticket:</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.ticket_id }}</p>\n<p><b>Khách hàng:</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.customer_name }}</p>\n<p><b>Loại khiếu nại:</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.complaint_type }}</p>\n<p><b>Mức độ nghiêm trọng:</b> <span style=\"color:red;\">{{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.severity }}</span></p>\n<p><b>Thời hạn xử lý (SLA Due At):</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.due_at }}</p>\n<p><b>Nội dung sự cố:</b> {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.description }}</p>\n<hr>\n<p><b>Link bằng chứng/tài liệu đính kèm:</b> <a href=\"http://localhost:3000/staff/tickets/{{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.ticket_id }}\">Xem bằng chứng đính kèm</a></p>\n<p>Sau khi xử lý, vui lòng gửi phản hồi về webhook giải quyết khiếu nại.</p>",
         "options": {}
       },
       "id": "784f86ec-0b12-4a74-9e12-df171b67652b",
@@ -519,7 +519,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.1-flash-lite",
+        "modelName": "models/gemini-2.5-flash",
         "options": {}
       },
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
@@ -535,11 +535,14 @@
           "id": "SJLHvzSS8Ttxpv8k",
           "name": "Google Gemini(PaLM) Api account"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.1-flash-lite",
+        "modelName": "models/gemini-2.5-flash",
         "options": {}
       },
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
@@ -555,7 +558,10 @@
           "id": "SJLHvzSS8Ttxpv8k",
           "name": "Google Gemini(PaLM) Api account"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {

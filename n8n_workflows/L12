@@ -139,11 +139,14 @@
       "position": [
         1360,
         -32
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.1-flash-lite",
+        "modelName": "models/gemini-2.5-flash",
         "options": {}
       },
       "id": "380aa9a1-906c-418c-8db3-3371a0de588c",
@@ -159,7 +162,10 @@
           "id": "SJLHvzSS8Ttxpv8k",
           "name": "Google Gemini(PaLM) Api account"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     },
     {
       "parameters": {
@@ -261,6 +267,38 @@
         192
       ],
       "webhookId": "c8f2d21d-ea3f-4860-b995-ee0781c178c6"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8080/api/staff/reports/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body || $json) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "c8cf4309-fe2b-4838-bac5-fdcef0984a26",
+      "name": "HTTP Request - Lưu Task Cải tiến từ Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2260,
+        272
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
+      }
     }
   ],
   "connections": {
@@ -378,6 +416,17 @@
           },
           {
             "node": "HTTP Request - Tạo Task Cải tiến Trello Jira Notion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook - Tiếp nhận Task Cải tiến (Endpoint)": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Lưu Task Cải tiến từ Webhook",
             "type": "main",
             "index": 0
           }
