@@ -1,4 +1,5 @@
 {
+  "name": "L06_Escalation – Phát hiện rủi ro cao",
   "nodes": [
     {
       "parameters": {
@@ -330,6 +331,192 @@
           "name": "SMTP account"
         }
       }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "fldNTCAMu9CJxJBs",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/fldNTCAMu9CJxJBs",
+          "cachedResultName": "L14_Department_Routing"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Switch').first().json.ticket_id }}",
+            "reason": "RISK",
+            "force_level": "={{ $('Switch').first().json.riskScore >= 85 ? 'MANAGER' : 'TEAM_LEAD' }}",
+            "risk_score": "={{ $('Switch').first().json.riskScore }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "force_level",
+              "displayName": "force_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "risk_score",
+              "displayName": "risk_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "2949d3b1-3500-581b-9e41-79a0b957ac49",
+      "name": "Execute Workflow - Gọi L14 (RISK)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        980,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "dQBK4LVmOIy6UeSp",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/dQBK4LVmOIy6UeSp",
+          "cachedResultName": "L19_Summary_Agent_Assist"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Switch').first().json.ticket_id }}",
+            "reason": "ESCALATION"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "c761e6d8-7757-57d5-a882-f3d83a7f5962",
+      "name": "Execute Workflow - Gọi L19 (ESCALATION)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        980,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "Luồng 15: L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Switch').first().json.ticket_id }}",
+            "content": "VKU Store rất tiếc về trải nghiệm chưa tốt của Quý khách. Yêu cầu đã được chuyển lên Quản lý cấp cao để ưu tiên xử lý và phản hồi trong thời gian sớm nhất.",
+            "sender_type": "AI",
+            "needs_translation": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "411c8231-7c53-564d-83d8-a7df83214901",
+      "name": "Execute Workflow - Gọi L15 (Trấn an khách)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        980,
+        200
+      ]
     }
   ],
   "connections": {
@@ -467,6 +654,27 @@
           }
         ]
       ]
+    },
+    "Execute a SQL query2": {
+      "main": [
+        [
+          {
+            "node": "Execute Workflow - Gọi L14 (RISK)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Execute Workflow - Gọi L19 (ESCALATION)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Execute Workflow - Gọi L15 (Trấn an khách)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "pinData": {
@@ -481,5 +689,9 @@
   },
   "meta": {
     "instanceId": "0db469902008c5b164b9b47c64fbfa3bcd25269ee05dd5c24f3eb8ff87d54f28"
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "L00_Error_Handler_Health"
   }
 }

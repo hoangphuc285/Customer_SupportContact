@@ -1,4 +1,5 @@
 {
+  "name": "L02_Intent – Phân loại ý định và cảm xúc",
   "nodes": [
     {
       "parameters": {
@@ -52,13 +53,15 @@
           "attemptToConvertTypes": false,
           "convertFieldsToString": true
         },
-        "options": {}
+        "options": {
+          "waitForSubWorkflow": false
+        }
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
         2704,
-        224
+        16
       ],
       "id": "4d9e5d49-1ce2-4bfa-9cdf-adb47cf407f2",
       "name": "Call L10"
@@ -76,15 +79,17 @@
           "mappingMode": "defineBelow",
           "value": {
             "customer_id": "={{ $('Merge AI Results').item.json.customer_id }}",
-            "attachment_url": "={{ $('When Executed by Another Workflow').item.json.attachment_url }}"
+            "attachment_url": "={{ $('When Executed by Another Workflow').item.json.attachment_url }}",
+            "ticket_id ": "={{ $('Merge AI Results').item.json.ticket_id }}",
+            "message ": "={{ $('Merge AI Results').item.json.message }}"
           },
           "matchingColumns": [
             ""
           ],
           "schema": [
             {
-              "id": "ticket_id",
-              "displayName": "ticket_id",
+              "id": "ticket_id ",
+              "displayName": "ticket_id ",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -93,8 +98,8 @@
               "removed": false
             },
             {
-              "id": "message",
-              "displayName": "message",
+              "id": "message ",
+              "displayName": "message ",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -126,13 +131,15 @@
           "attemptToConvertTypes": false,
           "convertFieldsToString": true
         },
-        "options": {}
+        "options": {
+          "waitForSubWorkflow": false
+        }
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
         2704,
-        48
+        -160
       ],
       "id": "694c6f7c-a40b-4c19-af53-9fc4523ecb6f",
       "name": "Call L9"
@@ -224,20 +231,22 @@
           "attemptToConvertTypes": false,
           "convertFieldsToString": true
         },
-        "options": {}
+        "options": {
+          "waitForSubWorkflow": false
+        }
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
         2704,
-        -144
+        -352
       ],
       "id": "1153b360-125d-4113-9395-14a3b429c5e4",
       "name": "Call L08"
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.1-flash-lite",
+        "modelName": "models/gemini-3.5-flash",
         "options": {}
       },
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
@@ -396,13 +405,15 @@
           "attemptToConvertTypes": false,
           "convertFieldsToString": true
         },
-        "options": {}
+        "options": {
+          "waitForSubWorkflow": false
+        }
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        2368,
-        624
+        2176,
+        656
       ],
       "id": "16ec4d5b-faef-4248-aaf1-bd2f7137a3e7",
       "name": "Call L06_Escalation"
@@ -420,7 +431,8 @@
           "mappingMode": "defineBelow",
           "value": {
             "ticket_id": "={{ $('Merge AI Results').item.json.ticket_id }}",
-            "message": "={{ $('Merge AI Results').item.json.message }}"
+            "message": "={{ $('Merge AI Results').item.json.message }}",
+            "message_id": "={{ $('Merge AI Results').item.json.message_id }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -443,12 +455,24 @@
               "canBeUsedToMatch": true,
               "type": "string",
               "removed": false
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
             }
           ],
           "attemptToConvertTypes": false,
           "convertFieldsToString": true
         },
-        "options": {}
+        "options": {
+          "waitForSubWorkflow": false
+        }
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
@@ -543,6 +567,29 @@
                     "id": "b37490e0-9ae9-4ac3-9bfc-383aa96426ad",
                     "leftValue": "={{ $('Merge AI Results').item.json.output.intent }}",
                     "rightValue": "WARRANTY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "2309a7a4-8b3c-40e7-95dd-29365d0f8919",
+                    "leftValue": "={{ $('Merge AI Results').item.json.output.intent }}",
+                    "rightValue": "ORDER_STATUS",
                     "operator": {
                       "type": "string",
                       "operation": "equals",
@@ -709,6 +756,177 @@
         272,
         352
       ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "mM4LagotAHC3JsZY",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/mM4LagotAHC3JsZY",
+          "cachedResultName": "Luồng 13: L13_Order_Status – Tra cứu trạng thái đơn hàng"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Merge AI Results').item.json.ticket_id }}",
+            "message_id": "={{ $('Merge AI Results').item.json.message_id }}",
+            "message": "={{ $('Merge AI Results').item.json.message }}",
+            "intent": "={{ $('Merge AI Results').item.json.output.intent }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2688,
+        224
+      ],
+      "id": "8d636544-66ad-4299-848f-fec0b3076ba8",
+      "name": "Call 'Luồng 13: L13_Order_Status – Tra cứu trạng thái đơn hàng'"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "fldNTCAMu9CJxJBs",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/fldNTCAMu9CJxJBs",
+          "cachedResultName": "L14_Department_Routing"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('When Executed by Another Workflow').first().json.ticket_id }}",
+            "reason": "NEW",
+            "intent": "={{ $('Merge AI Results').first().json.output.intent }}",
+            "category": "={{ $('Merge AI Results').first().json.output.intent }}",
+            "urgency": "={{ $('Calculate Urgency').first().json.urgency }}",
+            "sentiment": "={{ $('Merge AI Results').first().json.output.sentiment }}",
+            "message": "={{ $('When Executed by Another Workflow').first().json.message || '' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "4cf3006f-f5b0-53b6-b877-371573b5aeb2",
+      "name": "Call L14_Routing (NEW)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        940,
+        320
+      ]
     }
   ],
   "connections": {
@@ -746,6 +964,11 @@
             "node": "Switch",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Call L14_Routing (NEW)",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -769,6 +992,13 @@
         [
           {
             "node": "Call L10",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call 'Luồng 13: L13_Order_Status – Tra cứu trạng thái đơn hàng'",
             "type": "main",
             "index": 0
           }
@@ -858,5 +1088,9 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "0db469902008c5b164b9b47c64fbfa3bcd25269ee05dd5c24f3eb8ff87d54f28"
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "L00_Error_Handler_Health"
   }
 }

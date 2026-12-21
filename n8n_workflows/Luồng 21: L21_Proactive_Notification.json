@@ -1,5 +1,5 @@
 {
-  "name": "Luồng 21: L21_Proactive_Notification",
+  "name": "L21_Proactive_Notification – Thông báo chủ động cho khách",
   "nodes": [
     {
       "parameters": {
@@ -15,28 +15,40 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        0,
-        0
+        -448,
+        144
       ],
-      "id": "f8a60085-85f3-4755-b5a5-66dc2c4ec606",
+      "id": "4c650d1e-b9bf-46fe-b9fa-d51ce587621c",
       "name": "Schedule Trigger"
     },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "notify-event",
-        "responseMode": "onReceived",
         "options": {}
       },
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        0,
-        240
+        -448,
+        384
       ],
-      "id": "9c42f4e5-435b-49a4-857a-9e81aabf8d73",
+      "id": "12819689-69e2-48aa-994f-fa664f9c1221",
       "name": "Webhook notify-event",
       "webhookId": "notify-event"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -448,
+        544
+      ],
+      "id": "e1b9c430-4f8a-4e2f-9e12-21a0e9c0f021",
+      "name": "Execute Workflow Trigger"
     },
     {
       "parameters": {
@@ -47,14 +59,14 @@
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.4,
       "position": [
-        260,
-        -200
+        -192,
+        -64
       ],
-      "id": "7cba54b5-f333-44fc-8262-9d7bf9206b39",
+      "id": "56740220-2808-485e-882b-1c46eed47e6a",
       "name": "MySQL - ORDER_DELIVERED",
       "credentials": {
         "mySql": {
-          "id": "Qv3XGa071WrdyeEA",
+          "id": "sRWvZ8HDAQebbIOB",
           "name": "MySQL account"
         }
       }
@@ -68,14 +80,14 @@
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.4,
       "position": [
-        260,
-        -70
+        -192,
+        80
       ],
-      "id": "f0427716-9017-4c8b-872f-57d8fdfb5727",
+      "id": "fd1ad9b0-0492-49d3-8373-118cc8c5435f",
       "name": "MySQL - ORDER_LATE",
       "credentials": {
         "mySql": {
-          "id": "Qv3XGa071WrdyeEA",
+          "id": "sRWvZ8HDAQebbIOB",
           "name": "MySQL account"
         }
       }
@@ -89,14 +101,14 @@
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.4,
       "position": [
-        260,
-        60
+        -192,
+        208
       ],
-      "id": "51f2e932-fb18-4e8d-94b6-e574cf022032",
+      "id": "1dcf57c6-1ab8-4c1d-bd15-84bc13dc7e9c",
       "name": "MySQL - WARRANTY_STATUS",
       "credentials": {
         "mySql": {
-          "id": "Qv3XGa071WrdyeEA",
+          "id": "sRWvZ8HDAQebbIOB",
           "name": "MySQL account"
         }
       }
@@ -110,14 +122,14 @@
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.4,
       "position": [
-        260,
-        190
+        -192,
+        336
       ],
-      "id": "79d4803e-40ae-417a-a90e-452f0bbe4f0f",
+      "id": "fb381144-3fc5-4a02-adb2-94e261c36bed",
       "name": "MySQL - REFUND_RESULT",
       "credentials": {
         "mySql": {
-          "id": "Qv3XGa071WrdyeEA",
+          "id": "sRWvZ8HDAQebbIOB",
           "name": "MySQL account"
         }
       }
@@ -130,37 +142,36 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3,
       "position": [
-        540,
-        0
+        96,
+        144
       ],
-      "id": "41a0b318-d9d1-413d-ae5d-c39149343b2d",
+      "id": "44cd5e7a-d433-4ad8-874a-23924dbb8358",
       "name": "Merge gom các nguồn sự kiện"
     },
     {
       "parameters": {
-        "jsCode": "// 8. Code chuẩn hóa sự kiện\nconst items = $input.all();\nconst normalized = [];\n\nfor (const item of items) {\n  const d = item.json;\n  if (!d || !d.event_type) continue;\n  \n  const event_type = String(d.event_type).toUpperCase();\n  const ref_id = String(d.ref_id || d.refId || '0');\n  const sub_status = d.sub_status || d.warranty_status || d.refund_status || d.order_status || '';\n  const dedupe_key = d.dedupe_key || (event_type + ':' + ref_id + (sub_status ? ':' + sub_status : ''));\n  \n  normalized.push({\n    json: {\n      event_type,\n      ref_id,\n      sub_status,\n      customer_id: d.customer_id ? Number(d.customer_id) : 1,\n      ticket_id: d.ticket_id ? Number(d.ticket_id) : null,\n      channel: d.channel || 'WEB',\n      dedupe_key,\n      customer_name: d.customer_name || 'Quý khách',\n      customer_email: d.customer_email || '',\n      customer_phone: d.customer_phone || '',\n      notify_opt_out: Number(d.notify_opt_out || 0),\n      preferred_language: d.preferred_language || 'vi',\n      order_code: d.order_code || '',\n      case_code: d.case_code || '',\n      refund_code: d.refund_code || '',\n      amount: d.amount || 0,\n      payment_ref: d.payment_ref || '',\n      reason: d.reason || '',\n      issue_description: d.issue_description || ''\n    }\n  });\n}\n\nreturn normalized;"
+        "jsCode": "// 8. Code chuẩn hóa sự kiện\nconst items = $input.all();\nconst normalized = [];\n\nfor (const item of items) {\n  const raw = item.json || {};\n  const d = raw.body && typeof raw.body === 'object' ? raw.body : raw;\n  if (!d || !d.event_type) continue;\n  \n  const event_type = String(d.event_type).toUpperCase();\n  const ref_id = String(d.ref_id || d.refId || '0');\n  const sub_status = d.sub_status || d.warranty_status || d.refund_status || d.order_status || '';\n  const dedupe_key = d.dedupe_key || (event_type + ':' + ref_id + (sub_status ? ':' + sub_status : ''));\n  \n  normalized.push({\n    json: {\n      event_type,\n      ref_id,\n      sub_status,\n      customer_id: d.customer_id ? Number(d.customer_id) : 1,\n      ticket_id: d.ticket_id ? Number(d.ticket_id) : null,\n      channel: d.channel || 'WEB',\n      dedupe_key,\n      customer_name: d.customer_name || 'Quý khách',\n      customer_email: d.customer_email || '',\n      customer_phone: d.customer_phone || '',\n      notify_opt_out: Number(d.notify_opt_out || 0),\n      preferred_language: d.preferred_language || 'vi',\n      order_code: d.order_code || '',\n      case_code: d.case_code || '',\n      refund_code: d.refund_code || '',\n      amount: d.amount || 0,\n      payment_ref: d.payment_ref || '',\n      reason: d.reason || '',\n      issue_description: d.issue_description || ''\n    }\n  });\n}\n\nreturn normalized;"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        740,
-        0
+        288,
+        144
       ],
-      "id": "ad4716b2-01fb-4437-bd68-a279b4ef7d30",
+      "id": "04815ebc-1680-4bb5-b0bd-e74564f4c478",
       "name": "Code chuẩn hóa dữ liệu"
     },
     {
       "parameters": {
-        "batchSize": 1,
         "options": {}
       },
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        960,
-        0
+        512,
+        144
       ],
-      "id": "dadd7f09-781d-4ce7-8dae-6f27707a280d",
+      "id": "11807ad3-32a8-47ae-a54a-885a9138b87f",
       "name": "Loop Over Items"
     },
     {
@@ -172,14 +183,14 @@
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.4,
       "position": [
-        1180,
-        0
+        736,
+        144
       ],
-      "id": "4638fe22-8a3f-4de9-8cf4-33fe3abbcd15",
+      "id": "d7db1871-e776-4402-9bf3-091566e4bb50",
       "name": "MySQL - Insert notifications (IGNORE) chống trùng",
       "credentials": {
         "mySql": {
-          "id": "Qv3XGa071WrdyeEA",
+          "id": "sRWvZ8HDAQebbIOB",
           "name": "MySQL account"
         }
       }
@@ -190,7 +201,8 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "strict",
+            "version": 1
           },
           "conditions": [
             {
@@ -204,15 +216,16 @@
             }
           ],
           "combinator": "and"
-        }
+        },
+        "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1420,
-        0
+        976,
+        144
       ],
-      "id": "32b67d89-453f-44c7-991d-f8e42acde623",
+      "id": "57476902-00db-41d8-b70e-09a027f9cd5d",
       "name": "IF kiểm tra khách từ chối (notify_opt_out)"
     },
     {
@@ -221,7 +234,8 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "strict",
+            "version": 1
           },
           "conditions": [
             {
@@ -235,15 +249,16 @@
             }
           ],
           "combinator": "and"
-        }
+        },
+        "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1660,
-        100
+        1216,
+        240
       ],
-      "id": "ee172343-b959-4ffe-830c-d5ee16b7762c",
+      "id": "fc8bf94a-5656-4fec-b850-8a527aa60269",
       "name": "IF kiểm tra giờ yên lặng (21:00 – 08:00)"
     },
     {
@@ -254,7 +269,9 @@
               "conditions": {
                 "options": {
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -265,14 +282,17 @@
                       "operation": "equals"
                     }
                   }
-                ]
+                ],
+                "combinator": "and"
               }
             },
             {
               "conditions": {
                 "options": {
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -283,14 +303,17 @@
                       "operation": "equals"
                     }
                   }
-                ]
+                ],
+                "combinator": "and"
               }
             },
             {
               "conditions": {
                 "options": {
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -301,14 +324,17 @@
                       "operation": "equals"
                     }
                   }
-                ]
+                ],
+                "combinator": "and"
               }
             },
             {
               "conditions": {
                 "options": {
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -319,19 +345,21 @@
                       "operation": "equals"
                     }
                   }
-                ]
+                ],
+                "combinator": "and"
               }
             }
           ]
-        }
+        },
+        "options": {}
       },
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1920,
-        200
+        1472,
+        336
       ],
-      "id": "8e080e99-0806-4eb0-a92e-c3a813165ddd",
+      "id": "3b9a05f8-c540-4c71-89c8-932f04820812",
       "name": "Switch chọn mẫu tin theo 4 loại sự kiện"
     },
     {
@@ -341,31 +369,39 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2180,
-        200
+        1728,
+        336
       ],
-      "id": "af07dc11-4d4e-48ab-a549-42800a63ff9a",
+      "id": "f0c25a0a-0d19-4d47-8a76-2fff14bbfe12",
       "name": "Code định dạng nội dung thông báo chuẩn xác"
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://host.docker.internal:8080/api/notifications/events",
+        "url": "http://backend:8080/api/notifications/events",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ event_type: $json.event_type, ref_id: $json.ref_id, customer_id: $json.customer_id, ticket_id: $json.ticket_id, title: $json.title, content: $json.content, status: \"SENT\" }) }}",
         "options": {
           "timeout": 5000
-        }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2420,
-        200
+        1968,
+        336
       ],
-      "id": "3edaa7bc-3716-46ab-9bc2-bdd1369016d2",
-      "name": "HTTP Request gửi sang L15 hoặc cập nhật thông báo"
+      "id": "f5c9012f-dca1-413c-9707-865364513092",
+      "name": "HTTP Request gửi sang L15 hoặc cập nhật thông báo",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
+      }
     },
     {
       "parameters": {
@@ -376,14 +412,14 @@
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.4,
       "position": [
-        2660,
-        200
+        2208,
+        336
       ],
-      "id": "539c3446-d0c7-4b79-bc0f-8aa5ef574126",
+      "id": "6b016196-1a95-4765-9692-46e2b613a030",
       "name": "MySQL - Cập nhật notifications (SENT/FAILED, sent_at)",
       "credentials": {
         "mySql": {
-          "id": "Qv3XGa071WrdyeEA",
+          "id": "sRWvZ8HDAQebbIOB",
           "name": "MySQL account"
         }
       }
@@ -391,23 +427,100 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (workflow, entity_type, entity_id, action, actor, detail, created_at)\nVALUES (\n  'L21_Proactive_Notification',\n  'proactive_notification',\n  {{ $('Loop Over Items').last()?.json?.ref_id ? $('Loop Over Items').last().json.ref_id : 0 }},\n  'PROACTIVE_NOTIFICATION_SENT',\n  'N8N_WORKFLOW',\n  JSON_OBJECT('event_type', '{{ $('Loop Over Items').last()?.json?.event_type }}', 'dedupe_key', '{{ $('Loop Over Items').last()?.json?.dedupe_key }}', 'status', 'SENT'),\n  NOW(6)\n);",
+        "query": "INSERT INTO audit_logs (workflow, entity_type, entity_id, action, actor, detail, created_at, updated_at)\nVALUES (\n  'L21_Proactive_Notification',\n  'proactive_notification',\n  {{ $('Loop Over Items').last()?.json?.ref_id ? $('Loop Over Items').last().json.ref_id : 0 }},\n  'PROACTIVE_NOTIFICATION_SENT',\n  'N8N_WORKFLOW',\n  JSON_OBJECT('event_type', '{{ $('Loop Over Items').last()?.json?.event_type }}', 'dedupe_key', '{{ $('Loop Over Items').last()?.json?.dedupe_key }}', 'status', 'SENT'),\n  NOW(6),\n  NOW(6)\n);",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.4,
       "position": [
-        2900,
-        200
+        2448,
+        336
       ],
-      "id": "92ca818b-b9c4-45d9-8e39-503af41cf691",
+      "id": "26314fd8-b511-44ec-bab7-012894edfa1c",
       "name": "Aggregate + MySQL ghi audit_logs phục vụ báo cáo Luồng 12",
       "credentials": {
         "mySql": {
-          "id": "Qv3XGa071WrdyeEA",
+          "id": "sRWvZ8HDAQebbIOB",
           "name": "MySQL account"
         }
       }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "Luồng 15: L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $json.ticket_id || null }}",
+            "customer_id": "={{ $json.customer_id }}",
+            "content": "={{ ($json.title ? $json.title + '\\n' : '') + ($json.content || '') }}",
+            "sender_type": "SYSTEM",
+            "needs_translation": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_id",
+              "displayName": "customer_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "0ca090c2-2cd5-5262-a029-b2ca95628024",
+      "name": "Execute Workflow - Gọi L15 (Thông báo chủ động)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1520,
+        260
+      ]
     }
   ],
   "connections": {
@@ -438,6 +551,17 @@
       ]
     },
     "Webhook notify-event": {
+      "main": [
+        [
+          {
+            "node": "Code chuẩn hóa dữ liệu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Workflow Trigger": {
       "main": [
         [
           {
@@ -600,6 +724,11 @@
             "node": "HTTP Request gửi sang L15 hoặc cập nhật thông báo",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Execute Workflow - Gọi L15 (Thông báo chủ động)",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -638,8 +767,12 @@
       ]
     }
   },
-  "active": true,
+  "pinData": {},
+  "meta": {
+    "instanceId": "0db469902008c5b164b9b47c64fbfa3bcd25269ee05dd5c24f3eb8ff87d54f28"
+  },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": "L00_Error_Handler_Health"
   }
 }

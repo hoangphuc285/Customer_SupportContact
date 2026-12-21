@@ -1,16 +1,17 @@
 {
+  "name": "L04_KB_Ingestion – Nạp kho tri thức RAG",
   "nodes": [
     {
       "parameters": {
         "inputSource": "passthrough"
       },
-      "id": "97ce7faa-b3f2-4c5a-b893-887a3e157e3b",
+      "id": "68ca40aa-7163-47a9-a7e6-b33f37ec2377",
       "name": "Execute Workflow Trigger - Nạp KB",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
-        -1008,
-        656
+        400,
+        1504
       ]
     },
     {
@@ -19,13 +20,13 @@
         "path": "kb-ingest-trigger",
         "options": {}
       },
-      "id": "6a5fca2c-a5ba-4d6f-963d-462c29a986f3",
+      "id": "1d345939-2e99-4ef5-8a05-750585270d0d",
       "name": "Webhook - Nhận tài liệu mới hoặc sửa",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        -1008,
-        240
+        400,
+        1088
       ],
       "webhookId": "kb-ingest-trigger"
     },
@@ -40,13 +41,13 @@
           ]
         }
       },
-      "id": "0f6fa218-4bb9-4e9b-9dcf-2a6b2fb90e8a",
+      "id": "cabc369c-83c9-41a5-8ff0-a2d6494763f6",
       "name": "Schedule Trigger - Quét lại lúc 2h sáng",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        -1520,
-        448
+        -112,
+        1296
       ]
     },
     {
@@ -93,29 +94,29 @@
         },
         "options": {}
       },
-      "id": "ef42b848-9032-4f01-ac75-bea4164c8605",
+      "id": "b16fc6bb-7b12-42ed-8b39-c7099ca94291",
       "name": "Edit Fields - Webhook",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -752,
-        240
+        656,
+        1088
       ]
     },
     {
       "parameters": {
-        "url": "http://172.17.0.1:8080/api/n8n/kb-documents",
+        "url": "http://backend:8080/api/n8n/kb-documents",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {}
       },
-      "id": "315e09bb-839a-4515-ad08-9e683f981406",
+      "id": "fbb3f134-1424-4024-bd2d-99560d0464e0",
       "name": "HTTP Request - Lấy danh sách tài liệu (backend)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -1264,
-        448
+        144,
+        1296
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -157,13 +158,13 @@
         },
         "options": {}
       },
-      "id": "56050073-176e-4e0a-ad91-c4968aaf9569",
+      "id": "4a645376-acd1-4ce9-8801-50efb8f8bb30",
       "name": "Filter - Bỏ tài liệu đã lưu trữ",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        -1008,
-        448
+        400,
+        1296
       ]
     },
     {
@@ -204,13 +205,13 @@
         },
         "options": {}
       },
-      "id": "eb31f470-cd8b-46fa-999e-b6429095f407",
+      "id": "ff19612d-9748-4c48-b70c-ad57c0519318",
       "name": "Edit Fields - Schedule",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -752,
-        448
+        656,
+        1296
       ]
     },
     {
@@ -257,26 +258,26 @@
         },
         "options": {}
       },
-      "id": "ad0c7680-65e3-4399-a6fb-e92df6930196",
+      "id": "cc2fb64a-ed04-422c-864b-ed08adc03d48",
       "name": "Edit Fields - Execute Workflow",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -752,
-        656
+        656,
+        1504
       ]
     },
     {
       "parameters": {
         "options": {}
       },
-      "id": "6288f6d6-5909-48d1-9f7a-850a7c4dcbd0",
+      "id": "6959da76-1fd0-428b-9053-eae6c4e61844",
       "name": "Loop Over Documents",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        -352,
-        448
+        1056,
+        1296
       ]
     },
     {
@@ -290,13 +291,13 @@
           }
         }
       },
-      "id": "31740e02-51a0-4498-bbde-1e0de9db2eee",
+      "id": "d54e8d27-c7b7-4063-8abb-ac2d1518fdca",
       "name": "HTTP Request - Tải tài liệu PDF hoặc TXT",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -96,
-        240
+        1312,
+        1088
       ],
       "onError": "continueErrorOutput"
     },
@@ -385,13 +386,13 @@
           "fallbackOutput": "extra"
         }
       },
-      "id": "f90fd453-5735-4db8-a82e-f79f06a739c3",
+      "id": "fa757797-6ae5-4b90-b7c1-03a0c0df658b",
       "name": "Switch - Loại file",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.4,
       "position": [
-        160,
-        208
+        1568,
+        1056
       ]
     },
     {
@@ -399,13 +400,13 @@
         "operation": "pdf",
         "options": {}
       },
-      "id": "5b3b5606-0112-4265-93eb-c2938dad799c",
+      "id": "fd10126b-a57b-4217-8163-27ff0f4ac04d",
       "name": "Extract From File - PDF",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1.1,
       "position": [
-        416,
-        0
+        1824,
+        848
       ],
       "onError": "continueErrorOutput"
     },
@@ -414,13 +415,13 @@
         "operation": "text",
         "options": {}
       },
-      "id": "07cdeb20-491e-41a0-92ec-b2f2433e46ff",
+      "id": "0131515a-2e19-4ed3-b7a7-9b3f3f953987",
       "name": "Extract From File - Text",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1.1,
       "position": [
-        416,
-        224
+        1824,
+        1072
       ],
       "onError": "continueErrorOutput"
     },
@@ -438,13 +439,13 @@
         },
         "options": {}
       },
-      "id": "53fa93ab-d3bb-47ec-8982-ff7b8bf9bdd7",
+      "id": "a3781bda-e0ff-4987-b02b-3b4857855819",
       "name": "Edit Fields - Định dạng không hỗ trợ",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        192,
-        528
+        1600,
+        1376
       ]
     },
     {
@@ -452,13 +453,13 @@
         "mode": "runOnceForEachItem",
         "jsCode": "const meta = $('Loop Over Documents').item.json;\nconst raw = $json.data ?? $json.text ?? $json.content ?? '';\nconst base = {\n  source_key: meta.source_key,\n  doc_title: meta.doc_title || meta.source_key,\n  category: meta.category || 'GENERAL',\n  language: meta.language || 'vi',\n  source_url: meta.source_url || ''\n};\n\n// Không dùng nội dung giả: nếu không đọc được thì báo lỗi, không nạp.\nif (typeof raw !== 'string' || raw.trim().length < (meta.inline_text ? 15 : 50)) {\n  return { json: { ...base, ok: false, error_message: 'Không trích xuất được nội dung (file rỗng hoặc là PDF dạng ảnh scan)' } };\n}\n\nconst cleaned = raw\n  .normalize('NFC')\n  .replace(/\\r\\n/g, '\\n')\n  .replace(/Page\\s+\\d+\\s+of\\s+\\d+/gi, '')\n  .replace(/Trang\\s+\\d+(\\s*\\/\\s*\\d+)?/gi, '')\n  .replace(/[-=_]{3,}/g, '')\n  .replace(/[ \\t]+/g, ' ')\n  .replace(/\\n\\s*\\n+/g, '\\n\\n')\n  .trim();\n\nreturn { json: { ...base, ok: true, clean_text: cleaned } };"
       },
-      "id": "e1186432-b9d1-4f06-bebd-862036dba6fe",
+      "id": "bbb10069-ecda-49fc-a598-a33764e35d12",
       "name": "Code - Chuẩn hóa Unicode NFC & Clean Header Footer",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        768,
-        208
+        2176,
+        1056
       ]
     },
     {
@@ -485,13 +486,13 @@
         },
         "options": {}
       },
-      "id": "9f05377a-0250-4a39-b123-4800026f367c",
+      "id": "a9442d0c-03eb-4661-8f2a-8cc760876c70",
       "name": "IF - Trích xuất hợp lệ?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        976,
-        208
+        2384,
+        1056
       ]
     },
     {
@@ -500,18 +501,18 @@
         "value": "={{ $json.clean_text }}",
         "dataPropertyName": "content_hash"
       },
-      "id": "779429a0-b021-4021-a4dd-fbea34cca67a",
+      "id": "1119752d-deae-46ca-9be4-feab80909503",
       "name": "Crypto - SHA-256",
       "type": "n8n-nodes-base.crypto",
       "typeVersion": 1,
       "position": [
-        1184,
-        192
+        2592,
+        1040
       ]
     },
     {
       "parameters": {
-        "url": "http://172.17.0.1:8080/api/n8n/kb-documents/lookup",
+        "url": "http://backend:8080/api/n8n/kb-documents/lookup",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
@@ -525,13 +526,13 @@
         },
         "options": {}
       },
-      "id": "e729f99e-a4fe-4a44-a973-63760ae1c273",
+      "id": "517987dd-2436-4179-a35d-685625b01398",
       "name": "HTTP Request - Tra cứu backend",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1440,
-        192
+        2848,
+        1040
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -583,13 +584,13 @@
         },
         "options": {}
       },
-      "id": "b0634a4a-b08e-412a-963f-40021e020030",
+      "id": "c9fc4e35-4d17-46eb-a0b6-9777a357dd8c",
       "name": "IF - Tài liệu không đổi?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        1696,
-        192
+        3104,
+        1040
       ]
     },
     {
@@ -624,13 +625,13 @@
         },
         "options": {}
       },
-      "id": "4bc8fbe0-6680-4b29-a6f6-fb4636b5f538",
+      "id": "b9cf9be4-df45-4293-b25f-a0797755e3af",
       "name": "Edit Fields - Kết quả bỏ qua",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1952,
-        0
+        3360,
+        848
       ]
     },
     {
@@ -689,31 +690,31 @@
         },
         "options": {}
       },
-      "id": "437214b2-648f-40d5-af1a-d5f06f6febcf",
+      "id": "81b3096b-1814-416d-8082-07a9ab01136f",
       "name": "Edit Fields - Gắn Metadata",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1968,
-        208
+        3376,
+        1056
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://172.17.0.1:6333/collections/vku_knowledge/points/delete?wait=true",
+        "url": "http://qdrant:6333/collections/vku_knowledge/points/delete?wait=true",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ filter: { must: [ { key: 'metadata.source_key', match: { value: $json.source_key } } ] } }) }}",
         "options": {}
       },
-      "id": "f5b8dcc8-5902-4a2c-86a8-70a7e1b9b7a3",
+      "id": "e0a9a127-6d14-44ee-8309-42b2950c8b9e",
       "name": "Qdrant - Xóa chunk cũ",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2224,
-        208
+        3632,
+        1056
       ],
       "onError": "continueRegularOutput"
     },
@@ -728,13 +729,13 @@
         },
         "options": {}
       },
-      "id": "a3abd482-b393-47e7-b22f-e72f6b7d5d5a",
+      "id": "7feda831-682e-48c9-ae4e-c082382bacbe",
       "name": "Qdrant Vector Store - Insert Documents",
       "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
       "typeVersion": 1.3,
       "position": [
-        2480,
-        208
+        3888,
+        1056
       ],
       "credentials": {
         "qdrantApi": {
@@ -779,13 +780,13 @@
           }
         }
       },
-      "id": "617d971f-a104-4e24-a3bf-6192a9826dc0",
+      "id": "5a4763b3-791f-4c7a-b8de-99f6e38e3253",
       "name": "Default Data Loader",
       "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
       "typeVersion": 1,
       "position": [
-        2448,
-        544
+        3856,
+        1392
       ]
     },
     {
@@ -794,24 +795,24 @@
         "chunkOverlap": 80,
         "options": {}
       },
-      "id": "eb3e31b2-808d-4618-b7a3-4ffafe51ad69",
+      "id": "2859f2e8-707f-41e0-ba27-45fa473ebc8f",
       "name": "Recursive Character Text Splitter",
       "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
       "typeVersion": 1,
       "position": [
-        2448,
-        704
+        3856,
+        1552
       ]
     },
     {
       "parameters": {},
-      "id": "6df5dde5-3028-4c78-8690-a0be83705c2c",
+      "id": "54d57a51-f52d-4c6e-8d36-a94fbcc3e373",
       "name": "Embeddings Google Gemini",
       "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
       "typeVersion": 1,
       "position": [
-        2480,
-        416
+        3888,
+        1264
       ],
       "credentials": {
         "googlePalmApi": {
@@ -823,25 +824,25 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://172.17.0.1:6333/collections/vku_knowledge/points/count",
+        "url": "http://qdrant:6333/collections/vku_knowledge/points/count",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ exact: true, filter: { must: [ { key: 'metadata.source_key', match: { value: $('Edit Fields - Gắn Metadata').item.json.source_key } } ] } }) }}",
         "options": {}
       },
-      "id": "f88b3b49-b775-4f44-8a76-da8ae42ebe16",
+      "id": "1b938205-087f-43d1-8719-30b7a215c2d1",
       "name": "HTTP Request - Đếm chunk (Qdrant)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2736,
-        208
+        4144,
+        1056
       ]
     },
     {
       "parameters": {
         "method": "PUT",
-        "url": "http://172.17.0.1:8080/api/n8n/kb-documents",
+        "url": "http://backend:8080/api/n8n/kb-documents",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -849,13 +850,13 @@
         "jsonBody": "={{ JSON.stringify({ sourceKey: $('Edit Fields - Gắn Metadata').item.json.source_key, title: $('Edit Fields - Gắn Metadata').item.json.doc_title, category: $('Edit Fields - Gắn Metadata').item.json.category, language: $('Edit Fields - Gắn Metadata').item.json.language, sourceUrl: $('Edit Fields - Gắn Metadata').item.json.source_url, contentHash: $('Edit Fields - Gắn Metadata').item.json.content_hash, chunkCount: $json.result.count, vectorCollection: 'vku_knowledge', status: 'ACTIVE' }) }}",
         "options": {}
       },
-      "id": "7e28d205-d929-430f-90e3-3e9e66024dee",
+      "id": "e2381225-ba9e-4129-8c5f-cb1871311e0d",
       "name": "HTTP Request - Báo backend (ACTIVE)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2992,
-        208
+        4400,
+        1056
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -896,13 +897,13 @@
         },
         "options": {}
       },
-      "id": "752b9373-9cd7-4252-835d-0b1463005dff",
+      "id": "d39cf554-d307-48f3-b6c5-ab6e2a77badc",
       "name": "Edit Fields - Kết quả nạp",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3248,
-        208
+        4656,
+        1056
       ]
     },
     {
@@ -949,19 +950,19 @@
         },
         "options": {}
       },
-      "id": "5df80b46-ee95-430f-b02e-41b7f3820efb",
+      "id": "823fa0d1-7478-49f7-9ed0-e36e307de4cf",
       "name": "Edit Fields - Chuẩn bị báo lỗi",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        928,
-        544
+        2336,
+        1392
       ]
     },
     {
       "parameters": {
         "method": "PUT",
-        "url": "http://172.17.0.1:8080/api/n8n/kb-documents",
+        "url": "http://backend:8080/api/n8n/kb-documents",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -969,13 +970,13 @@
         "jsonBody": "={{ JSON.stringify({ sourceKey: $json.source_key, title: $json.doc_title, category: $json.category, language: $json.language, sourceUrl: $json.source_url, status: 'FAILED', errorMessage: $json.error_message }) }}",
         "options": {}
       },
-      "id": "5f42f057-7f5f-49dd-b8d0-09a65f35d440",
+      "id": "c29a279b-0c31-4bdf-87a9-904b2159369c",
       "name": "HTTP Request - Báo backend (FAILED)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1184,
-        544
+        2592,
+        1392
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -1011,26 +1012,26 @@
         },
         "options": {}
       },
-      "id": "67385105-eeed-4ac9-8626-fe5c82610275",
+      "id": "55ed85b2-2284-46eb-8083-54ddf6e58225",
       "name": "Edit Fields - Kết quả lỗi",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1440,
-        544
+        2848,
+        1392
       ]
     },
     {
       "parameters": {
         "jsCode": "const items = $input.all().map(i => i.json);\nconst by = s => items.filter(i => i.status === s);\nreturn [{ json: {\n  total: items.length,\n  ingested: by('INGESTED').length,\n  skipped: by('SKIPPED').length,\n  failed: by('FAILED').length,\n  details: items.map(i => ({ doc_title: i.doc_title, status: i.status, version: i.version ?? '', chunk_count: i.chunk_count ?? '', error_message: i.error_message ?? '' }))\n} }];"
       },
-      "id": "8dfcffdc-4349-4ad6-9239-d9b98d4c4565",
+      "id": "7f40fc13-9a2c-4c5f-8f49-b455e9941e40",
       "name": "Code - Tổng hợp nạp",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -96,
-        1040
+        1312,
+        1888
       ]
     },
     {
@@ -1057,13 +1058,13 @@
         },
         "options": {}
       },
-      "id": "b3f4467d-0e9d-44ce-b54e-31d363fa261f",
+      "id": "6d223c26-ca07-4c23-a607-ac807ac9d409",
       "name": "IF - Có tài liệu mới nạp?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        160,
-        1040
+        1568,
+        1888
       ]
     },
     {
@@ -1080,39 +1081,39 @@
         },
         "options": {}
       },
-      "id": "8e7cec6c-e59e-4fe8-b62e-7a8c20c6c0d7",
+      "id": "67384c11-5650-427a-9432-437ea148a033",
       "name": "Edit Fields - Bỏ qua benchmark",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        416,
-        1168
+        1824,
+        2016
       ]
     },
     {
       "parameters": {
         "jsCode": "// 5 câu hỏi kiểm thử cố định cho kho tri thức (sửa lại cho khớp tài liệu của bạn)\nreturn [\n  { json: { test_id: 1, question: 'Khách hàng được quyền đổi trả sản phẩm trong vòng bao nhiêu ngày kể từ ngày nhận?', expected_keyword: '7 ngày' } },\n  { json: { test_id: 2, question: 'Thời hạn bảo hành tiêu chuẩn miễn phí của cửa hàng là bao lâu?', expected_keyword: '12 tháng' } },\n  { json: { test_id: 3, question: 'Các trường hợp nào bị từ chối bảo hành miễn phí?', expected_keyword: 'rơi vỡ' } },\n  { json: { test_id: 4, question: 'Thời gian xử lý hoàn tiền về tài khoản là bao nhiêu ngày làm việc?', expected_keyword: '3-5 ngày' } },\n  { json: { test_id: 5, question: 'Chi phí vận chuyển khi bảo hành hợp lệ do ai chi trả?', expected_keyword: 'cửa hàng' } }\n];"
       },
-      "id": "7d77803d-dbd8-43e8-bbae-a9fa9682cbf8",
+      "id": "e5c8a59d-5cc6-4216-ba9a-95a902d1df65",
       "name": "Code - Tập câu hỏi kiểm thử cố định",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        416,
-        912
+        1824,
+        1760
       ]
     },
     {
       "parameters": {
         "options": {}
       },
-      "id": "c2915ade-bd2d-4419-a9bb-ad1af9e4c057",
+      "id": "07bb6c7f-e01d-4d75-a279-f5ad647f7818",
       "name": "Loop Over Test Questions",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        672,
-        1520
+        2080,
+        2368
       ]
     },
     {
@@ -1123,13 +1124,13 @@
           "systemMessage": "Bạn là trợ lý tra cứu chính sách chăm sóc khách hàng. Luôn gọi công cụ tra cứu trước khi trả lời và không dùng kiến thức bên ngoài."
         }
       },
-      "id": "a74b7c42-0654-4b24-901b-0c4a149d2c21",
+      "id": "ee7a2022-563c-4317-85ac-3eb9eb1dfcdd",
       "name": "AI Agent - Trả lời thử câu hỏi kiểm thử",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 1.7,
       "position": [
-        992,
-        1536
+        2400,
+        2384
       ],
       "onError": "continueRegularOutput"
     },
@@ -1140,13 +1141,13 @@
           "temperature": 0.1
         }
       },
-      "id": "499b9ef2-a49e-4a61-9162-a22ba0d68f7e",
+      "id": "f0a001de-ed95-4a40-bd57-8bdb57ef5904",
       "name": "Google Gemini Chat Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1.1,
       "position": [
-        992,
-        1712
+        2400,
+        2560
       ],
       "credentials": {
         "googlePalmApi": {
@@ -1166,13 +1167,13 @@
         },
         "options": {}
       },
-      "id": "0a0c4698-0176-44aa-a4b7-e30812aa6e2b",
+      "id": "1a7ccff5-528e-4c47-8c2f-5987ab5d25a4",
       "name": "Vector Store Tool",
       "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
       "typeVersion": 1.3,
       "position": [
-        1056,
-        1824
+        2464,
+        2672
       ],
       "credentials": {
         "qdrantApi": {
@@ -1183,13 +1184,13 @@
     },
     {
       "parameters": {},
-      "id": "c9e2fb4c-3d86-47c6-aebb-62edd2ca0f63",
+      "id": "7fa3e512-bb90-4779-af5b-ecebac7c66bf",
       "name": "Embeddings Google Gemini (Tool)",
       "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
       "typeVersion": 1,
       "position": [
-        1056,
-        1968
+        2464,
+        2816
       ],
       "credentials": {
         "googlePalmApi": {
@@ -1222,13 +1223,13 @@
         },
         "options": {}
       },
-      "id": "72909ace-4466-41d7-9020-688d3e7d0a7b",
+      "id": "6090f022-910a-415d-a041-eb64e86ca847",
       "name": "IF - Câu trả lời chứa từ khóa?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        1264,
-        1536
+        2672,
+        2384
       ]
     },
     {
@@ -1269,13 +1270,13 @@
         },
         "options": {}
       },
-      "id": "079d6844-fa81-4685-9b0c-d0a16f54b0ac",
+      "id": "84125574-b850-4563-9131-9ddd145c2995",
       "name": "Edit Fields - Câu đạt",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1504,
-        1520
+        2912,
+        2368
       ]
     },
     {
@@ -1316,26 +1317,26 @@
         },
         "options": {}
       },
-      "id": "29f3af0e-d3a8-4cb1-8781-9a3e66000f54",
+      "id": "6ac23163-adcb-4604-8156-6f4a082d93d1",
       "name": "Edit Fields - Câu không đạt",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1296,
-        1312
+        2704,
+        2160
       ]
     },
     {
       "parameters": {
         "jsCode": "const sum = $('Code - Tổng hợp nạp').first().json;\nconst items = $input.all().map(i => i.json);\nlet warn = sum.failed > 0;\nconst icon = { INGESTED: '✅', SKIPPED: '⏭', FAILED: '❌' };\n\nconst docLines = sum.details.map(d => {\n  if (d.status === 'FAILED') return `${icon.FAILED} ${d.doc_title}: LỖI - ${d.error_message}`;\n  if (d.status === 'SKIPPED') return `${icon.SKIPPED} ${d.doc_title}: không đổi (v${d.version}, ${d.chunk_count} chunk)`;\n  return `${icon.INGESTED} ${d.doc_title}: đã nạp ${d.chunk_count} chunk (v${d.version})`;\n});\n\nlet bench;\nif (items[0] && items[0].benchmark_skipped) {\n  bench = '🧪 Kiểm định: bỏ qua (không có tài liệu mới nạp)';\n} else {\n  const total = items.length;\n  const passed = items.filter(i => i.passed === true).length;\n  const rate = total ? Math.round(passed / total * 100) : 0;\n  if (rate < 80) warn = true;\n  const failedQ = items.filter(i => i.passed !== true).map(i => `   • Câu ${i.test_id}: ${i.question}`);\n  bench = `🧪 Kiểm định tự động: ${passed}/${total} câu đạt (${rate}%)` + (failedQ.length ? '\\n' + failedQ.join('\\n') : '');\n}\n\nconst head = warn ? '⚠️ CẢNH BÁO - NẠP KHO TRI THỨC L04' : '📚 BÁO CÁO NẠP KHO TRI THỨC L04';\nconst text = [\n  head,\n  `Tổng: ${sum.total} | Đã nạp: ${sum.ingested} | Bỏ qua: ${sum.skipped} | Lỗi: ${sum.failed}`,\n  '',\n  ...docLines,\n  '',\n  bench,\n  `🕒 ${new Date().toISOString()}`\n].join('\\n');\n\nreturn [{ json: { report_text: text, warn } }];"
       },
-      "id": "8b95c2b7-5641-47e3-bdc3-20b3c343b05b",
+      "id": "bd9a89fd-22b4-4119-a18f-adffb04a5ccb",
       "name": "Code - Tổng hợp benchmark",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        864,
-        1168
+        2272,
+        2016
       ]
     },
     {
@@ -1346,13 +1347,13 @@
           "appendAttribution": false
         }
       },
-      "id": "2b00013a-8b1c-4790-8f89-bd55e800ba0e",
+      "id": "b1c0fbdc-fb6f-4446-8b11-1aa7bb59fe47",
       "name": "Telegram - Báo kết quả nạp",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1072,
-        1168
+        2480,
+        2016
       ],
       "webhookId": "8851e5f0-d527-4d42-a4b4-8c974b7b09b0",
       "credentials": {
@@ -1387,24 +1388,16 @@
         },
         "options": {}
       },
-      "id": "7c86a1df-b9ee-47fe-bd60-441112223334",
+      "id": "1a442070-fdbd-4829-9441-37a40196519c",
       "name": "IF - Có source_url?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        -880,
-        240
+        528,
+        1088
       ]
     },
     {
-      "id": "ba7a4fc9-7fc3-4ddf-9dbd-79dca5f61c56",
-      "name": "IF - Có inline_text?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        -180,
-        240
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -1428,17 +1421,17 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "a5b129c6-51b3-4d07-aea3-077c21cd651f",
+      "name": "IF - Có inline_text?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1232,
+        1088
+      ]
     },
     {
-      "id": "a42e5481-b98f-4db3-9557-1c8b1a8dba81",
-      "name": "Edit Fields - Chuẩn bị Inline Text",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        280,
-        60
-      ],
       "parameters": {
         "assignments": {
           "assignments": [
@@ -1451,7 +1444,15 @@
           ]
         },
         "options": {}
-      }
+      },
+      "id": "6926ca69-d605-4555-aaaf-286172c98eb2",
+      "name": "Edit Fields - Chuẩn bị Inline Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1696,
+        912
+      ]
     }
   ],
   "connections": {
@@ -2085,5 +2086,9 @@
   "pinData": {},
   "meta": {
     "instanceId": "0db469902008c5b164b9b47c64fbfa3bcd25269ee05dd5c24f3eb8ff87d54f28"
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "L00_Error_Handler_Health"
   }
 }

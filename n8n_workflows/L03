@@ -1,4 +1,5 @@
 {
+  "name": "L03_Multilingual – Hỗ trợ đa ngôn ngữ",
   "nodes": [
     {
       "parameters": {
@@ -405,7 +406,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $('Code - Tổng hợp đánh giá bản dịch').first().json;\nreturn [{\n  json: {\n    ticket_id: data.ticket_id,\n    original_vietnamese: data.original_vietnamese,\n    final_translated_text: data.final_translated_text,\n    semantic_score: data.match_score,\n    direction: \"out\",\n    status: \"READY_TO_SEND\"\n  }\n}];"
+        "jsCode": "const data = $('Code - Tổng hợp đánh giá bản dịch').first().json;\nconst trig = $('L03_Multilingual').first()?.json || $('Webhook - Nhận bản dịch').first()?.json?.body || {};\nconst targetLang = data.target_language || trig.target_language || trig.language || 'en';\nreturn [{\n  json: {\n    ticket_id: data.ticket_id,\n    original_vietnamese: data.original_vietnamese,\n    final_translated_text: data.final_translated_text,\n    target_language: targetLang,\n    semantic_score: data.match_score,\n    direction: 'out',\n    status: 'READY_TO_SEND'\n  }\n}];\n"
       },
       "id": "0452545b-879c-4003-b944-5b7c486e84b1",
       "name": "Edit Fields - Trả bản dịch cuối cho bước gửi tin",
@@ -438,7 +439,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.1-flash-lite",
+        "modelName": "models/gemini-3.5-flash",
         "options": {}
       },
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
@@ -748,5 +749,9 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "0db469902008c5b164b9b47c64fbfa3bcd25269ee05dd5c24f3eb8ff87d54f28"
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "L00_Error_Handler_Health"
   }
 }

@@ -1,628 +1,254 @@
 {
-  "name": "Luồng 14: L14_Routing_Assignment – Định tuyến và gán người phụ trách",
+  "name": "L14_Routing_Assignment – Định tuyến và gán người phụ trách",
   "nodes": [
     {
-      "id": "l14-exec-trigger",
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "3001e1c6-3323-5ae0-bea4-6a2a3317d6fa",
       "name": "Execute Workflow Trigger",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
-        -1800,
-        300
-      ],
-      "parameters": {
-        "inputSource": "passthrough"
-      }
+        0,
+        0
+      ]
     },
     {
-      "id": "l14-webhook-trigger",
-      "name": "Webhook - Giao lại thủ công",
-      "webhookId": "department-assign",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "department-assign",
+        "options": {}
+      },
+      "id": "7d30d373-295c-5b75-8690-fa3c0945291a",
+      "name": "Webhook - Tiếp nhận phân chia phòng ban",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        -1800,
-        100
+        0,
+        180
       ],
-      "parameters": {
-        "path": "department-assign",
-        "httpMethod": "POST",
-        "responseMode": "onReceived",
-        "responseData": "allEntries",
-        "options": {}
-      }
+      "webhookId": "l14-department-assign"
     },
     {
-      "id": "l14-code-parse-params",
-      "name": "Code · Nhận tham số",
+      "parameters": {
+        "jsCode": "const raw = $input.first()?.json || {};\nconst data = raw.body || raw;\nconst ticketId = Number(data.ticket_id ?? data.ticketId ?? data.id);\nif (!ticketId || !Number.isInteger(ticketId) || ticketId <= 0) {\n  throw new Error('L14_Routing_Assignment: Thiếu ticket_id hợp lệ');\n}\nreturn [{\n  json: {\n    ticket_id: ticketId,\n    reason: String(data.reason || 'NEW').trim().toUpperCase(),\n    force_level: data.force_level ? String(data.force_level).trim().toUpperCase() : null,\n    override_priority: data.priority ? String(data.priority).trim().toUpperCase() : null,\n    override_category: data.category ? String(data.category).trim().toUpperCase() : null,\n  }\n}];\n"
+      },
+      "id": "8d22cd82-2ab5-572b-909d-80b7f3fed09a",
+      "name": "Code - Nhận tham số",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1560,
-        200
-      ],
-      "parameters": {
-        "jsCode": "const raw = $input.first()?.json || {};\nconst data = raw.body || raw;\n\nconst rawTicketId = data.ticket_id ?? data.ticketId ?? data.id;\nconst ticketId = Number(rawTicketId);\nif (!rawTicketId || !Number.isInteger(ticketId) || ticketId <= 0) {\n  throw new Error('L14_Routing_Assignment: Thiếu hoặc sai ticket_id hợp lệ');\n}\n\nconst reason = String(data.reason || 'NEW').trim().toUpperCase();\nconst rawForce = data.force_level ?? data.forceLevel ?? '';\nconst forceLevel = String(rawForce).trim().toUpperCase();\nconst validLevels = new Set(['AGENT', 'TEAM_LEAD', 'MANAGER']);\n\nreturn [{\n  json: {\n    ticket_id: ticketId,\n    reason,\n    force_level: validLevels.has(forceLevel) ? forceLevel : '',\n    override_category: data.category ? String(data.category).trim().toUpperCase() : '',\n    override_priority: data.priority ? String(data.priority).trim().toUpperCase() : '',\n    content_hint: data.content_original || data.message || data.text || ''\n  }\n}];"
-      }
+        220,
+        90
+      ]
     },
     {
-      "id": "l14-mysql-get-ticket",
-      "name": "MySQL · Lấy ticket",
-      "type": "n8n-nodes-base.mySql",
-      "typeVersion": 2.5,
-      "alwaysOutputData": true,
-      "position": [
-        -1340,
-        200
-      ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT t.id AS ticket_id, t.ticket_code, t.customer_id, t.assignee_id, t.department_id,\n       t.status, t.priority AS current_priority, t.intent, t.sentiment, t.urgency,\n       t.category, t.channel, t.language, t.risk_score, t.subject, t.due_at,\n       c.vip + 0 AS customer_vip, c.full_name AS customer_name,\n       s.full_name AS assignee_name, s.role AS assignee_role,\n       s.active + 0 AS assignee_active, s.on_duty + 0 AS assignee_on_duty,\n       d.code AS current_dept_code, d.name AS current_dept_name,\n       (SELECT cmp.severity FROM complaints cmp WHERE cmp.ticket_id = t.id ORDER BY cmp.id DESC LIMIT 1) AS complaint_severity,\n       (SELECT cmp.type FROM complaints cmp WHERE cmp.ticket_id = t.id ORDER BY cmp.id DESC LIMIT 1) AS complaint_type,\n       (SELECT t2.assignee_id FROM tickets t2\n        WHERE t2.customer_id = t.customer_id\n          AND t2.id <> t.id\n          AND t2.assignee_id IS NOT NULL\n          AND t2.updated_at >= NOW() - INTERVAL 7 DAY\n        ORDER BY t2.updated_at DESC\n        LIMIT 1) AS recent_staff_id\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nLEFT JOIN staff s ON t.assignee_id = s.id\nLEFT JOIN departments d ON t.department_id = d.id\nWHERE t.id = $1\nLIMIT 1;",
+        "query": "SELECT t.id, t.ticket_code, t.intent, t.sentiment, t.urgency, t.category, t.channel, t.language,\n       t.risk_score, t.status, t.priority, t.assignee_id, t.department_id, t.customer_id,\n       COALESCE(c.vip, 0) AS is_vip, s.on_duty AS current_assignee_on_duty, s.active AS current_assignee_active\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nLEFT JOIN staff s ON t.assignee_id = s.id\nWHERE t.id = $1 LIMIT 1;",
         "options": {
           "queryReplacement": "={{ [$json.ticket_id] }}"
         }
       },
-      "credentials": {
-        "mySql": {
-          "id": "Er1nZ02s6Z3n3w75",
-          "name": "MySQL account"
-        }
-      }
-    },
-    {
-      "id": "l14-if-ticket-closed",
-      "name": "IF · Ticket đã đóng?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.3,
-      "position": [
-        -1120,
-        200
-      ],
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "cond-closed-or-missing",
-              "leftValue": "={{ !$json.ticket_id || $json.status === 'RESOLVED' || $json.status === 'CLOSED' }}",
-              "rightValue": true,
-              "operator": {
-                "type": "boolean",
-                "operation": "true"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "l14-set-stop-closed",
-      "name": "Edit Fields · Dừng (Ticket đã đóng)",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        -900,
-        -20
-      ],
-      "parameters": {
-        "mode": "manual",
-        "assignments": {
-          "assignments": [
-            {
-              "id": "stop-1",
-              "name": "skipped",
-              "value": true,
-              "type": "boolean"
-            },
-            {
-              "id": "stop-2",
-              "name": "reason",
-              "value": "={{ $json.ticket_id ? 'TICKET_CLOSED' : 'TICKET_NOT_FOUND' }}",
-              "type": "string"
-            },
-            {
-              "id": "stop-3",
-              "name": "ticketId",
-              "value": "={{ $('Code · Nhận tham số').first().json.ticket_id }}",
-              "type": "number"
-            },
-            {
-              "id": "stop-4",
-              "name": "status",
-              "value": "={{ $json.status || 'NOT_FOUND' }}",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "l14-if-already-assigned",
-      "name": "IF · Đã có người phụ trách còn trực?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.3,
-      "position": [
-        -900,
-        240
-      ],
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "cond-keep-assignee",
-              "leftValue": "={{ Boolean($json.assignee_id && Number($json.assignee_active) === 1 && Number($json.assignee_on_duty) === 1 && $('Code · Nhận tham số').first().json.reason !== 'SLA_REASSIGN' && !$('Code · Nhận tham số').first().json.force_level) }}",
-              "rightValue": true,
-              "operator": {
-                "type": "boolean",
-                "operation": "true"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "l14-set-keep-existing",
-      "name": "Edit Fields · Giữ nguyên người phụ trách",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        -660,
-        20
-      ],
-      "parameters": {
-        "mode": "manual",
-        "assignments": {
-          "assignments": [
-            {
-              "id": "keep-1",
-              "name": "keptExisting",
-              "value": true,
-              "type": "boolean"
-            },
-            {
-              "id": "keep-2",
-              "name": "ticketId",
-              "value": "={{ $json.ticket_id }}",
-              "type": "number"
-            },
-            {
-              "id": "keep-3",
-              "name": "ticketCode",
-              "value": "={{ $json.ticket_code }}",
-              "type": "string"
-            },
-            {
-              "id": "keep-4",
-              "name": "assignee",
-              "value": "={{ { id: $json.assignee_id, fullName: $json.assignee_name, role: $json.assignee_role } }}",
-              "type": "object"
-            },
-            {
-              "id": "keep-5",
-              "name": "department",
-              "value": "={{ { id: $json.department_id, code: $json.current_dept_code, name: $json.current_dept_name } }}",
-              "type": "object"
-            },
-            {
-              "id": "keep-6",
-              "name": "priority",
-              "value": "={{ $json.current_priority }}",
-              "type": "string"
-            },
-            {
-              "id": "keep-7",
-              "name": "dueAt",
-              "value": "={{ $json.due_at }}",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "l14-code-calc-priority",
-      "name": "Code · Tính mức ưu tiên",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        -660,
-        280
-      ],
-      "parameters": {
-        "jsCode": "const params = $('Code · Nhận tham số').first().json;\nconst t = $input.first().json;\n\nconst intent = String(t.intent || '').toUpperCase();\nconst category = String(t.category || params.override_category || '').toUpperCase();\nconst urgency = String(t.urgency || '').toUpperCase();\nconst sentiment = String(t.sentiment || '').toUpperCase();\nconst riskScore = Number(t.risk_score || 0);\nconst vip = Number(t.customer_vip || 0) === 1;\nconst complaintSeverity = String(t.complaint_severity || '').toUpperCase();\nconst complaintType = String(t.complaint_type || '').toUpperCase();\nconst subjectLower = String(t.subject || params.content_hint || '').toLowerCase();\nconst reason = params.reason || 'NEW';\n\nlet priority = 'P3';\nconst isSevereComplaint = (intent === 'COMPLAINT' && (complaintSeverity === 'CRITICAL' || complaintSeverity === 'MAJOR' || urgency === 'HIGH' || sentiment === 'VERY_NEGATIVE'));\nif (riskScore > 70 || complaintSeverity === 'CRITICAL' || isSevereComplaint) {\n  priority = 'P1';\n} else if (vip || urgency === 'HIGH' || intent === 'REFUND' || ['ORDER_LATE', 'FRAUD', 'FRAUD_SUSPECTED', 'RISK', 'CSAT_LOW'].includes(reason)) {\n  priority = 'P2';\n} else if (category === 'FEEDBACK' || (intent === 'OTHER' && urgency === 'LOW')) {\n  priority = 'P4';\n}\n\nconst hasLegalRisk = (\n  ['FRAUD', 'FRAUD_SUSPECTED'].includes(reason) ||\n  category === 'LEGAL' ||\n  complaintType === 'LEGAL' ||\n  riskScore > 80 ||\n  subjectLower.includes('kiện') ||\n  subjectLower.includes('pháp chế') ||\n  subjectLower.includes('công an') ||\n  subjectLower.includes('báo chí') ||\n  subjectLower.includes('tố cáo') ||\n  subjectLower.includes('lừa đảo')\n);\n\nlet routingDept = 'SUPPORT';\nif (hasLegalRisk) {\n  routingDept = 'LEGAL';\n} else if (intent === 'REFUND' || category === 'REFUND' || complaintType === 'PAYMENT') {\n  routingDept = 'ACCOUNTING';\n} else if (intent === 'WARRANTY' || category === 'WARRANTY' || complaintType === 'PRODUCT' || complaintType === 'TECH') {\n  routingDept = 'TECH';\n} else if (complaintType === 'DELIVERY' || category === 'DELIVERY') {\n  routingDept = 'DELIVERY';\n} else if (complaintType === 'WAREHOUSE' || category === 'WAREHOUSE') {\n  routingDept = 'WAREHOUSE';\n} else if (intent === 'COMPLAINT') {\n  if (subjectLower.includes('giao hàng') || subjectLower.includes('shipper') || subjectLower.includes('vận chuyển') || subjectLower.includes('giao trễ')) {\n    routingDept = 'DELIVERY';\n  } else if (subjectLower.includes('đóng gói') || subjectLower.includes('thiếu phụ kiện') || subjectLower.includes('kho')) {\n    routingDept = 'WAREHOUSE';\n  } else if (subjectLower.includes('kỹ thuật') || subjectLower.includes('hỏng') || subjectLower.includes('lỗi máy') || subjectLower.includes('bảo hành')) {\n    routingDept = 'TECH';\n  } else {\n    routingDept = 'SUPPORT';\n  }\n}\n\nconst slaCategory = intent || category || 'DEFAULT';\n\nreturn [{\n  json: {\n    ...t,\n    reason,\n    force_level: params.force_level || '',\n    priority,\n    sla_category: slaCategory,\n    routing_dept: routingDept\n  }\n}];"
-      }
-    },
-    {
-      "id": "l14-mysql-get-sla",
-      "name": "MySQL · Lấy luật SLA",
+      "id": "85df0bb7-99db-5cea-8f8c-4fa20c23984d",
+      "name": "MySQL - Lấy ticket",
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.5,
-      "alwaysOutputData": true,
       "position": [
-        -440,
-        280
+        440,
+        90
       ],
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "SELECT priority, category, first_response_minutes, resolution_minutes,\n       DATE_FORMAT(DATE_ADD(UTC_TIMESTAMP(), INTERVAL resolution_minutes MINUTE), '%Y-%m-%dT%H:%i:%sZ') AS due_at_iso\nFROM sla_rules\nWHERE priority = $1 AND category IN ($2, 'DEFAULT')\nORDER BY (category = $3) DESC\nLIMIT 1;",
-        "options": {
-          "queryReplacement": "={{ [$json.priority, $json.sla_category, $json.sla_category] }}"
-        }
-      },
       "credentials": {
         "mySql": {
-          "id": "Er1nZ02s6Z3n3w75",
+          "id": "sRWvZ8HDAQebbIOB",
           "name": "MySQL account"
         }
       }
     },
     {
-      "id": "l14-switch-dept",
-      "name": "Switch · Chọn phòng ban",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        -220,
-        280
-      ],
       "parameters": {
-        "rules": {
-          "values": [
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
             {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 3
-                },
-                "conditions": [
-                  {
-                    "id": "dept-legal",
-                    "leftValue": "={{ $('Code · Tính mức ưu tiên').first().json.routing_dept }}",
-                    "rightValue": "LEGAL",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              }
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 3
-                },
-                "conditions": [
-                  {
-                    "id": "dept-accounting",
-                    "leftValue": "={{ $('Code · Tính mức ưu tiên').first().json.routing_dept }}",
-                    "rightValue": "ACCOUNTING",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              }
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 3
-                },
-                "conditions": [
-                  {
-                    "id": "dept-tech",
-                    "leftValue": "={{ $('Code · Tính mức ưu tiên').first().json.routing_dept }}",
-                    "rightValue": "TECH",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              }
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 3
-                },
-                "conditions": [
-                  {
-                    "id": "dept-delivery",
-                    "leftValue": "={{ $('Code · Tính mức ưu tiên').first().json.routing_dept }}",
-                    "rightValue": "DELIVERY",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              }
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 3
-                },
-                "conditions": [
-                  {
-                    "id": "dept-warehouse",
-                    "leftValue": "={{ $('Code · Tính mức ưu tiên').first().json.routing_dept }}",
-                    "rightValue": "WAREHOUSE",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
+              "id": "0b719270-8f1f-5f64-ab8c-23ce701f20ee",
+              "leftValue": "={{ ['RESOLVED', 'CLOSED'].includes(String($json.status || '').toUpperCase()) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
               }
             }
-          ]
+          ],
+          "combinator": "and"
         },
+        "options": {}
+      },
+      "id": "bceee73c-3ae0-59e9-9a06-56bc4470b0cd",
+      "name": "IF - Ticket đã đóng?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        90
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { skipped: true, reason: 'TICKET_CLOSED', ticket_id: $json.id } }];"
+      },
+      "id": "93246b1d-1cfb-5bc0-b661-cc5723e50b09",
+      "name": "Code - Dừng (Ticket đã đóng)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "de91a006-b610-5af3-8405-1bd5afde8e40",
+              "leftValue": "={{ !!$json.assignee_id && Number($json.current_assignee_on_duty || 0) === 1 && Number($json.current_assignee_active || 0) === 1 && $('Code - Nhận tham số').first().json.reason !== 'SLA_REASSIGN' && !$('Code - Nhận tham số').first().json.force_level }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "68a84bd0-5608-596b-869f-1833271716f2",
+      "name": "IF - Đã có người phụ trách còn trực?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { skipped: true, reason: 'ALREADY_ASSIGNED_ON_DUTY', ticket_id: $json.id, assignee_id: $json.assignee_id } }];"
+      },
+      "id": "182f2884-e468-5283-996b-c06def6323b1",
+      "name": "Code - Giữ nguyên người phụ trách",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('Code - Nhận tham số').first().json;\nconst t = $('MySQL - Lấy ticket').first().json;\nconst intent = String(t.intent || 'OTHER').toUpperCase();\nconst category = String(p.override_category || t.category || intent).toUpperCase();\nconst risk = Number(t.risk_score || 0);\nconst vip = Number(t.is_vip || 0) === 1;\nconst urgency = String(t.urgency || 'MEDIUM').toUpperCase();\n\n// 1. Priority P1..P4 (PDF 1 p.5 step 6)\nlet priority = p.override_priority || 'P3';\nif (!p.override_priority) {\n  if (risk > 70 || p.reason === 'RISK' || (intent === 'COMPLAINT' && urgency === 'HIGH')) priority = 'P1';\n  else if (vip || urgency === 'HIGH' || intent === 'REFUND' || p.reason === 'ORDER_LATE' || p.reason === 'CSAT_LOW') priority = 'P2';\n  else if (intent === 'OTHER' && urgency === 'LOW') priority = 'P4';\n}\n\n// 2. Department mapping (PDF 1 p.5 step 8)\nlet deptCode = 'SUPPORT';\nif (risk > 70 || p.reason === 'RISK') deptCode = 'LEGAL';\nelse if (intent === 'REFUND') deptCode = 'ACCOUNTING';\nelse if (intent === 'WARRANTY') deptCode = 'TECH';\nelse if (intent === 'COMPLAINT') {\n  if (category.includes('DELIVER') || category.includes('SHIP')) deptCode = 'DELIVERY';\n  else if (category.includes('WAREHOUSE') || category.includes('STOCK')) deptCode = 'WAREHOUSE';\n  else if (category.includes('TECH') || category.includes('PRODUCT')) deptCode = 'TECH';\n  else deptCode = 'SUPPORT';\n}\n\n// 3. Escalation level (PDF 1 p.5 step 9)\nlet role = 'AGENT';\nif (p.force_level) role = p.force_level;\nelse if (p.reason === 'FRAUD_SUSPECTED' || p.reason === 'FRAUD' || deptCode === 'LEGAL') role = 'MANAGER';\nelse if (priority === 'P1' || p.reason === 'CSAT_LOW') role = 'TEAM_LEAD';\n\nreturn [{ json: { ...t, reason: p.reason, priority, departmentCode: deptCode, role, slaCategory: category, skill: String(t.language || 'vi').toLowerCase() } }];\n"
+      },
+      "id": "b07bfc62-5269-525c-8065-8a8a18f67c3f",
+      "name": "Code - Tính ưu tiên, phòng ban & cấp xử lý",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT resolution_minutes, DATE_ADD(NOW(6), INTERVAL resolution_minutes MINUTE) AS due_at FROM sla_rules WHERE priority = $1 AND (category = $2 OR category = 'DEFAULT') ORDER BY CASE WHEN category = $3 THEN 0 ELSE 1 END LIMIT 1;",
         "options": {
-          "fallbackOutput": "extra"
+          "queryReplacement": "={{ [$json.priority, $json.slaCategory, $json.slaCategory] }}"
+        }
+      },
+      "id": "f19bf20d-262d-52cd-9e5d-5f228702b277",
+      "name": "MySQL - Lấy luật SLA",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        1320,
+        180
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "sRWvZ8HDAQebbIOB",
+          "name": "MySQL account"
         }
       }
     },
     {
-      "id": "l14-set-dept-legal",
-      "name": "Edit Fields · Phòng LEGAL",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        40,
-        -60
-      ],
-      "parameters": {
-        "mode": "manual",
-        "assignments": {
-          "assignments": [
-            {
-              "id": "d-legal",
-              "name": "departmentCode",
-              "value": "LEGAL",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "l14-set-dept-accounting",
-      "name": "Edit Fields · Phòng ACCOUNTING",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        40,
-        80
-      ],
-      "parameters": {
-        "mode": "manual",
-        "assignments": {
-          "assignments": [
-            {
-              "id": "d-acc",
-              "name": "departmentCode",
-              "value": "ACCOUNTING",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "l14-set-dept-tech",
-      "name": "Edit Fields · Phòng TECH",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        40,
-        220
-      ],
-      "parameters": {
-        "mode": "manual",
-        "assignments": {
-          "assignments": [
-            {
-              "id": "d-tech",
-              "name": "departmentCode",
-              "value": "TECH",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "l14-set-dept-delivery",
-      "name": "Edit Fields · Phòng DELIVERY",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        40,
-        360
-      ],
-      "parameters": {
-        "mode": "manual",
-        "assignments": {
-          "assignments": [
-            {
-              "id": "d-del",
-              "name": "departmentCode",
-              "value": "DELIVERY",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "l14-set-dept-warehouse",
-      "name": "Edit Fields · Phòng WAREHOUSE",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        40,
-        500
-      ],
-      "parameters": {
-        "mode": "manual",
-        "assignments": {
-          "assignments": [
-            {
-              "id": "d-wh",
-              "name": "departmentCode",
-              "value": "WAREHOUSE",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "l14-set-dept-support",
-      "name": "Edit Fields · Phòng SUPPORT",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        40,
-        640
-      ],
-      "parameters": {
-        "mode": "manual",
-        "assignments": {
-          "assignments": [
-            {
-              "id": "d-sup",
-              "name": "departmentCode",
-              "value": "SUPPORT",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "l14-code-determine-level",
-      "name": "Code · Xác định cấp xử lý",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        300,
-        280
-      ],
-      "parameters": {
-        "jsCode": "const ctx = $('Code · Tính mức ưu tiên').first().json;\nconst sla = $('MySQL · Lấy luật SLA').first()?.json || {};\nconst departmentCode = String($input.first().json.departmentCode || ctx.routing_dept || 'SUPPORT').toUpperCase();\n\nlet targetRole = 'AGENT';\nif (ctx.force_level) {\n  targetRole = ctx.force_level;\n} else if (['FRAUD', 'FRAUD_SUSPECTED'].includes(ctx.reason) || departmentCode === 'LEGAL') {\n  targetRole = 'MANAGER';\n} else if (ctx.priority === 'P1') {\n  targetRole = 'TEAM_LEAD';\n}\n\nconst resolutionMinutes = Number(sla.resolution_minutes || 1440);\nconst dueAt = sla.due_at_iso || new Date(Date.now() + resolutionMinutes * 60000).toISOString();\nconst skill = String(ctx.language || 'vi').trim().toLowerCase() || 'vi';\n\nreturn [{\n  json: {\n    ticket_id: ctx.ticket_id,\n    ticket_code: ctx.ticket_code,\n    customer_id: ctx.customer_id,\n    customer_name: ctx.customer_name || 'Khách hàng',\n    recent_staff_id: ctx.recent_staff_id || null,\n    subject: ctx.subject || '',\n    reason: ctx.reason || 'NEW',\n    priority: ctx.priority,\n    departmentCode,\n    targetRole,\n    skill,\n    dueAt,\n    resolutionMinutes\n  }\n}];"
-      }
-    },
-    {
-      "id": "l14-http-get-staff",
-      "name": "HTTP Request · GET /api/n8n/staff/available",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        520,
-        280
-      ],
       "parameters": {
         "method": "GET",
-        "url": "http://172.17.0.1:8080/api/n8n/staff/available",
+        "url": "http://backend:8080/api/n8n/staff/available",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        },
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
             {
               "name": "departmentCode",
-              "value": "={{ $json.departmentCode }}"
+              "value": "={{ $('Code - Tính ưu tiên, phòng ban & cấp xử lý').first().json.departmentCode }}"
             },
             {
               "name": "role",
-              "value": "={{ $json.targetRole }}"
+              "value": "={{ $('Code - Tính ưu tiên, phòng ban & cấp xử lý').first().json.role }}"
             },
             {
               "name": "skill",
-              "value": "={{ $json.skill }}"
+              "value": "={{ $('Code - Tính ưu tiên, phòng ban & cấp xử lý').first().json.skill }}"
             }
           ]
-        },
-        "options": {
-          "timeout": 10000
         }
       },
+      "id": "2d5bc11c-f0ea-5de7-8a6c-0ec9c62e03ba",
+      "name": "HTTP Request - GET /api/n8n/staff/available",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        180
+      ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "Fa83jHlEDyP8CWMx",
-          "name": "Backend X-API-Key"
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
         }
       }
     },
     {
-      "id": "l14-if-has-candidates",
-      "name": "IF · Có ứng viên?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.3,
-      "position": [
-        740,
-        280
-      ],
       "parameters": {
         "conditions": {
           "options": {
-            "caseSensitive": true,
+            "caseSensitive": false,
             "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
+            "typeValidation": "strict",
+            "version": 3
           },
           "conditions": [
             {
-              "id": "cond-has-cand",
-              "leftValue": "={{ Number($json.count || 0) > 0 }}",
+              "id": "a4edfa93-4e2e-5049-8d66-0e6e518df0a5",
+              "leftValue": "={{ ($json.candidates || []).length > 0 }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -633,22 +259,25 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "c5e64b55-2986-5b54-a956-bb6bbf8fdde2",
+      "name": "IF - Có ứng viên?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        180
+      ]
     },
     {
-      "id": "l14-http-fallback-support",
-      "name": "HTTP Request · Mở rộng SUPPORT cùng cấp",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        740,
-        520
-      ],
       "parameters": {
         "method": "GET",
-        "url": "http://172.17.0.1:8080/api/n8n/staff/available",
+        "url": "http://backend:8080/api/n8n/staff/available",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        },
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
@@ -658,46 +287,56 @@
             },
             {
               "name": "role",
-              "value": "={{ $('Code · Xác định cấp xử lý').first().json.targetRole }}"
+              "value": "={{ $('Code - Tính ưu tiên, phòng ban & cấp xử lý').first().json.role }}"
             },
             {
               "name": "skill",
-              "value": "={{ $('Code · Xác định cấp xử lý').first().json.skill }}"
+              "value": "={{ $('Code - Tính ưu tiên, phòng ban & cấp xử lý').first().json.skill }}"
             }
           ]
-        },
-        "options": {
-          "timeout": 10000
         }
       },
+      "id": "06dd2ba0-8f39-5ec4-b878-1595c1f4eda2",
+      "name": "HTTP Request - Mở rộng sang SUPPORT",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        340
+      ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "Fa83jHlEDyP8CWMx",
-          "name": "Backend X-API-Key"
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
         }
       }
     },
     {
-      "id": "l14-if-has-support-candidates",
-      "name": "IF · Có ứng viên SUPPORT?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.3,
+      "parameters": {
+        "jsCode": "const ctx = $('Code - Tính ưu tiên, phòng ban & cấp xử lý').first().json;\nconst sla = $('MySQL - Lấy luật SLA').first()?.json || {};\nconst primary = $('HTTP Request - GET /api/n8n/staff/available').first()?.json?.candidates || [];\nlet fallback = [];\ntry { fallback = $('HTTP Request - Mở rộng sang SUPPORT').first()?.json?.candidates || []; } catch(e) {}\nconst pool = primary.length > 0 ? primary : fallback;\nif (pool.length === 0) {\n  return [{ json: { found: false, ticket_id: ctx.id, ticket_code: ctx.ticket_code, departmentCode: ctx.departmentCode, priority: ctx.priority, reason: ctx.reason } }];\n}\n// Rank: skillMatched desc -> lowest currentLoad -> id asc\npool.sort((a, b) => (b.skillMatched ? 1 : 0) - (a.skillMatched ? 1 : 0) || (a.currentLoad - b.currentLoad) || (a.id - b.id));\nconst chosen = pool[0];\nconst dueAt = sla.due_at ? new Date(sla.due_at).toISOString() : null;\nreturn [{ json: { found: true, ticket_id: ctx.id, ticket_code: ctx.ticket_code, staffId: chosen.id, staffName: chosen.fullName, telegramChatId: chosen.telegramChatId || '9274620117', departmentCode: chosen.departmentCode || ctx.departmentCode, priority: ctx.priority, dueAt, reason: ctx.reason } }];\n"
+      },
+      "id": "65b66f3a-e6a4-5f9e-aced-4e56e44f6637",
+      "name": "Code - Chọn ứng viên tối ưu",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        980,
-        520
-      ],
+        2200,
+        180
+      ]
+    },
+    {
       "parameters": {
         "conditions": {
           "options": {
-            "caseSensitive": true,
+            "caseSensitive": false,
             "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
+            "typeValidation": "strict",
+            "version": 3
           },
           "conditions": [
             {
-              "id": "cond-has-sup-cand",
-              "leftValue": "={{ Number($json.count || 0) > 0 }}",
+              "id": "da621af3-95d8-5e01-80ec-ff1238372256",
+              "leftValue": "={{ $json.found === true }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -708,303 +347,154 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "c11177d5-609c-5925-b46b-4adf995dcd7d",
+      "name": "IF - Chọn được nhân viên?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        180
+      ]
     },
     {
-      "id": "l14-mysql-queue-ticket",
-      "name": "MySQL · Đưa vào hàng chờ",
-      "type": "n8n-nodes-base.mySql",
-      "typeVersion": 2.5,
-      "position": [
-        1220,
-        620
-      ],
       "parameters": {
-        "operation": "executeQuery",
-        "query": "UPDATE tickets SET need_human_review = 1, priority = $1, due_at = STR_TO_DATE(REPLACE(REPLACE($2, 'T', ' '), 'Z', ''), '%Y-%m-%d %H:%i:%s'), updated_at = NOW(6) WHERE id = $3;",
+        "method": "POST",
+        "url": "=http://backend:8080/api/n8n/tickets/{{ $json.ticket_id }}/assign",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "options": {
-          "queryReplacement": "={{ [$('Code · Xác định cấp xử lý').first().json.priority, $('Code · Xác định cấp xử lý').first().json.dueAt, $('Code · Xác định cấp xử lý').first().json.ticket_id] }}"
-        }
-      },
-      "credentials": {
-        "mySql": {
-          "id": "Er1nZ02s6Z3n3w75",
-          "name": "MySQL account"
-        }
-      }
-    },
-    {
-      "id": "l14-mysql-audit-queue",
-      "name": "MySQL · Ghi audit_logs (Hàng chờ)",
-      "type": "n8n-nodes-base.mySql",
-      "typeVersion": 2.5,
-      "position": [
-        1440,
-        620
-      ],
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (workflow, entity_type, entity_id, action, actor, detail, created_at, updated_at)\nVALUES ('L14_Routing', 'ticket', $1, 'QUEUED_NO_STAFF', 'SYSTEM',\n        JSON_OBJECT('priority', $2, 'departmentCode', $3, 'targetRole', $4, 'reason', $5),\n        NOW(6), NOW(6));",
-        "options": {
-          "queryReplacement": "={{ [$('Code · Xác định cấp xử lý').first().json.ticket_id, $('Code · Xác định cấp xử lý').first().json.priority, $('Code · Xác định cấp xử lý').first().json.departmentCode, $('Code · Xác định cấp xử lý').first().json.targetRole, $('Code · Xác định cấp xử lý').first().json.reason] }}"
-        }
-      },
-      "credentials": {
-        "mySql": {
-          "id": "Er1nZ02s6Z3n3w75",
-          "name": "MySQL account"
-        }
-      }
-    },
-    {
-      "id": "l14-telegram-alert-queue",
-      "name": "Telegram · Cảnh báo Trưởng nhóm (Hàng chờ)",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        1660,
-        620
-      ],
-      "onError": "continueRegularOutput",
-      "parameters": {
-        "operation": "sendMessage",
-        "chatId": "7919420845",
-        "text": "=⚠️ [HÀNG CHỜ - CHƯA CÓ NHÂN VIÊN TRỰC]\n\nTicket #{{ $('Code · Xác định cấp xử lý').first().json.ticket_code }} ({{ $('Code · Xác định cấp xử lý').first().json.priority }}) chưa tìm được nhân viên rảnh/đang trực.\n- Phòng ban mục tiêu: {{ $('Code · Xác định cấp xử lý').first().json.departmentCode }}\n- Cấp yêu cầu: {{ $('Code · Xác định cấp xử lý').first().json.targetRole }}\n- Lý do: {{ $('Code · Xác định cấp xử lý').first().json.reason }}\n- Tóm tắt: {{ $('Code · Xác định cấp xử lý').first().json.subject || 'Cần phân công thủ công' }}\n👉 Xem tại: http://localhost:3000/staff/tickets",
-        "additionalFields": {
-          "appendAttribution": false
-        }
-      },
-      "credentials": {
-        "telegramApi": {
-          "id": "VCo7LBLtexut3AfT",
-          "name": "Telegram account"
-        }
-      }
-    },
-    {
-      "id": "l14-set-return-queue",
-      "name": "Edit Fields · Trả kết quả (Hàng chờ)",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        1880,
-        620
-      ],
-      "parameters": {
-        "mode": "manual",
-        "assignments": {
-          "assignments": [
-            {
-              "id": "q-1",
-              "name": "queued",
-              "value": true,
-              "type": "boolean"
-            },
-            {
-              "id": "q-2",
-              "name": "assignee",
-              "value": "={{ null }}",
-              "type": "object"
-            },
-            {
-              "id": "q-3",
-              "name": "priority",
-              "value": "={{ $('Code · Xác định cấp xử lý').first().json.priority }}",
-              "type": "string"
-            },
-            {
-              "id": "q-4",
-              "name": "department",
-              "value": "={{ $('Code · Xác định cấp xử lý').first().json.departmentCode }}",
-              "type": "string"
-            },
-            {
-              "id": "q-5",
-              "name": "dueAt",
-              "value": "={{ $('Code · Xác định cấp xử lý').first().json.dueAt }}",
-              "type": "string"
-            }
-          ]
+          "timeout": 15000
         },
-        "options": {}
-      }
-    },
-    {
-      "id": "l14-code-pick-staff",
-      "name": "Code · Chọn người",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1040,
-        240
-      ],
-      "parameters": {
-        "jsCode": "const candidates = Array.isArray($input.first()?.json?.candidates) ? [...$input.first().json.candidates] : [];\nconst ctx = $('Code · Xác định cấp xử lý').first().json;\n\nif (candidates.length === 0) {\n  throw new Error('Không có ứng viên hợp lệ để chọn');\n}\n\nconst recentStaffId = ctx.recent_staff_id ? Number(ctx.recent_staff_id) : null;\n\ncandidates.sort((a, b) => {\n  // (a) Ưu tiên người đã xử lý khách này trong 7 ngày\n  const aRecent = recentStaffId && Number(a.id) === recentStaffId ? 1 : 0;\n  const bRecent = recentStaffId && Number(b.id) === recentStaffId ? 1 : 0;\n  if (aRecent !== bRecent) return bRecent - aRecent;\n\n  // (b) Tải thấp nhất\n  const loadDiff = Number(a.currentLoad || 0) - Number(b.currentLoad || 0);\n  if (loadDiff !== 0) return loadDiff;\n\n  // (c) Khớp ngôn ngữ/kỹ năng khách\n  const aSkill = a.skillMatched ? 1 : 0;\n  const bSkill = b.skillMatched ? 1 : 0;\n  if (aSkill !== bSkill) return bSkill - aSkill;\n\n  return Number(a.id) - Number(b.id);\n});\n\nconst picked = candidates[0];\nconst selectionReason = recentStaffId && Number(picked.id) === recentStaffId\n  ? 'CONTINUITY_7D'\n  : (picked.skillMatched ? 'LOWEST_LOAD_AND_SKILL' : 'LOWEST_LOAD');\n\nreturn [{\n  json: {\n    ticket_id: ctx.ticket_id,\n    ticket_code: ctx.ticket_code,\n    subject: ctx.subject,\n    staffId: picked.id,\n    staffName: picked.fullName,\n    priority: ctx.priority,\n    departmentCode: ctx.departmentCode,\n    dueAt: ctx.dueAt,\n    reason: ctx.reason,\n    selectionReason\n  }\n}];"
-      }
-    },
-    {
-      "id": "l14-http-assign-ticket",
-      "name": "HTTP Request · POST /api/n8n/tickets/{id}/assign",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  staffId: $json.staffId,\n  departmentCode: $json.departmentCode,\n  priority: $json.priority,\n  dueAt: $json.dueAt,\n  reason: $json.reason\n}) }}"
+      },
+      "id": "a1709d0c-b38d-589c-90cc-ef6e6a3e57b8",
+      "name": "HTTP Request - POST /api/n8n/tickets/{id}/assign",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1280,
-        240
+        2640,
+        120
       ],
-      "parameters": {
-        "method": "POST",
-        "url": "=http://172.17.0.1:8080/api/n8n/tickets/{{ $json.ticket_id }}/assign",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"staffId\": {{ $json.staffId }},\n  \"priority\": \"{{ $json.priority }}\",\n  \"departmentCode\": \"{{ $json.departmentCode }}\",\n  \"dueAt\": \"{{ $json.dueAt }}\",\n  \"reason\": \"{{ $json.reason }}\"\n}",
-        "options": {
-          "timeout": 10000
-        }
-      },
       "credentials": {
         "httpHeaderAuth": {
-          "id": "Fa83jHlEDyP8CWMx",
-          "name": "Backend X-API-Key"
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
         }
       }
     },
     {
-      "id": "l14-exec-l19",
-      "name": "Execute Workflow · L19",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "position": [
-        1500,
-        240
-      ],
-      "onError": "continueRegularOutput",
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "mode": "id",
-          "value": "FUbgeYeKibvtPRNq"
+          "value": "dQBK4LVmOIy6UeSp",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/dQBK4LVmOIy6UeSp",
+          "cachedResultName": "L19_Summary_Agent_Assist"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "ticket_id": "={{ $json.ticketId }}",
-            "reason": "={{ $json.reason }}"
-          }
+            "ticket_id": "={{ $json.ticketId || $('Code - Chọn ứng viên tối ưu').first().json.ticket_id }}",
+            "reason": "={{ $json.reason || $('Code - Chọn ứng viên tối ưu').first().json.reason }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
         },
         "options": {
           "waitForSubWorkflow": false
         }
-      }
+      },
+      "id": "ebdc5049-b694-53ed-a922-6310a139b9d3",
+      "name": "Execute Workflow - L19",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2860,
+        20
+      ]
     },
     {
-      "id": "l14-telegram-notify-staff",
-      "name": "Telegram · Send Message",
+      "parameters": {
+        "chatId": "={{ $json.assignee?.telegramChatId || $('Code - Chọn ứng viên tối ưu').first().json.telegramChatId || '9274620117' }}",
+        "text": "=📌 <b>Giao ticket mới</b>\nMã: <b>#{{ $json.ticketCode || $('Code - Chọn ứng viên tối ưu').first().json.ticket_code }}</b>\nLý do: {{ $json.reason || '' }}\nƯu tiên: <b>{{ $json.priority || '' }}</b> | Phòng ban: <b>{{ $json.department?.code || '' }}</b>\nHạn xử lý: {{ $json.dueAt || 'Theo SLA' }}\nNgười nhận: {{ $json.assignee?.fullName || '' }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "b5ebf19c-b169-51ea-a80b-439e2b952259",
+      "name": "Telegram - Báo người nhận việc",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1720,
-        240
+        2860,
+        160
       ],
-      "onError": "continueRegularOutput",
-      "parameters": {
-        "operation": "sendMessage",
-        "chatId": "={{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.assignee.telegramChatId || 7919420845 }}",
-        "text": "=📋 [PHÂN CÔNG TICKET #{{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.ticketCode }}]\n\n👤 Người nhận: {{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.assignee.fullName }} ({{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.assignee.role }})\n🏢 Phòng ban: {{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.department.name }}\n🚨 Mức ưu tiên: {{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.priority }}\n📌 Lý do: {{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.reason }}\n⏰ Hạn xử lý (SLA): {{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.dueAt }}\n📝 Tóm tắt ngắn: {{ $('Code · Xác định cấp xử lý').first().json.subject || 'Ticket mới cần xử lý' }}\n📊 Tải hiện tại: {{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.assignee.currentLoad }}/{{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.assignee.maxLoad }}\n👉 Mở trang quản trị: http://localhost:3000/staff/tickets",
-        "additionalFields": {
-          "appendAttribution": false
-        }
-      },
       "credentials": {
         "telegramApi": {
-          "id": "VCo7LBLtexut3AfT",
+          "id": "0LI2dFdVJM6rrl0k",
           "name": "Telegram account"
         }
       }
     },
     {
-      "id": "l14-mysql-audit-assigned",
-      "name": "MySQL · Ghi audit_logs",
-      "type": "n8n-nodes-base.mySql",
-      "typeVersion": 2.5,
-      "position": [
-        1940,
-        240
-      ],
       "parameters": {
-        "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (workflow, entity_type, entity_id, action, actor, detail, created_at, updated_at)\nVALUES ('L14_Routing', 'ticket', $1, 'ASSIGNED', 'SYSTEM',\n        JSON_OBJECT('priority', $2, 'assignee', $3, 'assigneeId', $4, 'department', $5, 'reason', $6),\n        NOW(6), NOW(6));",
-        "options": {
-          "queryReplacement": "={{ [$('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.ticketId, $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.priority, $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.assignee.fullName, $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.assignee.id, $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.department.code, $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.reason] }}"
+        "chatId": "9274620117",
+        "text": "=⚠️ Không có nhân viên trực phù hợp cho Ticket #{{ $json.ticket_code }} (Phòng: {{ $json.departmentCode }}, Ưu tiên: {{ $json.priority }}, Lý do: {{ $json.reason }}). Vui lòng phân công thủ công!",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
         }
       },
+      "id": "b1f6886c-0b86-5bcf-a159-cc40674664f4",
+      "name": "Telegram - Cảnh báo hàng chờ trống",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        320
+      ],
       "credentials": {
-        "mySql": {
-          "id": "Er1nZ02s6Z3n3w75",
-          "name": "MySQL account"
+        "telegramApi": {
+          "id": "0LI2dFdVJM6rrl0k",
+          "name": "Telegram account"
         }
       }
     },
     {
-      "id": "l14-set-return-result",
-      "name": "Edit Fields · Trả kết quả",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2160,
-        240
-      ],
       "parameters": {
-        "mode": "manual",
-        "assignments": {
-          "assignments": [
-            {
-              "id": "ret-1",
-              "name": "assignee",
-              "value": "={{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.assignee }}",
-              "type": "object"
-            },
-            {
-              "id": "ret-2",
-              "name": "priority",
-              "value": "={{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.priority }}",
-              "type": "string"
-            },
-            {
-              "id": "ret-3",
-              "name": "department",
-              "value": "={{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.department }}",
-              "type": "object"
-            },
-            {
-              "id": "ret-4",
-              "name": "dueAt",
-              "value": "={{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.dueAt }}",
-              "type": "string"
-            },
-            {
-              "id": "ret-5",
-              "name": "ticketId",
-              "value": "={{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.ticketId }}",
-              "type": "number"
-            },
-            {
-              "id": "ret-6",
-              "name": "ticketCode",
-              "value": "={{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.ticketCode }}",
-              "type": "string"
-            },
-            {
-              "id": "ret-7",
-              "name": "reason",
-              "value": "={{ $('HTTP Request · POST /api/n8n/tickets/{id}/assign').first().json.reason }}",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      }
+        "jsCode": "const res = $input.first()?.json || {};\nreturn [{ json: { success: !!res.success, ticketId: res.ticketId, assignee: res.assignee, priority: res.priority, department: res.department, dueAt: res.dueAt, reason: res.reason } }];\n"
+      },
+      "id": "da652dd0-5f03-5736-92ce-e2d86ecae7b9",
+      "name": "Code - Trả kết quả phân công",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3100,
+        120
+      ]
     }
   ],
   "connections": {
@@ -1012,367 +502,194 @@
       "main": [
         [
           {
-            "node": "Code · Nhận tham số",
+            "node": "Code - Nhận tham số",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Webhook - Giao lại thủ công": {
+    "Webhook - Tiếp nhận phân chia phòng ban": {
       "main": [
         [
           {
-            "node": "Code · Nhận tham số",
+            "node": "Code - Nhận tham số",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Code · Nhận tham số": {
+    "Code - Nhận tham số": {
       "main": [
         [
           {
-            "node": "MySQL · Lấy ticket",
+            "node": "MySQL - Lấy ticket",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "MySQL · Lấy ticket": {
+    "MySQL - Lấy ticket": {
       "main": [
         [
           {
-            "node": "IF · Ticket đã đóng?",
+            "node": "IF - Ticket đã đóng?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "IF · Ticket đã đóng?": {
+    "IF - Ticket đã đóng?": {
       "main": [
         [
           {
-            "node": "Edit Fields · Dừng (Ticket đã đóng)",
+            "node": "Code - Dừng (Ticket đã đóng)",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "IF · Đã có người phụ trách còn trực?",
+            "node": "IF - Đã có người phụ trách còn trực?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "IF · Đã có người phụ trách còn trực?": {
+    "IF - Đã có người phụ trách còn trực?": {
       "main": [
         [
           {
-            "node": "Edit Fields · Giữ nguyên người phụ trách",
+            "node": "Code - Giữ nguyên người phụ trách",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Code · Tính mức ưu tiên",
+            "node": "Code - Tính ưu tiên, phòng ban & cấp xử lý",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Code · Tính mức ưu tiên": {
+    "Code - Tính ưu tiên, phòng ban & cấp xử lý": {
       "main": [
         [
           {
-            "node": "MySQL · Lấy luật SLA",
+            "node": "MySQL - Lấy luật SLA",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "MySQL · Lấy luật SLA": {
+    "MySQL - Lấy luật SLA": {
       "main": [
         [
           {
-            "node": "Switch · Chọn phòng ban",
+            "node": "HTTP Request - GET /api/n8n/staff/available",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Switch · Chọn phòng ban": {
+    "HTTP Request - GET /api/n8n/staff/available": {
       "main": [
         [
           {
-            "node": "Edit Fields · Phòng LEGAL",
+            "node": "IF - Có ứng viên?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Có ứng viên?": {
+      "main": [
+        [
+          {
+            "node": "Code - Chọn ứng viên tối ưu",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Edit Fields · Phòng ACCOUNTING",
+            "node": "HTTP Request - Mở rộng sang SUPPORT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Mở rộng sang SUPPORT": {
+      "main": [
+        [
+          {
+            "node": "Code - Chọn ứng viên tối ưu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Chọn ứng viên tối ưu": {
+      "main": [
+        [
+          {
+            "node": "IF - Chọn được nhân viên?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Chọn được nhân viên?": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - POST /api/n8n/tickets/{id}/assign",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Edit Fields · Phòng TECH",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Edit Fields · Phòng DELIVERY",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Edit Fields · Phòng WAREHOUSE",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Edit Fields · Phòng SUPPORT",
+            "node": "Telegram - Cảnh báo hàng chờ trống",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Edit Fields · Phòng LEGAL": {
+    "HTTP Request - POST /api/n8n/tickets/{id}/assign": {
       "main": [
         [
           {
-            "node": "Code · Xác định cấp xử lý",
+            "node": "Execute Workflow - L19",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Telegram - Báo người nhận việc",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Edit Fields · Phòng ACCOUNTING": {
+    "Telegram - Báo người nhận việc": {
       "main": [
         [
           {
-            "node": "Code · Xác định cấp xử lý",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Edit Fields · Phòng TECH": {
-      "main": [
-        [
-          {
-            "node": "Code · Xác định cấp xử lý",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Edit Fields · Phòng DELIVERY": {
-      "main": [
-        [
-          {
-            "node": "Code · Xác định cấp xử lý",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Edit Fields · Phòng WAREHOUSE": {
-      "main": [
-        [
-          {
-            "node": "Code · Xác định cấp xử lý",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Edit Fields · Phòng SUPPORT": {
-      "main": [
-        [
-          {
-            "node": "Code · Xác định cấp xử lý",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Code · Xác định cấp xử lý": {
-      "main": [
-        [
-          {
-            "node": "HTTP Request · GET /api/n8n/staff/available",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "HTTP Request · GET /api/n8n/staff/available": {
-      "main": [
-        [
-          {
-            "node": "IF · Có ứng viên?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "IF · Có ứng viên?": {
-      "main": [
-        [
-          {
-            "node": "Code · Chọn người",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "HTTP Request · Mở rộng SUPPORT cùng cấp",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "HTTP Request · Mở rộng SUPPORT cùng cấp": {
-      "main": [
-        [
-          {
-            "node": "IF · Có ứng viên SUPPORT?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "IF · Có ứng viên SUPPORT?": {
-      "main": [
-        [
-          {
-            "node": "Code · Chọn người",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "MySQL · Đưa vào hàng chờ",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "MySQL · Đưa vào hàng chờ": {
-      "main": [
-        [
-          {
-            "node": "MySQL · Ghi audit_logs (Hàng chờ)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "MySQL · Ghi audit_logs (Hàng chờ)": {
-      "main": [
-        [
-          {
-            "node": "Telegram · Cảnh báo Trưởng nhóm (Hàng chờ)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Telegram · Cảnh báo Trưởng nhóm (Hàng chờ)": {
-      "main": [
-        [
-          {
-            "node": "Edit Fields · Trả kết quả (Hàng chờ)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Code · Chọn người": {
-      "main": [
-        [
-          {
-            "node": "HTTP Request · POST /api/n8n/tickets/{id}/assign",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "HTTP Request · POST /api/n8n/tickets/{id}/assign": {
-      "main": [
-        [
-          {
-            "node": "Execute Workflow · L19",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Execute Workflow · L19": {
-      "main": [
-        [
-          {
-            "node": "Telegram · Send Message",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Telegram · Send Message": {
-      "main": [
-        [
-          {
-            "node": "MySQL · Ghi audit_logs",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "MySQL · Ghi audit_logs": {
-      "main": [
-        [
-          {
-            "node": "Edit Fields · Trả kết quả",
+            "node": "Code - Trả kết quả phân công",
             "type": "main",
             "index": 0
           }
@@ -1380,7 +697,12 @@
       ]
     }
   },
+  "pinData": {},
+  "meta": {
+    "instanceId": "0db469902008c5b164b9b47c64fbfa3bcd25269ee05dd5c24f3eb8ff87d54f28"
+  },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": "L00_Error_Handler_Health"
   }
 }
