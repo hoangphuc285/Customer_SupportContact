@@ -5,6 +5,7 @@ import com.example.cd2.entity.*;
 import com.example.cd2.enums.*;
 import com.example.cd2.exception.ApiException;
 import com.example.cd2.repository.*;
+import com.example.cd2.security.AccountPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +30,7 @@ public class StaffSupportService {
     private final WarrantyCaseRepository warrantyCases;
     private final N8nClientService n8nService;
     private final OutboundDispatcherService outboundDispatcherService;
+    private final N8nWaitSessionService waitSessions;
 
     public StaffSupportService(
             TicketRepository tickets,
@@ -40,7 +42,8 @@ public class StaffSupportService {
             KbDocumentRepository kbDocuments,
             WarrantyCaseRepository warrantyCases,
             N8nClientService n8nService,
-            OutboundDispatcherService outboundDispatcherService) {
+            OutboundDispatcherService outboundDispatcherService,
+            N8nWaitSessionService waitSessions) {
         this.tickets = tickets;
         this.customers = customers;
         this.staffRepo = staffRepo;
@@ -51,14 +54,36 @@ public class StaffSupportService {
         this.warrantyCases = warrantyCases;
         this.n8nService = n8nService;
         this.outboundDispatcherService = outboundDispatcherService;
+        this.waitSessions = waitSessions;
     }
 
     // ==========================================
     // 1. DASHBOARD STATS
     // ==========================================
+    private boolean isUnrestricted(AccountPrincipal p) {
+        return p == null || p.getRole() == AccountRole.ADMIN || p.getRole() == AccountRole.MANAGER;
+    }
+
+    private boolean canViewTicket(Ticket t, AccountPrincipal p) {
+        if (isUnrestricted(p)) return true;
+        Long myStaffId = p.getStaffId();
+        Long myDeptId = p.getDepartmentId();
+        if (t.getAssignee() != null) {
+            return myStaffId != null && t.getAssignee().getId().equals(myStaffId);
+        }
+        return myDeptId != null && t.getDepartment() != null && t.getDepartment().getId().equals(myDeptId);
+    }
+
     @Transactional(readOnly = true)
     public Map<String, Object> getDashboardStats() {
-        List<Ticket> all = tickets.findAll();
+        return getDashboardStats(null);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getDashboardStats(AccountPrincipal principal) {
+        List<Ticket> all = tickets.findAll().stream()
+                .filter(t -> canViewTicket(t, principal))
+                .toList();
         long total = all.size();
         long open = all.stream().filter(t -> t.getStatus() == TicketStatus.NEW || t.getStatus() == TicketStatus.OPEN).count();
         long inProgress = all.stream().filter(t -> t.getStatus() == TicketStatus.PENDING_CUSTOMER || t.getStatus() == TicketStatus.PENDING_APPROVAL || t.getStatus() == TicketStatus.ESCALATED).count();
@@ -79,9 +104,15 @@ public class StaffSupportService {
     // ==========================================
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getTickets(String status, Long agentId, String search) {
+        return getTickets(status, agentId, search, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getTickets(String status, Long agentId, String search, AccountPrincipal principal) {
         List<Ticket> all = tickets.findAll();
 
         return all.stream()
+                .filter(t -> canViewTicket(t, principal))
                 .filter(t -> {
                     if (status != null && !status.isBlank()) {
                         String s = status.trim().toUpperCase();
@@ -92,7 +123,7 @@ public class StaffSupportService {
                         if ("CLOSED".equals(s) && t.getStatus() != TicketStatus.CLOSED) return false;
                         if ("ESCALATED".equals(s) && t.getStatus() != TicketStatus.ESCALATED) return false;
                     }
-                    if (agentId != null && agentId > 0) {
+                    if (isUnrestricted(principal) && agentId != null && agentId > 0) {
                         if (t.getAssignee() == null || !t.getAssignee().getId().equals(agentId)) {
                             return false;
                         }
@@ -487,7 +518,22 @@ public class StaffSupportService {
     // ==========================================
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getConversations() {
-        List<Ticket> all = tickets.findAll();
+        return getConversations(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getConversations(AccountPrincipal principal) {
+        List<Ticket> all = tickets.findAll().stream()
+                .filter(t -> {
+                    if (isUnrestricted(principal)) return true;
+                    Long myStaffId = principal.getStaffId();
+                    if (t.getAssignee() != null) {
+                        return myStaffId != null && t.getAssignee().getId().equals(myStaffId);
+                    }
+                    String dept = principal.getDepartmentCode() != null ? principal.getDepartmentCode().toUpperCase() : "";
+                    return "SUPPORT".equals(dept) || "SALES".equals(dept);
+                })
+                .toList();
         List<Map<String, Object>> convs = new ArrayList<>();
 
         for (Ticket t : all) {
@@ -706,7 +752,21 @@ public class StaffSupportService {
 
     @Transactional(readOnly = true)
     public List<WarrantyCaseDto> getWarrantyCases() {
-        return warrantyCases.findAllByOrderByCreatedAtDesc().stream().map(wc -> {
+        return getWarrantyCases(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<WarrantyCaseDto> getWarrantyCases(AccountPrincipal principal) {
+        return warrantyCases.findAllByOrderByCreatedAtDesc().stream()
+                .filter(wc -> {
+                    if (isUnrestricted(principal)) return true;
+                    Staff s = wc.getStaff() != null ? wc.getStaff() : (wc.getTicket() != null ? wc.getTicket().getAssignee() : null);
+                    if (s != null) {
+                        return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
+                    }
+                    return "TECH".equalsIgnoreCase(principal.getDepartmentCode());
+                })
+                .map(wc -> {
             Warranty w = wc.getWarranty();
             Ticket t = wc.getTicket();
             Customer c = (w != null && w.getCustomer() != null) ? w.getCustomer() : (t != null ? t.getCustomer() : null);
@@ -790,7 +850,7 @@ public class StaffSupportService {
         if (t != null) {
             resumeData.put("ticket_id", t.getId());
         }
-        n8nService.resumeWaitingWebhook("c98e4ff5-d5ac-488c-9391-b1e771184f3d", resumeData);
+        waitSessions.resumeByStep("WARRANTY_PROGRESS", wc.getCaseCode(), t != null ? t.getId() : null, resumeData);
 
         return Map.of("status", "SUCCESS", "message", "Đã xác nhận hoàn tất sửa chữa và gửi thông báo cho khách hàng.");
     }

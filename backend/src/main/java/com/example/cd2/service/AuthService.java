@@ -169,8 +169,13 @@ public class AuthService {
     private MeResponse toMe(UserAccount a) {
         String name = a.getStaff() != null ? a.getStaff().getFullName()
                 : a.getCustomer() != null ? a.getCustomer().getFullName() : a.getEmail();
+        String deptCode = (a.getStaff() != null && a.getStaff().getDepartment() != null)
+                ? a.getStaff().getDepartment().getCode() : null;
+        String deptName = (a.getStaff() != null && a.getStaff().getDepartment() != null)
+                ? a.getStaff().getDepartment().getName() : null;
         return new MeResponse(a.getId(), a.getEmail(), name, a.getRole(),
                 a.getStaff() != null ? a.getStaff().getId() : null,
-                a.getCustomer() != null ? a.getCustomer().getId() : null);
+                a.getCustomer() != null ? a.getCustomer().getId() : null,
+                deptCode, deptName);
     }
 }
