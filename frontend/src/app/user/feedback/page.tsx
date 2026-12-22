@@ -1,10 +1,27 @@
 'use client';
-import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Send, CheckCircle2, Sparkles, AlertCircle, Star } from 'lucide-react';
+import {
+    Send,
+    CheckCircle2,
+    AlertCircle,
+    Star,
+    LogIn,
+    ArrowLeft,
+    MessageSquareHeart,
+} from 'lucide-react';
+import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
+import { TICKET_STATUS_LABEL, getStoredUser } from '@/components/user/types';
+
+const RATING_LABELS: Record<number, string> = {
+    5: 'Rất hài lòng',
+    4: 'Hài lòng',
+    3: 'Bình thường',
+    2: 'Chưa hài lòng',
+    1: 'Rất không hài lòng',
+};
 
 function FeedbackForm() {
     const searchParams = useSearchParams();
@@ -19,6 +36,7 @@ function FeedbackForm() {
     const [loading, setLoading] = useState(false);
     const [submitted, setSubmitted] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [needsLogin, setNeedsLogin] = useState(false);
 
     useEffect(() => {
         if (urlTicketId) {
@@ -28,32 +46,30 @@ function FeedbackForm() {
 
     useEffect(() => {
         const loadMyTickets = async () => {
-            if (typeof window === 'undefined') return;
-            const saved = localStorage.getItem('user_account') || localStorage.getItem('user_info');
-            if (!saved) return;
+            if (!getAuthToken()) return;
+            const u = getStoredUser();
+            if (!u) return;
             try {
-                const u = JSON.parse(saved);
-                const token = localStorage.getItem('jwt_token') || localStorage.getItem('agent_token');
-                const headers: Record<string, string> = {};
-                if (token) headers['Authorization'] = `Bearer ${token}`;
-
                 const params = new URLSearchParams();
                 if (u.email) params.set('email', u.email);
                 if (u.customerId || u.id) params.set('customerId', String(u.customerId || u.id));
 
-                const res = await fetch(`${API_BASE}/api/portal/tickets?${params.toString()}`, { headers });
+                const res = await fetch(`${API_BASE}/api/portal/tickets?${params.toString()}`, {
+                    headers: getAuthHeaders(),
+                });
                 if (res.ok) {
                     const data = await res.json();
                     if (Array.isArray(data)) {
                         setMyTickets(data);
                         if (!urlTicketId && data.length > 0) {
-                            const preferred = data.find((t: any) => t.status === 'RESOLVED' || t.status === 'CLOSED') || data[0];
+                            const preferred =
+                                data.find((t: any) => t.status === 'RESOLVED' || t.status === 'CLOSED') || data[0];
                             setTicketInput(String(preferred.ticketCode || preferred.id));
                         }
                     }
                 }
-            } catch (_) {
-                // Bỏ qua nếu khách chưa đăng nhập hoặc Backend chưa chạy
+            } catch {
+                // Khách có thể nhập mã thủ công
             }
         };
         loadMyTickets();
@@ -62,62 +78,79 @@ function FeedbackForm() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setErrorMsg(null);
+        setNeedsLogin(false);
+
         if (!ticketInput.trim()) {
-            setErrorMsg('Vui lòng chọn hoặc nhập mã Ticket (ví dụ: TK-659021 hoặc 103).');
+            setErrorMsg('Vui lòng chọn hoặc nhập mã vé hỗ trợ (ví dụ: TK-659021).');
             return;
         }
         if (!message.trim()) {
-            setErrorMsg('Vui lòng nhập nội dung phản hồi.');
+            setErrorMsg('Vui lòng nhập nhận xét của bạn.');
             return;
         }
 
         setLoading(true);
         try {
-            const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-            if (typeof window !== 'undefined') {
-                const token = localStorage.getItem('jwt_token') || localStorage.getItem('agent_token');
-                if (token) headers['Authorization'] = `Bearer ${token}`;
-            }
+            const res = await fetch(
+                `${API_BASE}/api/portal/tickets/${encodeURIComponent(ticketInput.trim())}/customer-feedback`,
+                {
+                    method: 'POST',
+                    headers: getAuthHeaders(true),
+                    body: JSON.stringify({
+                        customerId: customerId ? Number(customerId) : null,
+                        rating,
+                        message: message.trim(),
+                    }),
+                }
+            );
 
-            const res = await fetch(`${API_BASE}/api/portal/tickets/${encodeURIComponent(ticketInput.trim())}/customer-feedback`, {
-                method: 'POST',
-                headers,
-                body: JSON.stringify({
-                    customerId: customerId ? Number(customerId) : null,
-                    rating,
-                    message: message.trim(),
-                }),
-            });
+            if (res.status === 401) {
+                setNeedsLogin(true);
+                setErrorMsg('Vui lòng đăng nhập để gửi đánh giá cho phiếu hỗ trợ.');
+                return;
+            }
 
             const data = await res.json().catch(() => null);
             if (res.ok && data?.success !== false) {
                 setSubmitted(true);
             } else {
-                setErrorMsg(data?.error || data?.message || `Gửi phản hồi thất bại (HTTP ${res.status}).`);
+                setErrorMsg(data?.error || data?.message || `Gửi đánh giá thất bại (mã lỗi ${res.status}).`);
             }
-        } catch (err) {
-            setErrorMsg('Không thể kết nối tới máy chủ Backend (http://localhost:8080).');
+        } catch {
+            setErrorMsg('Không thể kết nối đến máy chủ. Vui lòng thử lại sau giây lát.');
         } finally {
             setLoading(false);
         }
     };
 
+    const activeRating = hoverRating || rating;
+
     if (submitted) {
         return (
-            <div className="bg-white p-8 sm:p-10 rounded-3xl shadow-xl border border-slate-200 text-center space-y-4 max-w-md w-full animate-fadeIn">
-                <div className="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto shadow-xs">
-                    <CheckCircle2 size={32} />
+            <div className="bg-white p-8 sm:p-10 rounded-2xl shadow-sm border border-emerald-200 text-center space-y-5 max-w-md w-full">
+                <div className="w-16 h-16 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-2xl flex items-center justify-center mx-auto">
+                    <CheckCircle2 size={32} aria-hidden="true" />
                 </div>
-                <h2 className="text-xl font-black text-slate-900 tracking-tight">Đã Gửi Đánh Giá CSAT Thành Công!</h2>
-                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                    Cảm ơn bạn đã chấm điểm {rating} sao cho chất lượng dịch vụ. Ý kiến của bạn đã được ghi nhận vào hệ thống Báo cáo & QA (Luồng L12).
-                </p>
-                <div className="pt-2">
+                <div className="space-y-2">
+                    <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                        Cảm ơn bạn đã gửi đánh giá!
+                    </h2>
+                    <p className="text-sm text-slate-600 leading-relaxed">
+                        Bạn đã chấm <strong>{rating}/5 sao</strong> ({RATING_LABELS[rating]}). Ý kiến của bạn giúp LotusCare cải thiện chất lượng phục vụ mỗi ngày.
+                    </p>
+                </div>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
                     <Link
                         href={`/user/tickets?q=${encodeURIComponent(ticketInput)}`}
-                        className="inline-flex items-center justify-center px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-md shadow-indigo-600/20"
+                        className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                     >
-                        Quay lại danh sách vé hỗ trợ
+                        Xem vé hỗ trợ
+                    </Link>
+                    <Link
+                        href="/user/orders"
+                        className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                    >
+                        Lịch sử đơn hàng
                     </Link>
                 </div>
             </div>
@@ -125,126 +158,157 @@ function FeedbackForm() {
     }
 
     return (
-        <div className="bg-white p-8 sm:p-10 rounded-3xl shadow-xl border border-slate-200 max-w-md w-full space-y-6">
-            <div className="text-center space-y-2">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700">
-                    <Sparkles size={14} />
-                    <span>Khảo sát CSAT sau hỗ trợ (Luồng L12)</span>
+        <div className="w-full max-w-lg space-y-4">
+            <Link
+                href="/user"
+                className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-blue-600 transition-colors cursor-pointer"
+            >
+                <ArrowLeft size={14} />
+                <span>Quay lại trang chủ</span>
+            </Link>
+
+            <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200/90 space-y-6">
+                <div className="text-center space-y-2">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                        <MessageSquareHeart size={14} aria-hidden="true" />
+                        <span>Khảo sát mức độ hài lòng</span>
+                    </div>
+                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                        Đánh giá chất lượng hỗ trợ
+                    </h1>
+                    {ticketInput && (
+                        <p className="text-xs font-medium text-slate-600">
+                            Phiếu đang đánh giá:{' '}
+                            <span className="font-mono text-blue-700 font-bold">{ticketInput}</span>
+                        </p>
+                    )}
                 </div>
-                <h1 className="text-2xl font-black text-slate-900 tracking-tight">Đánh Giá Mức Độ Hài Lòng</h1>
-                {ticketInput && (
-                    <p className="text-xs font-semibold text-slate-500">
-                        Đang đánh giá vé hỗ trợ: <span className="font-mono text-indigo-600 font-bold">{ticketInput}</span>
-                    </p>
+
+                {errorMsg && (
+                    <div
+                        role="alert"
+                        className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    >
+                        <div className="flex items-start gap-2">
+                            <AlertCircle size={15} className="shrink-0 mt-0.5 text-rose-600" aria-hidden="true" />
+                            <span>{errorMsg}</span>
+                        </div>
+                        {needsLogin && (
+                            <Link
+                                href="/login"
+                                className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                                <LogIn size={12} />
+                                <span>Đăng nhập</span>
+                            </Link>
+                        )}
+                    </div>
                 )}
-            </div>
 
-            {errorMsg && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
-                    <AlertCircle size={15} className="shrink-0" />
-                    <span>{errorMsg}</span>
-                </div>
-            )}
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    {myTickets.length > 0 && (
+                        <div className="space-y-1.5">
+                            <label htmlFor="feedback-ticket-select" className="block text-xs font-semibold text-slate-700">
+                                Chọn phiếu hỗ trợ của bạn
+                            </label>
+                            <select
+                                id="feedback-ticket-select"
+                                value={ticketInput}
+                                onChange={(e) => setTicketInput(e.target.value)}
+                                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer"
+                            >
+                                {myTickets.map((t) => (
+                                    <option key={t.id} value={t.ticketCode || String(t.id)}>
+                                        {t.ticketCode || t.id} ({TICKET_STATUS_LABEL[t.status] || t.status}) — {t.subject || 'Phiếu hỗ trợ'}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-                {myTickets.length > 0 && (
                     <div className="space-y-1.5">
-                        <label className="block text-xs font-bold text-slate-700">
-                            Chọn phiếu hỗ trợ của bạn:
+                        <label htmlFor="feedback-ticket-code" className="block text-xs font-semibold text-slate-700">
+                            Mã phiếu hỗ trợ <span className="text-rose-600">*</span>
                         </label>
-                        <select
+                        <input
+                            id="feedback-ticket-code"
+                            type="text"
+                            required
+                            placeholder="Ví dụ: TK-659021"
                             value={ticketInput}
                             onChange={(e) => setTicketInput(e.target.value)}
-                            className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600"
-                        >
-                            {myTickets.map((t) => (
-                                <option key={t.id} value={t.ticketCode || String(t.id)}>
-                                    #{t.ticketCode || t.id} ({t.status}) - {t.subject || 'Phiếu hỗ trợ'}
-                                </option>
+                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
+                        />
+                    </div>
+
+                    <div className="space-y-2 text-center p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                        <span className="block text-xs font-semibold text-slate-700">
+                            Chấm điểm mức độ hài lòng (1 – 5 sao)
+                        </span>
+                        <div className="flex items-center justify-center gap-1.5 py-1" role="radiogroup" aria-label="Chọn số sao">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                                <button
+                                    key={star}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={rating === star}
+                                    aria-label={`${star} sao - ${RATING_LABELS[star]}`}
+                                    onClick={() => setRating(star)}
+                                    onMouseEnter={() => setHoverRating(star)}
+                                    onMouseLeave={() => setHoverRating(null)}
+                                    className="p-1.5 rounded-lg transition-colors hover:bg-amber-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
+                                >
+                                    <Star
+                                        size={28}
+                                        className={`transition-colors ${
+                                            star <= activeRating ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
+                                        }`}
+                                    />
+                                </button>
                             ))}
-                        </select>
+                        </div>
+                        <span className="block text-xs font-semibold text-amber-700">
+                            {activeRating}/5 sao — {RATING_LABELS[activeRating]}
+                        </span>
                     </div>
-                )}
 
-                <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-700">
-                        Mã Ticket cần đánh giá:
-                    </label>
-                    <input
-                        type="text"
-                        required
-                        placeholder="Ví dụ: TK-659021 hoặc 103"
-                        value={ticketInput}
-                        onChange={(e) => setTicketInput(e.target.value)}
-                        className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600"
-                    />
-                </div>
-
-                <div className="space-y-2 text-center p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                    <span className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        Chấm điểm mức độ hài lòng (1 - 5 sao)
-                    </span>
-                    <div className="flex items-center justify-center gap-2 py-1">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                            <button
-                                key={star}
-                                type="button"
-                                onClick={() => setRating(star)}
-                                onMouseEnter={() => setHoverRating(star)}
-                                onMouseLeave={() => setHoverRating(null)}
-                                className="p-1 transition transform hover:scale-125 cursor-pointer"
-                            >
-                                <Star
-                                    size={28}
-                                    className={`${
-                                        star <= (hoverRating || rating)
-                                            ? 'fill-amber-400 text-amber-400 drop-shadow-xs'
-                                            : 'text-slate-300'
-                                    } transition-colors`}
-                                />
-                            </button>
-                        ))}
+                    <div className="space-y-1.5">
+                        <label htmlFor="feedback-message" className="block text-xs font-semibold text-slate-700">
+                            Nhận xét & góp ý <span className="text-rose-600">*</span>
+                        </label>
+                        <textarea
+                            id="feedback-message"
+                            rows={4}
+                            required
+                            placeholder="Chia sẻ cảm nhận của bạn về thời gian xử lý và thái độ phục vụ..."
+                            value={message}
+                            onChange={(e) => setMessage(e.target.value)}
+                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors resize-y"
+                        />
                     </div>
-                    <span className="block text-xs font-bold text-amber-600">
-                        {rating === 5 ? '⭐⭐⭐⭐⭐ Rất hài lòng' :
-                         rating === 4 ? '⭐⭐⭐⭐ Hài lòng' :
-                         rating === 3 ? '⭐⭐⭐ Bình thường' :
-                         rating === 2 ? '⭐⭐ Không hài lòng' :
-                         '⭐ Rất thất vọng'}
-                    </span>
-                </div>
 
-                <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-700">
-                        Nhận xét / Ý kiến đóng góp của bạn:
-                    </label>
-                    <textarea
-                        rows={4}
-                        required
-                        placeholder="Chia sẻ thêm cảm nhận của bạn về thời gian xử lý và thái độ phục vụ..."
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition resize-y"
-                    />
-                </div>
-
-                <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-md shadow-indigo-600/25 disabled:opacity-50 cursor-pointer active:scale-95"
-                >
-                    <Send size={15} />
-                    <span>{loading ? 'Đang gửi đánh giá...' : 'Gửi Đánh Giá CSAT'}</span>
-                </button>
-            </form>
+                    <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+                    >
+                        <Send size={15} />
+                        <span>{loading ? 'Đang gửi đánh giá...' : 'Gửi đánh giá'}</span>
+                    </button>
+                </form>
+            </div>
         </div>
     );
 }
 
 export default function UserFeedbackPage() {
     return (
-        <div className="min-h-[70vh] flex items-center justify-center p-4 py-8">
-            <Suspense fallback={<div className="text-xs text-slate-400 font-semibold">Đang tải biểu mẫu khảo sát...</div>}>
+        <div className="min-h-[70vh] flex items-center justify-center px-4 py-8">
+            <Suspense
+                fallback={
+                    <div className="w-full max-w-lg h-96 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+                }
+            >
                 <FeedbackForm />
             </Suspense>
         </div>

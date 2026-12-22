@@ -229,7 +229,7 @@ export default function UserNotificationsPage() {
                                 Thông Báo Của Tôi
                             </h1>
                             <p className="text-xs text-slate-500 font-medium">
-                                Theo dõi thông báo chủ động về tiến độ đơn hàng, bảo hành & kết quả hoàn tiền (Luồng L21)
+                                Theo dõi thông báo chủ động về tiến độ đơn hàng, bảo hành & kết quả hoàn tiền
                             </p>
                         </div>
                     </div>
@@ -268,7 +268,7 @@ export default function UserNotificationsPage() {
                     <div>
                         <div className="flex items-center gap-2">
                             <span className="font-bold text-slate-900 text-sm">
-                                Nhận thông báo chủ động (L21)
+                                Nhận thông báo chủ động
                             </span>
                             <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
                                 optOut 
