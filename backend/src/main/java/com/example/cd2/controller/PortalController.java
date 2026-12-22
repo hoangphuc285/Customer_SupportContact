@@ -171,8 +171,9 @@ public class PortalController {
             @RequestParam(required = false) String channel,
             @RequestParam(required = false) String intent,
             @RequestParam(required = false) String priority,
-            @RequestParam(required = false) Boolean needHumanReview) {
-        return portal.getAllStaffTickets(channel, intent, priority, needHumanReview);
+            @RequestParam(required = false) Boolean needHumanReview,
+            @AuthenticationPrincipal AccountPrincipal p) {
+        return portal.getAllStaffTickets(channel, intent, priority, needHumanReview, p);
     }
 
     @GetMapping({"/staff/tickets/{id:\\d+}", "/portal/staff/tickets-legacy/{id:\\d+}"})
@@ -191,8 +192,8 @@ public class PortalController {
     }
 
     @GetMapping("/staff/approvals")
-    public Map<String, Object> staffApprovals() {
-        return portal.getPendingApprovals();
+    public Map<String, Object> staffApprovals(@AuthenticationPrincipal AccountPrincipal p) {
+        return portal.getPendingApprovals(p);
     }
 
     @PostMapping("/staff/refunds/{id}/approve")
@@ -212,18 +213,18 @@ public class PortalController {
     }
 
     @GetMapping("/staff/complaints")
-    public List<Map<String, Object>> staffComplaints() {
-        return portal.getAllStaffComplaints();
+    public List<Map<String, Object>> staffComplaints(@AuthenticationPrincipal AccountPrincipal p) {
+        return portal.getAllStaffComplaints(p);
     }
 
     @GetMapping("/staff/refunds")
-    public List<RefundDto> staffRefunds() {
-        return portal.getAllStaffRefunds();
+    public List<RefundDto> staffRefunds(@AuthenticationPrincipal AccountPrincipal p) {
+        return portal.getAllStaffRefunds(p);
     }
 
     @GetMapping("/staff/warranties")
-    public List<Map<String, Object>> staffWarranties() {
-        return portal.getAllStaffWarranties();
+    public List<Map<String, Object>> staffWarranties(@AuthenticationPrincipal AccountPrincipal p) {
+        return portal.getAllStaffWarranties(p);
     }
 
     @PostMapping("/staff/warranties/{caseCode}/status")

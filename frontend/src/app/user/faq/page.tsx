@@ -119,30 +119,30 @@ function FaqContent() {
     // Danh mục tương ứng với hệ thống KB
     const categoryLabels: Record<string, { label: string; color: string; actionType?: ModalActionType; actionTitle?: string }> = {
         POLICY: { 
-            label: 'Chính sách Đổi trả (L09)', 
+            label: 'Chính sách Đổi trả', 
             color: 'bg-blue-50 text-blue-700 border-blue-200',
             actionType: 'REFUND',
-            actionTitle: 'Gửi Yêu Cầu Đổi Trả (L09)'
+            actionTitle: 'Gửi Yêu Cầu Đổi Trả'
         },
         WARRANTY: { 
-            label: 'Bảo hành Thiết bị (L10)', 
+            label: 'Bảo hành Thiết bị', 
             color: 'bg-amber-50 text-amber-700 border-amber-200',
             actionType: 'WARRANTY',
-            actionTitle: 'Gửi Phiếu Bảo Hành (L10)'
+            actionTitle: 'Gửi Phiếu Bảo Hành'
         },
         SHIPPING: { 
-            label: 'Vận chuyển & Đơn hàng (L01)', 
+            label: 'Vận chuyển & Đơn hàng', 
             color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
             actionType: 'SHIPPING',
-            actionTitle: 'Hỗ Trợ Giao Hàng (L01)'
+            actionTitle: 'Hỗ Trợ Giao Hàng'
         },
         COMPLAINT: { 
-            label: 'Quy trình Khiếu nại (L08)', 
+            label: 'Quy trình Khiếu nại', 
             color: 'bg-rose-50 text-rose-700 border-rose-200',
             actionType: 'COMPLAINT',
-            actionTitle: 'Gửi Khiếu Nại Dịch Vụ (L08)'
+            actionTitle: 'Gửi Khiếu Nại Dịch Vụ'
         },
-        SLA: { label: 'Tiêu chuẩn SLA (L06/L07)', color: 'bg-purple-50 text-purple-700 border-purple-200' },
+        SLA: { label: 'Tiêu chuẩn SLA', color: 'bg-purple-50 text-purple-700 border-purple-200' },
         ORDER_LOOKUP: { label: 'Tra cứu Mã đơn & Serial', color: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
     };
 
@@ -194,7 +194,7 @@ function FaqContent() {
             {
                 id: 1,
                 sourceKey: 'policy-refund-7days',
-                title: 'Chính sách Đổi trả & Hoàn tiền 7 ngày (Luồng L09)',
+                title: 'Chính sách Đổi trả & Hoàn tiền 7 ngày',
                 category: 'POLICY',
                 version: '1',
                 language: 'vi',
@@ -206,7 +206,7 @@ function FaqContent() {
             {
                 id: 2,
                 sourceKey: 'warranty-policy-rules',
-                title: 'Quy định Bảo hành thiết bị và Tiếp nhận sửa chữa (Luồng L10)',
+                title: 'Quy định Bảo hành thiết bị và Tiếp nhận sửa chữa',
                 category: 'WARRANTY',
                 version: '1',
                 language: 'vi',
@@ -218,7 +218,7 @@ function FaqContent() {
             {
                 id: 3,
                 sourceKey: 'shipping-tracking-guide',
-                title: 'Hướng dẫn Tra cứu Tiến độ Giao hàng & Vận chuyển (Luồng L01-L02)',
+                title: 'Hướng dẫn Tra cứu Tiến độ Giao hàng & Vận chuyển',
                 category: 'SHIPPING',
                 version: '1',
                 language: 'vi',
@@ -230,7 +230,7 @@ function FaqContent() {
             {
                 id: 4,
                 sourceKey: 'complaint-intake-rules',
-                title: 'Quy trình Tiếp nhận và Xử lý Khiếu nại Dịch vụ CSKH (Luồng L08)',
+                title: 'Quy trình Tiếp nhận và Xử lý Khiếu nại Dịch vụ CSKH',
                 category: 'COMPLAINT',
                 version: '1',
                 language: 'vi',
@@ -418,7 +418,7 @@ function FaqContent() {
                 <div className="relative z-10 max-w-2xl space-y-4">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-white backdrop-blur-md">
                         <Database size={13} />
-                        <span>CSDL Tri thức Knowledge Base (Luồng L04/L05)</span>
+                        <span>Thư viện chính sách & hướng dẫn LotusCare</span>
                     </div>
 
                     <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-snug">
@@ -426,7 +426,7 @@ function FaqContent() {
                     </h1>
 
                     <p className="text-sky-100 text-xs sm:text-sm leading-relaxed">
-                        Tìm kiếm bài viết chính sách, hướng dẫn kỹ thuật và chọn gửi trực tiếp yêu cầu <strong>Đổi trả (L09)</strong>, <strong>Bảo hành (L10)</strong> hoặc <strong>Khiếu nại (L08)</strong> ngay tại đây.
+                        Tìm kiếm bài viết chính sách, hướng dẫn kỹ thuật và gửi trực tiếp yêu cầu <strong>Đổi trả</strong>, <strong>Bảo hành</strong> hoặc <strong>Khiếu nại</strong> ngay tại đây.
                     </p>
 
                     {/* Ô TÌM KIẾM BÀI VIẾT */}
@@ -512,7 +512,7 @@ function FaqContent() {
                                 className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Shield size={14} />
-                                <span>Gửi Phiếu Bảo Hành (L10)</span>
+                                <span>Gửi Phiếu Bảo Hành</span>
                             </button>
                         )}
                         {selectedCategory === 'POLICY' && (
@@ -522,7 +522,7 @@ function FaqContent() {
                                 className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
                             >
                                 <RotateCcw size={14} />
-                                <span>Gửi Yêu Cầu Đổi Trả (L09)</span>
+                                <span>Gửi Yêu Cầu Đổi Trả</span>
                             </button>
                         )}
                         {selectedCategory === 'COMPLAINT' && (
@@ -532,7 +532,7 @@ function FaqContent() {
                                 className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
                             >
                                 <AlertTriangle size={14} />
-                                <span>Gửi Khiếu Nại Dịch Vụ (L08)</span>
+                                <span>Gửi Khiếu Nại Dịch Vụ</span>
                             </button>
                         )}
                         {selectedCategory === 'SHIPPING' && (
@@ -542,7 +542,7 @@ function FaqContent() {
                                 className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Truck size={14} />
-                                <span>Gửi Yêu Cầu Hỗ Trợ Đơn (L01)</span>
+                                <span>Gửi Yêu Cầu Hỗ Trợ Đơn</span>
                             </button>
                         )}
                         {(selectedCategory === 'SLA' || selectedCategory === 'ORDER_LOOKUP') && (
@@ -642,7 +642,7 @@ function FaqContent() {
                                                     <strong className="text-indigo-600">{doc.vectorCollection || 'support_kb'}</strong>
                                                 </div>
                                                 <div>
-                                                    <span className="text-slate-400 block">Trạng thái nạp (L04):</span>
+                                                    <span className="text-slate-400 block">Trạng thái:</span>
                                                     <strong className="text-emerald-600">{doc.status}</strong>
                                                 </div>
                                                 <div>
@@ -667,10 +667,10 @@ function FaqContent() {
                                                         'Hệ thống kết nối trực tiếp với các đơn vị vận chuyển GHN, GHTK, VNPost. Khách hàng chỉ cần cung cấp mã đơn hàng (ví dụ: #DH1024) hoặc mã vận đơn, Bot AI sẽ trích xuất lộ trình thời gian thực.'
                                                     )}
                                                     {doc.category === 'COMPLAINT' && (
-                                                        'Quy trình tiếp nhận khiếu nại chất lượng dịch vụ (Luồng L08). Phản ánh được chuyển trực tiếp đến Ban Quản trị và Trưởng bộ phận phụ trách. Thời hạn phản hồi SLA khẩn cấp: ≤ 15 phút với sự cố nghiêm trọng.'
+                                                        'Quy trình tiếp nhận khiếu nại chất lượng dịch vụ. Phản ánh được chuyển trực tiếp đến Ban Quản trị và Trưởng bộ phận phụ trách. Thời hạn phản hồi SLA khẩn cấp: ≤ 15 phút với sự cố nghiêm trọng.'
                                                     )}
                                                     {doc.category === 'SLA' && (
-                                                        'Cam kết SLA 4 mức: P1 (Khẩn cấp) phản hồi ≤ 15 phút, giải quyết ≤ 2h; P2 (Cao) phản hồi ≤ 30 phút; P3 (Trung bình) phản hồi ≤ 2h; P4 (Thấp) phản hồi ≤ 4h. Luồng L06 tự động leo thang nếu quá hạn.'
+                                                        'Cam kết SLA 4 mức: P1 (Khẩn cấp) phản hồi ≤ 15 phút, giải quyết ≤ 2h; P2 (Cao) phản hồi ≤ 30 phút; P3 (Trung bình) phản hồi ≤ 2h; P4 (Thấp) phản hồi ≤ 4h. Hệ thống tự động nâng mức ưu tiên nếu quá hạn.'
                                                     )}
                                                     {doc.category === 'ORDER_LOOKUP' && (
                                                         'Hệ thống không yêu cầu chọn danh mục sản phẩm dài dòng mà hỗ trợ tra cứu trực tiếp bằng câu tự do: "Kiểm tra đơn DH1024" hoặc số Serial "SN-XYZ-1024". Trợ lý tự động nhận diện và phản hồi kết quả.'
@@ -841,7 +841,7 @@ function FaqContent() {
                                         }`}
                                     >
                                         <Shield size={14} className={activeTab === 'WARRANTY' ? 'text-amber-500' : ''} />
-                                        <span>Bảo Hành (L10)</span>
+                                        <span>Bảo Hành</span>
                                     </button>
                                     <button
                                         type="button"
@@ -853,7 +853,7 @@ function FaqContent() {
                                         }`}
                                     >
                                         <RotateCcw size={14} className={activeTab === 'REFUND' ? 'text-blue-600' : ''} />
-                                        <span>Đổi Trả (L09)</span>
+                                        <span>Đổi Trả</span>
                                     </button>
                                     <button
                                         type="button"
@@ -865,7 +865,7 @@ function FaqContent() {
                                         }`}
                                     >
                                         <AlertTriangle size={14} className={activeTab === 'COMPLAINT' ? 'text-rose-600' : ''} />
-                                        <span>Khiếu Nại (L08)</span>
+                                        <span>Khiếu Nại</span>
                                     </button>
                                     <button
                                         type="button"
@@ -877,7 +877,7 @@ function FaqContent() {
                                         }`}
                                     >
                                         <Truck size={14} className={activeTab === 'SHIPPING' ? 'text-emerald-600' : ''} />
-                                        <span>Đơn Hàng (L01)</span>
+                                        <span>Đơn Hàng</span>
                                     </button>
                                 </div>
 
@@ -894,7 +894,7 @@ function FaqContent() {
                                     {activeTab === 'WARRANTY' && (
                                         <div className="space-y-3.5">
                                             <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 text-xs">
-                                                <strong>Chính sách Luồng L10:</strong> Tiếp nhận sửa chữa/bảo hành thiết bị theo số Serial. Hệ thống tự động gán kỹ thuật viên phòng TECH xử lý.
+                                                <strong>Chính sách bảo hành:</strong> Tiếp nhận sửa chữa/bảo hành thiết bị theo số Serial. Hệ thống tự động gán kỹ thuật viên phòng Kỹ thuật xử lý.
                                             </div>
 
                                             <div>
@@ -962,7 +962,7 @@ function FaqContent() {
                                     {activeTab === 'REFUND' && (
                                         <div className="space-y-3.5">
                                             <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-200 text-blue-900 text-xs">
-                                                <strong>Chính sách Luồng L09:</strong> Áp dụng đổi trả / hoàn tiền trong 7 ngày. Đơn ≤ 500k tự động duyệt, đơn ≤ 5 triệu Trưởng nhóm duyệt, đơn &gt; 5 triệu Giám đốc duyệt.
+                                                <strong>Chính sách đổi trả:</strong> Áp dụng đổi trả / hoàn tiền trong 7 ngày. Đơn ≤ 500k tự động duyệt, đơn ≤ 5 triệu Trưởng nhóm duyệt, đơn &gt; 5 triệu Giám đốc duyệt.
                                             </div>
 
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1029,7 +1029,7 @@ function FaqContent() {
                                     {activeTab === 'COMPLAINT' && (
                                         <div className="space-y-3.5">
                                             <div className="p-3 rounded-xl bg-rose-50/80 border border-rose-200 text-rose-900 text-xs">
-                                                <strong>Quy trình Luồng L08:</strong> Khiếu nại dịch vụ được chuyển thẳng đến Ban Quản trị & Trưởng bộ phận phụ trách. Cam kết phản hồi SLA ≤ 15 phút.
+                                                <strong>Quy trình khiếu nại:</strong> Khiếu nại dịch vụ được chuyển thẳng đến Ban Quản trị & Trưởng bộ phận phụ trách. Cam kết phản hồi SLA ≤ 15 phút.
                                             </div>
 
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1086,7 +1086,7 @@ function FaqContent() {
                                     {activeTab === 'SHIPPING' && (
                                         <div className="space-y-3.5">
                                             <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-emerald-900 text-xs">
-                                                <strong>Luồng L01/L02:</strong> Kiểm tra lộ trình đơn hàng, hỗ trợ giục đơn hoặc cập nhật lại địa chỉ nhận hàng kết nối trực tiếp đối tác GHN / GHTK / VNPost.
+                                                <strong>Hỗ trợ vận chuyển:</strong> Kiểm tra lộ trình đơn hàng, hỗ trợ giục đơn hoặc cập nhật lại địa chỉ nhận hàng kết nối trực tiếp đối tác GHN / GHTK / VNPost.
                                             </div>
 
                                             <div>
@@ -1145,9 +1145,9 @@ function FaqContent() {
                                                 <>
                                                     <Send size={14} />
                                                     <span>
-                                                        {activeTab === 'WARRANTY' && 'Gửi Phiếu Bảo Hành (L10)'}
-                                                        {activeTab === 'REFUND' && 'Gửi Yêu Cầu Đổi Trả (L09)'}
-                                                        {activeTab === 'COMPLAINT' && 'Gửi Khiếu Nại Dịch Vụ (L08)'}
+                                                        {activeTab === 'WARRANTY' && 'Gửi Phiếu Bảo Hành'}
+                                                        {activeTab === 'REFUND' && 'Gửi Yêu Cầu Đổi Trả'}
+                                                        {activeTab === 'COMPLAINT' && 'Gửi Khiếu Nại Dịch Vụ'}
                                                         {activeTab === 'SHIPPING' && 'Gửi Yêu Cầu Hỗ Trợ Đơn'}
                                                     </span>
                                                 </>

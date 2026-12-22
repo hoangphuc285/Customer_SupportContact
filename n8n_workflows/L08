@@ -228,7 +228,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const extractorOutput = $('Information Extractor').first()?.json?.output || {};\nconst triggerData = ($('Execute Workflow Trigger').isExecuted ? $('Execute Workflow Trigger').first()?.json : $('Webhook - Nhận khiếu nại').first()?.json?.body) || {};\n\nlet rawContent = (triggerData.content_original || triggerData.message || extractorOutput.issue_description || '').toLowerCase();\n\n// Tự động phân loại chính xác complaintType\nlet complaintType = (extractorOutput.complaint_type || '').toUpperCase();\nif (!complaintType || complaintType === 'OTHER') {\n  if (rawContent.includes('nhân viên') || rawContent.includes('thái độ') || rawContent.includes('tư vấn') || rawContent.includes('phục vụ') || rawContent.includes('chăm sóc')) {\n    complaintType = 'STAFF';\n  } else if (rawContent.includes('giao hàng') || rawContent.includes('shipper') || rawContent.includes('vận chuyển') || rawContent.includes('giao trễ') || rawContent.includes('chậm giao')) {\n    complaintType = 'DELIVERY';\n  } else if (rawContent.includes('sản phẩm') || rawContent.includes('tai nghe') || rawContent.includes('loa') || rawContent.includes('hỏng') || rawContent.includes('lỗi') || rawContent.includes('vỡ') || rawContent.includes('rách')) {\n    complaintType = 'PRODUCT';\n  } else if (rawContent.includes('tiền') || rawContent.includes('thanh toán') || rawContent.includes('trừ tiền') || rawContent.includes('chuyển khoản')) {\n    complaintType = 'PAYMENT';\n  } else {\n    complaintType = 'OTHER';\n  }\n}\n\nlet severity = (extractorOutput.severity || 'MAJOR').toUpperCase();\nif (!['MINOR', 'MAJOR', 'CRITICAL'].includes(severity)) severity = 'MAJOR';\n\nlet deptId = 1;\nlet deptCode = 'SUPPORT';\nlet deptName = 'Chăm sóc khách hàng';\nlet deptEmail = 'support@support.local';\n\nif (complaintType === 'PRODUCT') {\n  deptId = 4;\n  deptCode = 'TECH';\n  deptName = 'Kỹ thuật';\n  deptEmail = 'tech@support.local';\n} else if (complaintType === 'DELIVERY') {\n  deptId = 3;\n  deptCode = 'DELIVERY';\n  deptName = 'Giao hàng';\n  deptEmail = 'delivery@support.local';\n} else if (complaintType === 'PAYMENT') {\n  deptId = 5;\n  deptCode = 'ACCOUNTING';\n  deptName = 'Kế toán';\n  deptEmail = 'accounting@support.local';\n} else if (complaintType === 'STAFF') {\n  deptId = 6;\n  deptCode = 'SALES';\n  deptName = 'Kinh doanh & Quản lý Nhân sự';\n  deptEmail = 'sales@support.local';\n}\n\nlet priority = 'P2';\nif (severity === 'CRITICAL') priority = 'P1';\nelse if (severity === 'MINOR') priority = 'P3';\n\n// Gợi ý phương án giải quyết thông minh theo từng loại khiếu nại\nlet suggestedResolution = extractorOutput.suggested_resolution;\nlet suggestedRootCause = extractorOutput.suggested_root_cause;\nlet suggestedCompensation = extractorOutput.suggested_compensation;\n\nif (!suggestedResolution || suggestedResolution.length < 10) {\n  if (complaintType === 'STAFF') {\n    suggestedResolution = 'Đã kiểm tra camera & lịch sử phục vụ, tiến hành nhắc nhở đào tạo lại nhân sự liên quan và đại diện công ty gửi lời xin lỗi chân thành đến Quý khách.';\n    suggestedRootCause = 'Nhân viên xử lý chưa đúng quy trình và thiếu chuẩn mực giao tiếp với khách hàng.';\n    suggestedCompensation = 'Tặng voucher tri ân 50.000đ & Cam kết nâng cao chất lượng phục vụ.';\n  } else if (complaintType === 'DELIVERY') {\n    suggestedResolution = 'Đã làm việc với đối tác vận chuyển để đẩy nhanh tiến độ và chấn chỉnh nhân viên giao hàng.';\n    suggestedRootCause = 'Đơn vị vận chuyển quá tải hoặc lỗi thao tác của shipper.';\n    suggestedCompensation = 'Miễn phí cước vận chuyển đơn hàng tiếp theo.';\n  } else if (complaintType === 'PRODUCT') {\n    suggestedResolution = 'Đã ghi nhận sự cố sản phẩm, tiến hành thu hồi kiểm định và đổi mới 1-1 miễn phí tận nơi.';\n    suggestedRootCause = 'Lỗi linh kiện từ nhà sản xuất hoặc đóng gói sơ suất.';\n    suggestedCompensation = 'Đổi mới miễn phí + Voucher 50.000đ cho đơn tiếp theo.';\n  } else if (complaintType === 'PAYMENT') {\n    suggestedResolution = 'Đã đối soát cổng thanh toán, hoàn tất hoàn trả số tiền thừa vào tài khoản Quý khách.';\n    suggestedRootCause = 'Chậm trễ trong quá trình đối soát liên ngân hàng/cổng thanh toán.';\n    suggestedCompensation = 'Hoàn tiền 100% số tiền chênh lệch + Voucher tri ân.';\n  } else {\n    suggestedResolution = 'Đã tiếp nhận phản ánh, phối hợp cùng các bộ phận liên quan giải quyết dứt điểm sự cố.';\n    suggestedRootCause = 'Sự cố vận hành hệ thống.';\n    suggestedCompensation = 'Tặng voucher ưu đãi 50.000đ.';\n  }\n}\n\nreturn [{\n  json: {\n    department_id: deptId,\n    department_code: deptCode,\n    department_name: deptName,\n    department_email: deptEmail,\n    complaint_type: complaintType,\n    severity: severity,\n    priority: priority,\n    suggested_resolution: suggestedResolution,\n    suggested_root_cause: suggestedRootCause,\n    suggested_compensation: suggestedCompensation\n  }\n}];"
+        "jsCode": "const extractorOutput = $('Information Extractor').first()?.json?.output || {};\nconst triggerData = ($('Execute Workflow Trigger').isExecuted ? $('Execute Workflow Trigger').first()?.json : $('Webhook - Nhận khiếu nại').first()?.json?.body) || {};\n\nlet rawContent = (triggerData.content_original || triggerData.message || extractorOutput.issue_description || '').toLowerCase();\n\n// Tự động phân loại chính xác complaintType\nlet complaintType = (extractorOutput.complaint_type || '').toUpperCase();\nif (!complaintType || complaintType === 'OTHER') {\n  if (rawContent.includes('nhân viên') || rawContent.includes('thái độ') || rawContent.includes('tư vấn') || rawContent.includes('phục vụ') || rawContent.includes('chăm sóc')) {\n    complaintType = 'STAFF';\n  } else if (rawContent.includes('giao hàng') || rawContent.includes('shipper') || rawContent.includes('vận chuyển') || rawContent.includes('giao trễ') || rawContent.includes('chậm giao')) {\n    complaintType = 'DELIVERY';\n  } else if (rawContent.includes('sản phẩm') || rawContent.includes('tai nghe') || rawContent.includes('loa') || rawContent.includes('hỏng') || rawContent.includes('lỗi') || rawContent.includes('vỡ') || rawContent.includes('rách')) {\n    complaintType = 'PRODUCT';\n  } else if (rawContent.includes('tiền') || rawContent.includes('thanh toán') || rawContent.includes('trừ tiền') || rawContent.includes('chuyển khoản')) {\n    complaintType = 'PAYMENT';\n  } else {\n    complaintType = 'OTHER';\n  }\n}\n\nlet severity = (extractorOutput.severity || 'MAJOR').toUpperCase();\nif (!['MINOR', 'MAJOR', 'CRITICAL'].includes(severity)) severity = 'MAJOR';\n\nlet deptId = 1;\nlet deptCode = 'SUPPORT';\nlet deptName = 'Chăm sóc khách hàng';\nlet deptEmail = 'support@support.local';\n\nif (complaintType === 'PRODUCT') {\n  deptId = 4;\n  deptCode = 'TECH';\n  deptName = 'Kỹ thuật';\n  deptEmail = 'tech@support.local';\n} else if (complaintType === 'DELIVERY') {\n  deptId = 3;\n  deptCode = 'DELIVERY';\n  deptName = 'Giao hàng';\n  deptEmail = 'delivery@support.local';\n} else if (complaintType === 'PAYMENT') {\n  deptId = 5;\n  deptCode = 'ACCOUNTING';\n  deptName = 'Kế toán';\n  deptEmail = 'accounting@support.local';\n} else if (complaintType === 'STAFF') {\n  deptId = 1;\n  deptCode = 'SUPPORT';\n  deptName = 'Chăm sóc khách hàng';\n  deptEmail = 'support@support.local';\n}\n\nlet priority = 'P2';\nif (severity === 'CRITICAL') priority = 'P1';\nelse if (severity === 'MINOR') priority = 'P3';\n\n// Gợi ý phương án giải quyết thông minh theo từng loại khiếu nại\nlet suggestedResolution = extractorOutput.suggested_resolution;\nlet suggestedRootCause = extractorOutput.suggested_root_cause;\nlet suggestedCompensation = extractorOutput.suggested_compensation;\n\nif (!suggestedResolution || suggestedResolution.length < 10) {\n  if (complaintType === 'STAFF') {\n    suggestedResolution = 'Đã kiểm tra camera & lịch sử phục vụ, tiến hành nhắc nhở đào tạo lại nhân sự liên quan và đại diện công ty gửi lời xin lỗi chân thành đến Quý khách.';\n    suggestedRootCause = 'Nhân viên xử lý chưa đúng quy trình và thiếu chuẩn mực giao tiếp với khách hàng.';\n    suggestedCompensation = 'Tặng voucher tri ân 50.000đ & Cam kết nâng cao chất lượng phục vụ.';\n  } else if (complaintType === 'DELIVERY') {\n    suggestedResolution = 'Đã làm việc với đối tác vận chuyển để đẩy nhanh tiến độ và chấn chỉnh nhân viên giao hàng.';\n    suggestedRootCause = 'Đơn vị vận chuyển quá tải hoặc lỗi thao tác của shipper.';\n    suggestedCompensation = 'Miễn phí cước vận chuyển đơn hàng tiếp theo.';\n  } else if (complaintType === 'PRODUCT') {\n    suggestedResolution = 'Đã ghi nhận sự cố sản phẩm, tiến hành thu hồi kiểm định và đổi mới 1-1 miễn phí tận nơi.';\n    suggestedRootCause = 'Lỗi linh kiện từ nhà sản xuất hoặc đóng gói sơ suất.';\n    suggestedCompensation = 'Đổi mới miễn phí + Voucher 50.000đ cho đơn tiếp theo.';\n  } else if (complaintType === 'PAYMENT') {\n    suggestedResolution = 'Đã đối soát cổng thanh toán, hoàn tất hoàn trả số tiền thừa vào tài khoản Quý khách.';\n    suggestedRootCause = 'Chậm trễ trong quá trình đối soát liên ngân hàng/cổng thanh toán.';\n    suggestedCompensation = 'Hoàn tiền 100% số tiền chênh lệch + Voucher tri ân.';\n  } else {\n    suggestedResolution = 'Đã tiếp nhận phản ánh, phối hợp cùng các bộ phận liên quan giải quyết dứt điểm sự cố.';\n    suggestedRootCause = 'Sự cố vận hành hệ thống.';\n    suggestedCompensation = 'Tặng voucher ưu đãi 50.000đ.';\n  }\n}\n\nreturn [{\n  json: {\n    department_id: deptId,\n    department_code: deptCode,\n    department_name: deptName,\n    department_email: deptEmail,\n    complaint_type: complaintType,\n    severity: severity,\n    priority: priority,\n    suggested_resolution: suggestedResolution,\n    suggested_root_cause: suggestedRootCause,\n    suggested_compensation: suggestedCompensation\n  }\n}];"
       },
       "id": "85a67b5b-c553-4153-9e55-0cfb1d2526c5",
       "name": "Xác định phòng ban & Priority",
@@ -446,7 +446,11 @@
       "parameters": {
         "resume": "webhook",
         "httpMethod": "POST",
-        "options": {}
+        "options": {},
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 7,
+        "resumeUnit": "days"
       },
       "id": "b077609b-3720-45da-9cdb-d0934651789a",
       "name": "Wait - Chờ phản hồi phòng ban",
@@ -826,6 +830,40 @@
         2160,
         -140
       ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8080/api/n8n/wait-sessions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'L08_Complaint', step: 'COMPLAINT_DEPT_REPLY', ticket_id: Number($('Chuẩn bị dữ liệu Complaint Case').first()?.json?.ticket_id || 0), entity_code: $('Chuẩn bị dữ liệu Complaint Case').first()?.json?.complaint_code || '', execution_id: String($execution.id || ''), resume_url: String($execution.resumeUrl || '') }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "3992a2c4-9531-493d-8b74-98dd34d02293",
+      "name": "HTTP Request - Đăng ký Wait L08",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4316,
+        128
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
+      },
+      "alwaysOutputData": true
     }
   ],
   "connections": {
@@ -1040,7 +1078,7 @@
         ],
         [
           {
-            "node": "Wait - Chờ phản hồi phòng ban",
+            "node": "HTTP Request - Đăng ký Wait L08",
             "type": "main",
             "index": 0
           }
@@ -1051,7 +1089,7 @@
       "main": [
         [
           {
-            "node": "Wait - Chờ phản hồi phòng ban",
+            "node": "HTTP Request - Đăng ký Wait L08",
             "type": "main",
             "index": 0
           }
@@ -1150,6 +1188,17 @@
         [
           {
             "node": "Xác định phòng ban & Priority",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Đăng ký Wait L08": {
+      "main": [
+        [
+          {
+            "node": "Wait - Chờ phản hồi phòng ban",
             "type": "main",
             "index": 0
           }

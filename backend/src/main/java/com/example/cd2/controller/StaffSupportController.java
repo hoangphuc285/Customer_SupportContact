@@ -1,8 +1,10 @@
 package com.example.cd2.controller;
 
 import com.example.cd2.dto.WarrantyCaseDto;
+import com.example.cd2.security.AccountPrincipal;
 import com.example.cd2.service.StaffSupportService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -23,8 +25,8 @@ public class StaffSupportController {
     // 1. DASHBOARD STATS
     // ==========================================
     @GetMapping({"/support/dashboard/stats", "/staff/dashboard/stats"})
-    public ResponseEntity<Map<String, Object>> getDashboardStats() {
-        return ResponseEntity.ok(service.getDashboardStats());
+    public ResponseEntity<Map<String, Object>> getDashboardStats(@AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(service.getDashboardStats(principal));
     }
 
     // ==========================================
@@ -34,8 +36,9 @@ public class StaffSupportController {
     public ResponseEntity<List<Map<String, Object>>> getTickets(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long agentId,
-            @RequestParam(required = false) String search) {
-        return ResponseEntity.ok(service.getTickets(status, agentId, search));
+            @RequestParam(required = false) String search,
+            @AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(service.getTickets(status, agentId, search, principal));
     }
 
     @GetMapping("/agent/tickets/{id}")
@@ -144,8 +147,8 @@ public class StaffSupportController {
     // 3. LIVE CHAT CSKH
     // ==========================================
     @GetMapping("/chat/staff/conversations")
-    public ResponseEntity<List<Map<String, Object>>> getConversations() {
-        return ResponseEntity.ok(service.getConversations());
+    public ResponseEntity<List<Map<String, Object>>> getConversations(@AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(service.getConversations(principal));
     }
 
 
@@ -198,8 +201,8 @@ public class StaffSupportController {
     // 7. WARRANTY CASES (LUỒNG L10)
     // ==========================================
     @GetMapping({"/staff/warranty-cases", "/portal/warranty-cases"})
-    public ResponseEntity<List<WarrantyCaseDto>> getWarrantyCases() {
-        return ResponseEntity.ok(service.getWarrantyCases());
+    public ResponseEntity<List<WarrantyCaseDto>> getWarrantyCases(@AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(service.getWarrantyCases(principal));
     }
 
     @PostMapping({"/staff/warranty-cases/{id}/complete", "/portal/warranty-cases/{id}/complete"})

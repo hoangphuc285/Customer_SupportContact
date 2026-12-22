@@ -5,6 +5,7 @@ import com.example.cd2.entity.*;
 import com.example.cd2.enums.*;
 import com.example.cd2.exception.ApiException;
 import com.example.cd2.repository.*;
+import com.example.cd2.security.AccountPrincipal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -45,6 +46,7 @@ public class PortalService {
     private final ReportingService reportingService;
     private final AuditLogRepository auditLogs;
     private final StaffRepository staffRepo;
+    private final N8nWaitSessionService waitSessions;
 
     public PortalService(
             CustomerOrderRepository orders,
@@ -64,7 +66,8 @@ public class PortalService {
             QaScoreRepository qaScores,
             ReportingService reportingService,
             AuditLogRepository auditLogs,
-            StaffRepository staffRepo) {
+            StaffRepository staffRepo,
+            N8nWaitSessionService waitSessions) {
         this.orders = orders;
         this.orderItems = orderItems;
         this.tickets = tickets;
@@ -83,6 +86,7 @@ public class PortalService {
         this.reportingService = reportingService;
         this.auditLogs = auditLogs;
         this.staffRepo = staffRepo;
+        this.waitSessions = waitSessions;
     }
 
     // ---- Khach hang: du lieu thuc tu SQL ----
@@ -844,7 +848,11 @@ public class PortalService {
         if (orderCode != null) resumeData.put("order_code", orderCode);
         if (serialNumber != null) resumeData.put("serial_number", serialNumber);
 
-        n8nService.resumeWaitingWebhook(null, resumeData);
+        waitSessions.resumeByTicketAndSteps(
+                t.getId(),
+                List.of("REFUND_ORDER_CODE", "WARRANTY_SERIAL", "REFUND_EVIDENCE"),
+                resumeData
+        );
 
         return Map.of(
                 "status", "SUCCESS",
@@ -918,9 +926,29 @@ public class PortalService {
     // PHÂN HỆ NHÂN VIÊN (STAFF AGENT DASHBOARD)
     // ==========================================
 
+    private boolean isUnrestricted(AccountPrincipal p) {
+        return p == null || p.getRole() == AccountRole.ADMIN || p.getRole() == AccountRole.MANAGER;
+    }
+
+    private boolean canViewTicket(Ticket t, AccountPrincipal p) {
+        if (isUnrestricted(p)) return true;
+        Long myStaffId = p.getStaffId();
+        Long myDeptId = p.getDepartmentId();
+        if (t.getAssignee() != null) {
+            return myStaffId != null && t.getAssignee().getId().equals(myStaffId);
+        }
+        return myDeptId != null && t.getDepartment() != null && t.getDepartment().getId().equals(myDeptId);
+    }
+
     public List<TicketDto> getAllStaffTickets(String channel, String intent, String priority, Boolean needHumanReview) {
+        return getAllStaffTickets(channel, intent, priority, needHumanReview, null);
+    }
+
+    public List<TicketDto> getAllStaffTickets(String channel, String intent, String priority, Boolean needHumanReview, AccountPrincipal principal) {
         List<Ticket> list = tickets.findAllByOrderByCreatedAtDesc();
-        return list.stream().filter(t -> {
+        return list.stream()
+                .filter(t -> canViewTicket(t, principal))
+                .filter(t -> {
             if (channel != null && !channel.isBlank() && !t.getChannel().name().equalsIgnoreCase(channel)) return false;
             if (intent != null && !intent.isBlank() && (t.getIntent() == null || !t.getIntent().name().equalsIgnoreCase(intent))) return false;
             if (priority != null && !priority.isBlank() && !t.getPriority().name().equalsIgnoreCase(priority)) return false;
@@ -1044,7 +1072,8 @@ public class PortalService {
             resumePayload.put("resolution", resolution);
             resumePayload.put("root_cause", rootCause);
             resumePayload.put("compensation", compensation);
-            n8nService.resumeWaitingWebhook("3d2ac6fc-4a09-4c89-98e7-f76f087b5649", resumePayload);
+            Long tId = c.getTicket() != null ? c.getTicket().getId() : null;
+            waitSessions.resumeByStep("COMPLAINT_DEPT_REPLY", c.getComplaintCode(), tId, resumePayload);
         } catch (Exception ex) {
             // log and continue
         }
@@ -1118,10 +1147,13 @@ public class PortalService {
             resumePayload.put("refund_id", id);
             resumePayload.put("evidence_url", r.getEvidenceUrl() != null ? r.getEvidenceUrl() : "https://images.unsplash.com/photo-1505740420928-5e560c06d30e");
             resumePayload.put("order_code", r.getOrder() != null ? r.getOrder().getOrderCode() : "ORD-1001");
-            // Đánh thức cả 3 loại Wait Webhook nếu n8n đang tạm dừng
-            n8nService.resumeWaitingWebhook("698f41c4-e7fe-4b09-b8c9-d0d3d14f1e47", resumePayload);
-            n8nService.resumeWaitingWebhook("44c7676f-26a7-42a9-8814-a28f964c3aa6", resumePayload);
-            n8nService.resumeWaitingWebhook("4e1a695c-b896-41a7-bb60-a44ed0dcc324", resumePayload);
+            Long tId = r.getTicket() != null ? r.getTicket().getId() : null;
+            // Đánh thức đúng Wait node đang chờ của đơn hoàn tiền này
+            if (!waitSessions.resumeByStep("REFUND_APPROVAL", r.getRefundCode(), tId, resumePayload)) {
+                if (!waitSessions.resumeByStep("REFUND_EVIDENCE", r.getRefundCode(), tId, resumePayload)) {
+                    waitSessions.resumeByStep("REFUND_ORDER_CODE", r.getRefundCode(), tId, resumePayload);
+                }
+            }
         } catch (Exception ex) {
             log.warn("Lỗi đánh thức n8n duyệt hoàn tiền L09: {}", ex.getMessage());
         }
@@ -1165,7 +1197,8 @@ public class PortalService {
             resumePayload.put("refund_code", r.getRefundCode());
             resumePayload.put("status", "REJECTED");
             resumePayload.put("refund_id", id);
-            n8nService.resumeWaitingWebhook("698f41c4-e7fe-4b09-b8c9-d0d3d14f1e47", resumePayload);
+            Long tId = r.getTicket() != null ? r.getTicket().getId() : null;
+            waitSessions.resumeByStep("REFUND_APPROVAL", r.getRefundCode(), tId, resumePayload);
         } catch (Exception ex) {
             log.warn("Lỗi đánh thức n8n từ chối hoàn tiền L09: {}", ex.getMessage());
         }
@@ -1198,7 +1231,10 @@ public class PortalService {
             Map<String, Object> resumePayload = new HashMap<>();
             resumePayload.put("order_code", orderCode);
             resumePayload.put("refund_code", refundCode);
-            n8nService.resumeWaitingWebhook("4e1a695c-b896-41a7-bb60-a44ed0dcc324", resumePayload);
+            Long tId = refunds.findByRefundCode(refundCode)
+                    .map(ref -> ref.getTicket() != null ? ref.getTicket().getId() : null)
+                    .orElse(null);
+            waitSessions.resumeByStep("REFUND_ORDER_CODE", refundCode, tId, resumePayload);
         } catch (Exception ex) {
             log.warn("Lỗi đánh thức n8n Wait bổ sung mã đơn L09: {}", ex.getMessage());
         }
@@ -1225,7 +1261,10 @@ public class PortalService {
             Map<String, Object> resumePayload = new HashMap<>();
             resumePayload.put("evidence_url", evidenceUrl);
             resumePayload.put("refund_code", refundCode);
-            n8nService.resumeWaitingWebhook("44c7676f-26a7-42a9-8814-a28f964c3aa6", resumePayload);
+            Long tId = refunds.findByRefundCode(refundCode)
+                    .map(ref -> ref.getTicket() != null ? ref.getTicket().getId() : null)
+                    .orElse(null);
+            waitSessions.resumeByStep("REFUND_EVIDENCE", refundCode, tId, resumePayload);
         } catch (Exception ex) {
             log.warn("Lỗi đánh thức n8n Wait bổ sung ảnh L09: {}", ex.getMessage());
         }
@@ -1257,10 +1296,24 @@ public class PortalService {
 
     // Danh sách chờ duyệt (L05, L09, L03 - Thay cho Telegram Send and Wait)
     public Map<String, Object> getPendingApprovals() {
+        return getPendingApprovals(null);
+    }
+
+    public Map<String, Object> getPendingApprovals(AccountPrincipal principal) {
         List<Refund> pendingRefunds = refunds.findByStatusInOrderByIdDesc(
                 List.of(RefundStatus.PENDING_APPROVAL, RefundStatus.PENDING_INFO)
-        );
-        List<Ticket> pendingTickets = tickets.findByNeedHumanReviewTrueOrderByCreatedAtDesc();
+        ).stream().filter(r -> {
+            if (isUnrestricted(principal)) return true;
+            Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
+            if (s != null) return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
+            return "ACCOUNTING".equalsIgnoreCase(principal.getDepartmentCode()) || principal.getRole() == AccountRole.TEAM_LEAD;
+        }).toList();
+        List<Ticket> pendingTickets = tickets.findByNeedHumanReviewTrueOrderByCreatedAtDesc().stream()
+                .filter(t -> {
+                    if (isUnrestricted(principal)) return true;
+                    if ("ACCOUNTING".equalsIgnoreCase(principal.getDepartmentCode())) return false;
+                    return canViewTicket(t, principal);
+                }).toList();
 
         List<RefundDto> refundDtos = pendingRefunds.stream().map(r -> new RefundDto(
                 r.getId(),
@@ -1317,7 +1370,21 @@ public class PortalService {
 
     // Quản lý khiếu nại (L08)
     public List<Map<String, Object>> getAllStaffComplaints() {
-        return complaints.findAllByOrderByIdDesc().stream().map(c -> {
+        return getAllStaffComplaints(null);
+    }
+
+    public List<Map<String, Object>> getAllStaffComplaints(AccountPrincipal principal) {
+        return complaints.findAllByOrderByIdDesc().stream()
+                .filter(c -> {
+                    if (isUnrestricted(principal)) return true;
+                    Staff s = c.getStaff() != null ? c.getStaff() : (c.getTicket() != null ? c.getTicket().getAssignee() : null);
+                    if (s != null) {
+                        return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
+                    }
+                    Department d = c.getDepartment() != null ? c.getDepartment() : (c.getTicket() != null ? c.getTicket().getDepartment() : null);
+                    return principal.getDepartmentId() != null && d != null && d.getId().equals(principal.getDepartmentId());
+                })
+                .map(c -> {
             Map<String, Object> m = new HashMap<>();
             m.put("id", c.getId());
             m.put("complaintCode", c.getComplaintCode());
@@ -1353,7 +1420,20 @@ public class PortalService {
 
     // Quản lý hoàn tiền (L09)
     public List<RefundDto> getAllStaffRefunds() {
-        return refunds.findAllByOrderByIdDesc().stream().map(r -> {
+        return getAllStaffRefunds(null);
+    }
+
+    public List<RefundDto> getAllStaffRefunds(AccountPrincipal principal) {
+        return refunds.findAllByOrderByIdDesc().stream()
+                .filter(r -> {
+                    if (isUnrestricted(principal)) return true;
+                    Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
+                    if (s != null) {
+                        return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
+                    }
+                    return "ACCOUNTING".equalsIgnoreCase(principal.getDepartmentCode()) || principal.getRole() == AccountRole.TEAM_LEAD;
+                })
+                .map(r -> {
             Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
             return new RefundDto(
                     r.getId(),
@@ -1376,7 +1456,20 @@ public class PortalService {
 
     // Quản lý bảo hành (L10)
     public List<Map<String, Object>> getAllStaffWarranties() {
-        return warrantyCases.findAllByOrderByCreatedAtDesc().stream().map(w -> {
+        return getAllStaffWarranties(null);
+    }
+
+    public List<Map<String, Object>> getAllStaffWarranties(AccountPrincipal principal) {
+        return warrantyCases.findAllByOrderByCreatedAtDesc().stream()
+                .filter(w -> {
+                    if (isUnrestricted(principal)) return true;
+                    Staff s = w.getStaff() != null ? w.getStaff() : (w.getTicket() != null ? w.getTicket().getAssignee() : null);
+                    if (s != null) {
+                        return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
+                    }
+                    return "TECH".equalsIgnoreCase(principal.getDepartmentCode());
+                })
+                .map(w -> {
             Map<String, Object> m = new HashMap<>();
             m.put("id", w.getId());
             m.put("caseCode", w.getCaseCode());
@@ -1514,7 +1607,7 @@ public class PortalService {
                 if (t != null) {
                     resumeData.put("ticket_id", t.getId());
                 }
-                n8nService.resumeWaitingWebhook("c98e4ff5-d5ac-488c-9391-b1e771184f3d", resumeData);
+                waitSessions.resumeByStep("WARRANTY_PROGRESS", wc.getCaseCode(), t != null ? t.getId() : null, resumeData);
             } catch (Exception ex) {
                 log.warn("Lỗi đánh thức n8n L10: {}", ex.getMessage());
             }

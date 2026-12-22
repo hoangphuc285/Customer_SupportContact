@@ -1,29 +1,38 @@
 'use client';
-import { API_BASE } from '@/utils/api';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { 
-    Shield, 
+import { useSearchParams } from 'next/navigation';
+import {
+    Shield,
     ShieldCheck,
-    ArrowLeft, 
-    Wrench, 
-    CheckCircle2, 
-    AlertCircle, 
-    ArrowRight, 
-    Copy, 
-    Check, 
-    Clock, 
-    Building2, 
-    Truck, 
-    MapPin, 
-    HelpCircle, 
-    Sparkles, 
-    Tag, 
-    Headphones,
-    FileText
+    ArrowLeft,
+    Wrench,
+    CheckCircle2,
+    AlertCircle,
+    ArrowRight,
+    Copy,
+    Check,
+    Clock,
+    Building2,
+    Truck,
+    MapPin,
+    Tag,
+    LogIn,
+    Calendar,
+    Info,
 } from 'lucide-react';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
+import OrderPicker from '@/components/user/OrderPicker';
+import StatusBadge from '@/components/user/StatusBadge';
+import {
+    PortalOrder,
+    PortalWarranty,
+    WARRANTY_STATUS_LABEL,
+    formatDateVi,
+    getDaysRemaining,
+    getStoredUser,
+} from '@/components/user/types';
 
 const COMMON_SYMPTOMS = [
     'Liệt phím / Phím bấm không ăn',
@@ -31,66 +40,80 @@ const COMMON_SYMPTOMS = [
     'Chai pin / Không nhận sạc / Nóng máy',
     'Mất kết nối Bluetooth / Chập chờn',
     'Loa rè / Micro thu âm nhỏ',
-    'Máy không lên nguồn / Tự động sập nguồn'
+    'Máy không lên nguồn / Tự động sập nguồn',
 ];
 
 const SERVICE_TYPES = [
     {
         id: 'SEND_IN',
-        title: 'Gửi máy về Trung tâm qua bưu tá (Miễn phí 2 chiều)',
-        desc: 'Shipper LotusCare đến lấy thiết bị tại nhà bạn và hoàn trả tận nơi sau khi sửa chữa xong.',
-        badge: 'Khuyên Dùng',
-        icon: Truck
+        title: 'Gửi máy qua bưu tá',
+        desc: 'Miễn phí 2 chiều — shipper lấy máy tại nhà và hoàn trả sau sửa chữa.',
+        badge: 'Khuyên dùng',
+        icon: Truck,
     },
     {
         id: 'CARRY_IN',
-        title: 'Mang trực tiếp đến Trung tâm Bảo hành LotusCare',
-        desc: 'Được Kỹ thuật viên kiểm tra lỗi phần cứng tại chỗ và nhận máy theo biên bản tiếp nhận.',
-        badge: 'Nhanh Chóng',
-        icon: Building2
+        title: 'Mang tới trung tâm',
+        desc: 'Kỹ thuật viên kiểm tra lỗi phần cứng trực tiếp và lập biên bản ngay.',
+        badge: 'Nhanh chóng',
+        icon: Building2,
     },
     {
         id: 'ON_SITE',
-        title: 'Kỹ thuật viên hỗ trợ tận nơi (Nội thành)',
-        desc: 'Áp dụng cho máy tính để bàn (PC), màn hình lớn hoặc khách hàng doanh nghiệp.',
-        badge: 'Tại Nhà',
-        icon: Wrench
-    }
+        title: 'Hỗ trợ tận nơi',
+        desc: 'Áp dụng cho PC, màn hình lớn hoặc khách hàng khu vực nội thành.',
+        badge: 'Tại nhà',
+        icon: Wrench,
+    },
 ];
 
-export default function UserWarrantyPage() {
-    const router = useRouter();
+function WarrantyFormContent() {
+    const searchParams = useSearchParams();
+    const initialSerial = searchParams.get('serial') || '';
+    const initialOrderCode = searchParams.get('orderCode') || '';
+
     const [user, setUser] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [needsLogin, setNeedsLogin] = useState(false);
     const [copied, setCopied] = useState(false);
 
+    const [selectedWarranty, setSelectedWarranty] = useState<PortalWarranty | null>(null);
+
     // Form inputs
-    const [serialNumber, setSerialNumber] = useState('SN-ANC-2026-881');
-    const [orderCode, setOrderCode] = useState('');
+    const [serialNumber, setSerialNumber] = useState(initialSerial);
+    const [orderCode, setOrderCode] = useState(initialOrderCode);
     const [serviceType, setServiceType] = useState('SEND_IN');
     const [issueDescription, setIssueDescription] = useState('');
     const [customerPhone, setCustomerPhone] = useState('');
     const [returnAddress, setReturnAddress] = useState('');
 
-    // Kết quả sau khi gửi thành công
+    // Submission result
     const [warrantyResult, setWarrantyResult] = useState<any | null>(null);
 
     useEffect(() => {
-        const saved = localStorage.getItem('user_account') || localStorage.getItem('user_info');
-        if (saved) {
-            try {
-                const u = JSON.parse(saved);
-                setUser(u);
-                if (u.phone) setCustomerPhone(u.phone);
-            } catch {
-                setUser(null);
-            }
+        const u = getStoredUser();
+        if (u) {
+            setUser(u);
+            if (u.phone) setCustomerPhone(String(u.phone));
         }
     }, []);
 
+    useEffect(() => {
+        if (initialSerial) setSerialNumber(initialSerial);
+        if (initialOrderCode) setOrderCode(initialOrderCode);
+    }, [initialSerial, initialOrderCode]);
+
+    const handleSelectWarranty = (warranty: PortalWarranty, matchedOrder?: PortalOrder) => {
+        setSelectedWarranty(warranty);
+        setSerialNumber(warranty.serialNumber);
+        if (matchedOrder?.orderCode) {
+            setOrderCode(matchedOrder.orderCode);
+        }
+    };
+
     const copyToClipboard = (text: string) => {
-        navigator.clipboard.writeText(text);
+        navigator.clipboard?.writeText(text);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
@@ -98,389 +121,531 @@ export default function UserWarrantyPage() {
     const addSymptom = (symptom: string) => {
         if (!issueDescription) {
             setIssueDescription(symptom);
-        } else if (!issueDescription.includes(symptom)) {
-            setIssueDescription(prev => `${prev}, ${symptom.toLowerCase()}`);
+        } else if (!issueDescription.toLowerCase().includes(symptom.toLowerCase())) {
+            setIssueDescription((prev) => `${prev}, ${symptom.toLowerCase()}`);
         }
+    };
+
+    const handleReset = () => {
+        setWarrantyResult(null);
+        setErrorMsg(null);
+        setNeedsLogin(false);
+        setSelectedWarranty(null);
+        setSerialNumber('');
+        setOrderCode('');
+        setIssueDescription('');
+        setReturnAddress('');
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setErrorMsg(null);
+        setNeedsLogin(false);
         setLoading(true);
 
-        const token = localStorage.getItem('jwt_token') || localStorage.getItem('agent_token');
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const fullDescription =
+            issueDescription.trim() +
+            (returnAddress.trim()
+                ? ` | Địa chỉ nhận lại máy: ${returnAddress.trim()} (SĐT: ${customerPhone.trim()})`
+                : customerPhone.trim()
+                ? ` | SĐT liên hệ: ${customerPhone.trim()}`
+                : '');
 
-        const fullDescription = issueDescription.trim() + 
-            (returnAddress.trim() ? ` | Địa chỉ nhận lại máy: ${returnAddress.trim()} (SĐT: ${customerPhone.trim() || '0901234567'})` : '');
-
-        const payload = {
-            serialNumber: serialNumber.trim().toUpperCase() || 'SN-XYZ-1024',
-            serviceType: serviceType,
-            issueDescription: fullDescription || 'Kiểm tra và thẩm định bảo hành thiết bị phần cứng',
-            orderCode: orderCode.trim() || undefined,
-            customerId: user?.id || 2
+        const payload: Record<string, any> = {
+            serialNumber: serialNumber.trim().toUpperCase(),
+            serviceType,
+            issueDescription: fullDescription || 'Kiểm tra và thẩm định bảo hành thiết bị',
+            orderCode: orderCode.trim().toUpperCase() || undefined,
         };
+        if (user?.customerId || user?.id) {
+            payload.customerId = user.customerId || user.id;
+        }
 
         try {
             const res = await fetch(`${API_BASE}/api/portal/warranties/claims`, {
                 method: 'POST',
-                headers,
-                body: JSON.stringify(payload)
+                headers: getAuthHeaders(true),
+                body: JSON.stringify(payload),
             });
+
+            if (res.status === 401) {
+                setNeedsLogin(true);
+                setErrorMsg('Phiên đăng nhập đã hết hạn hoặc bạn chưa đăng nhập. Vui lòng đăng nhập để tạo hồ sơ bảo hành.');
+                return;
+            }
 
             const data = await res.json().catch(() => null);
 
             if (res.ok && data) {
                 setWarrantyResult(data);
             } else {
-                setErrorMsg(data?.message || data?.error || 'Không thể tạo hồ sơ bảo hành. Vui lòng kiểm tra lại số Serial!');
+                setErrorMsg(data?.message || data?.error || 'Không thể tạo hồ sơ bảo hành. Vui lòng kiểm tra lại số Serial.');
             }
-        } catch (err: any) {
-            setErrorMsg('Lỗi kết nối máy chủ. Vui lòng thử lại sau giây lát!');
+        } catch {
+            setErrorMsg('Không thể kết nối đến máy chủ. Vui lòng thử lại sau giây lát.');
         } finally {
             setLoading(false);
         }
     };
 
+    const selectedServiceObj = SERVICE_TYPES.find((s) => s.id === serviceType) || SERVICE_TYPES[0];
+    const selectedDaysLeft = getDaysRemaining(selectedWarranty?.endDate);
+
     return (
-        <div className="max-w-4xl mx-auto space-y-8 pb-16">
-            
-            {/* BREADCRUMB & HEADER */}
-            <div className="flex items-center gap-3">
-                <Link
-                    href="/user"
-                    className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition shadow-2xs"
-                >
-                    <ArrowLeft size={16} />
-                </Link>
-                <div>
-                    <div className="flex items-center gap-2 mb-0.5">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200 font-mono">
-                            LUỒNG L10 • BẢO HÀNH CHÍNH HÃNG
-                        </span>
-                        <span className="text-xs text-slate-400 font-medium">Phòng Kỹ thuật & Sửa chữa LotusCare</span>
+        <div className="max-w-6xl mx-auto space-y-6 pb-16">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex items-start gap-3">
+                    <Link
+                        href="/user"
+                        className="mt-1 p-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
+                        aria-label="Quay lại trang chủ"
+                    >
+                        <ArrowLeft size={16} />
+                    </Link>
+                    <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                <Shield size={11} aria-hidden="true" />
+                                Bảo hành chính hãng
+                            </span>
+                            <span className="text-xs text-slate-500">Trung tâm Kỹ thuật & Sửa chữa LotusCare</span>
+                        </div>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                            Đăng ký bảo hành & sửa chữa
+                        </h1>
                     </div>
-                    <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-                        <Shield className="text-blue-600 shrink-0" size={26} />
-                        <span>Đăng Ký Bảo Hành Thiết Bị & Sửa Chữa</span>
-                    </h1>
                 </div>
+
+                <Link
+                    href="/user/orders?tab=warranties"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700 hover:text-blue-700 text-xs font-semibold transition-colors whitespace-nowrap self-start sm:self-center cursor-pointer"
+                >
+                    <Clock size={14} aria-hidden="true" />
+                    <span>Xem thiết bị & lịch sử bảo hành</span>
+                </Link>
             </div>
 
-            {/* MÀN HÌNH THÀNH CÔNG */}
             {warrantyResult ? (
-                <div className="bg-white rounded-3xl border border-blue-200 p-8 sm:p-10 shadow-xl space-y-6 text-center animate-in fade-in zoom-in-95 duration-200">
-                    <div className="w-16 h-16 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto ring-8 ring-blue-50/50">
-                        <CheckCircle2 size={36} />
+                /* Confirmation Screen */
+                <div className="bg-white rounded-2xl border border-blue-200 p-6 sm:p-10 shadow-sm max-w-2xl mx-auto text-center space-y-6">
+                    <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center mx-auto">
+                        <CheckCircle2 size={32} aria-hidden="true" />
                     </div>
 
                     <div className="space-y-2">
-                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 inline-flex items-center gap-1.5">
-                            <Wrench size={14} />
-                            Đã gán Kỹ thuật viên & Tiếp nhận vào quy trình bảo hành
-                        </span>
-                        <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                            Tạo Hồ Sơ Bảo Hành Thành Công!
+                        <div className="flex justify-center">
+                            <StatusBadge status="CREATED" label="Đã tiếp nhận hồ sơ" />
+                        </div>
+                        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+                            Đăng ký bảo hành thành công
                         </h2>
-                        <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto">
-                            Hệ thống đã tự động gán thiết bị cho <strong>{warrantyResult.staffName || 'Kỹ thuật viên LotusCare'}</strong> tiếp nhận. Bạn có thể theo dõi tiến trình kiểm định lỗi và biên bản sửa chữa theo thời gian thực.
+                        <p className="text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+                            Thiết bị đã được phân công cho <strong>{warrantyResult.staffName || 'Kỹ thuật viên LotusCare'}</strong> tiếp nhận kiểm tra. Bạn có thể theo dõi tiến độ sửa chữa tại mục Bảo hành.
                         </p>
                     </div>
 
-                    {/* CHI TIẾT HỒ SƠ BẢO HÀNH */}
-                    <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200/90 max-w-lg mx-auto text-left space-y-3 font-medium text-xs sm:text-sm">
-                        <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                            <span className="text-slate-500">Mã tiếp nhận (Case Code):</span>
-                            <div className="flex items-center gap-1.5">
-                                <span className="font-mono font-bold text-blue-700 text-sm sm:text-base">
+                    <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-3 text-sm">
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+                            <span className="text-slate-600 text-xs font-medium">Mã hồ sơ bảo hành</span>
+                            <div className="flex items-center gap-2">
+                                <span className="font-mono font-bold text-blue-700 text-base">
                                     {warrantyResult.caseCode}
                                 </span>
                                 <button
                                     type="button"
                                     onClick={() => copyToClipboard(warrantyResult.caseCode)}
-                                    className="p-1 hover:text-slate-800 text-slate-400"
-                                    title="Sao chép"
+                                    className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer"
+                                    aria-label="Sao chép mã hồ sơ bảo hành"
                                 >
                                     {copied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
                                 </button>
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-between">
-                            <span className="text-slate-500">Số Serial Number thiết bị:</span>
-                            <span className="font-mono font-bold text-slate-900">{warrantyResult.serialNumber}</span>
+                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                            <span className="text-slate-600">Số Serial thiết bị</span>
+                            <span className="font-mono font-bold text-slate-900">{warrantyResult.serialNumber || serialNumber}</span>
                         </div>
 
-                        <div className="flex items-center justify-between">
-                            <span className="text-slate-500">Kỹ thuật viên phụ trách:</span>
-                            <span className="font-bold text-slate-900 flex items-center gap-1.5 text-blue-700">
-                                <Wrench size={14} />
-                                <span>{warrantyResult.staffName || 'Kỹ thuật viên'}</span>
+                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                            <span className="text-slate-600">Kỹ thuật viên phụ trách</span>
+                            <span className="font-semibold text-blue-700 inline-flex items-center gap-1.5">
+                                <Wrench size={14} aria-hidden="true" />
+                                {warrantyResult.staffName || 'Kỹ thuật viên LotusCare'}
                             </span>
                         </div>
 
-                        <div className="flex items-center justify-between">
-                            <span className="text-slate-500">Mã vé hỗ trợ (Ticket Code):</span>
-                            <span className="font-mono font-bold text-indigo-700">{warrantyResult.ticketCode || 'TK-WARRANTY'}</span>
-                        </div>
+                        {warrantyResult.ticketCode && (
+                            <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                                <span className="text-slate-600">Mã vé hỗ trợ</span>
+                                <span className="font-mono font-semibold text-slate-900">{warrantyResult.ticketCode}</span>
+                            </div>
+                        )}
 
-                        <div className="flex items-center justify-between">
-                            <span className="text-slate-500">Trung tâm bảo hành tiếp nhận:</span>
-                            <span className="text-slate-800 font-semibold">{warrantyResult.serviceCenter || 'Trung tâm bảo hành LotusCare'}</span>
+                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                            <span className="text-slate-600">Trung tâm tiếp nhận</span>
+                            <span className="font-medium text-slate-800">{warrantyResult.serviceCenter || 'Trung tâm bảo hành LotusCare'}</span>
                         </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
                         <Link
-                            href={`/user/tickets?q=${encodeURIComponent(warrantyResult.ticketCode || warrantyResult.caseCode)}`}
-                            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm transition shadow-md shadow-blue-600/20 flex items-center justify-center gap-2"
+                            href="/user/orders?tab=warranties"
+                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors cursor-pointer"
                         >
-                            <span>Theo Dõi Tiến Trình Vé Này</span>
+                            <span>Xem lịch sử bảo hành</span>
                             <ArrowRight size={15} />
                         </Link>
                         <Link
-                            href="/user/tickets"
-                            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm transition"
+                            href={`/user/tickets?q=${encodeURIComponent(warrantyResult.ticketCode || warrantyResult.caseCode)}`}
+                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
                         >
-                            Xem Tất Cả Vé Của Tôi
+                            Theo dõi vé hỗ trợ
                         </Link>
                         <button
                             type="button"
-                            onClick={() => setWarrantyResult(null)}
-                            className="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition"
+                            onClick={handleReset}
+                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
                         >
-                            Tạo phiếu bảo hành khác
+                            Tạo phiếu khác
                         </button>
                     </div>
                 </div>
             ) : (
-                /* FORM ĐIỀN THÔNG TIN BẢO HÀNH */
-                <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
-                    {/* Header Banner */}
-                    <div className="p-6 sm:p-8 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white space-y-2">
-                        <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-white/15 text-white backdrop-blur-md uppercase tracking-wider inline-flex items-center gap-1.5">
-                            <Shield size={13} />
-                            <span>Bảo Hành 1-Đổi-1 & Linh Kiện Chính Hãng 100%</span>
-                        </span>
-                        <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-                            Thông Tin Thiết Bị & Triệu Chứng Lỗi
-                        </h2>
-                        <p className="text-xs sm:text-sm text-sky-100 leading-relaxed max-w-2xl">
-                            Vui lòng nhập số Serial Number trên thân máy để Kỹ thuật viên kiểm tra hạn bảo hành và thẩm định phương án khắc phục tối ưu nhất.
-                        </p>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    {/* Main Form */}
+                    <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                        <div className="px-6 py-5 border-b border-slate-100 bg-slate-50/60">
+                            <h2 className="text-base font-bold text-slate-900">
+                                Thông tin thiết bị & triệu chứng lỗi
+                            </h2>
+                            <p className="text-xs text-slate-600 mt-0.5">
+                                Chọn thiết bị còn bảo hành trong tài khoản để tự động điền số Serial, hoặc nhập trực tiếp mã in trên thân máy.
+                            </p>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-6">
+                            {errorMsg && (
+                                <div
+                                    role="alert"
+                                    className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                >
+                                    <div className="flex items-start gap-2.5">
+                                        <AlertCircle size={18} className="text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+                                        <span>{errorMsg}</span>
+                                    </div>
+                                    {needsLogin && (
+                                        <Link
+                                            href="/login"
+                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                                        >
+                                            <LogIn size={13} />
+                                            <span>Đăng nhập</span>
+                                        </Link>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Reusable Warranty / Order Picker */}
+                            <OrderPicker
+                                mode="warranty"
+                                selectedCode={serialNumber}
+                                onSelectWarranty={handleSelectWarranty}
+                            />
+
+                            {/* Section 1: Device ID */}
+                            <div className="space-y-4 pt-2 border-t border-slate-100">
+                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                                    <Tag size={15} className="text-blue-600" aria-hidden="true" />
+                                    <span>1. Định danh thiết bị</span>
+                                </h3>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="warranty-serial" className="block text-xs font-semibold text-slate-700">
+                                            Số Serial Number (S/N) <span className="text-rose-600">*</span>
+                                        </label>
+                                        <input
+                                            id="warranty-serial"
+                                            type="text"
+                                            required
+                                            value={serialNumber}
+                                            onChange={(e) => {
+                                                const v = e.target.value;
+                                                setSerialNumber(v);
+                                                if (selectedWarranty && selectedWarranty.serialNumber.toUpperCase() !== v.trim().toUpperCase()) {
+                                                    setSelectedWarranty(null);
+                                                }
+                                            }}
+                                            placeholder="Ví dụ: SN-ANC-2026-881"
+                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
+                                        />
+                                        <p className="text-xs text-slate-500">
+                                            Xem trên tem barcode mặt lưng máy hoặc hóa đơn mua hàng.
+                                        </p>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="warranty-order-code" className="block text-xs font-semibold text-slate-700">
+                                            Mã đơn hàng liên kết (tùy chọn)
+                                        </label>
+                                        <input
+                                            id="warranty-order-code"
+                                            type="text"
+                                            value={orderCode}
+                                            onChange={(e) => setOrderCode(e.target.value)}
+                                            placeholder="Ví dụ: DH-1001"
+                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
+                                        />
+                                        <p className="text-xs text-slate-500">
+                                            Giúp đối chiếu ngày mua và hạn bảo hành nhanh hơn.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Section 2: Service Method */}
+                            <div className="space-y-3 pt-5 border-t border-slate-100">
+                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                                    <Truck size={15} className="text-blue-600" aria-hidden="true" />
+                                    <span>2. Hình thức tiếp nhận thiết bị</span>
+                                </h3>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Hình thức tiếp nhận thiết bị">
+                                    {SERVICE_TYPES.map((st) => {
+                                        const Icon = st.icon;
+                                        const isSelected = serviceType === st.id;
+                                        return (
+                                            <button
+                                                key={st.id}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={isSelected}
+                                                onClick={() => setServiceType(st.id)}
+                                                className={`p-4 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                                                    isSelected
+                                                        ? 'bg-blue-50/70 border-blue-600 ring-2 ring-blue-500/15'
+                                                        : 'bg-white border-slate-200 hover:border-blue-300'
+                                                }`}
+                                            >
+                                                <div className="space-y-2">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <div
+                                                            className={`p-2 rounded-lg ${
+                                                                isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+                                                            }`}
+                                                        >
+                                                            <Icon size={16} aria-hidden="true" />
+                                                        </div>
+                                                        <span
+                                                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                                                isSelected
+                                                                    ? 'bg-blue-600 text-white'
+                                                                    : 'bg-slate-100 text-slate-600'
+                                                            }`}
+                                                        >
+                                                            {st.badge}
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-sm font-bold text-slate-900">{st.title}</p>
+                                                    <p className="text-xs text-slate-600 leading-relaxed">{st.desc}</p>
+                                                </div>
+                                                <span className={`text-xs font-semibold ${isSelected ? 'text-blue-700' : 'text-slate-500'}`}>
+                                                    {isSelected ? 'Đã chọn' : 'Chọn hình thức'}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Section 3: Symptoms */}
+                            <div className="space-y-4 pt-5 border-t border-slate-100">
+                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                                    <Wrench size={15} className="text-blue-600" aria-hidden="true" />
+                                    <span>3. Triệu chứng lỗi & mô tả kỹ thuật</span>
+                                </h3>
+
+                                <div className="space-y-2">
+                                    <p className="text-xs text-slate-600 font-medium">Chọn nhanh dấu hiệu lỗi thường gặp:</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {COMMON_SYMPTOMS.map((sym) => (
+                                            <button
+                                                key={sym}
+                                                type="button"
+                                                onClick={() => addSymptom(sym)}
+                                                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-300 transition-colors cursor-pointer"
+                                            >
+                                                + {sym}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label htmlFor="warranty-issue" className="block text-xs font-semibold text-slate-700">
+                                        Mô tả chi tiết sự cố <span className="text-rose-600">*</span>
+                                    </label>
+                                    <textarea
+                                        id="warranty-issue"
+                                        required
+                                        rows={4}
+                                        value={issueDescription}
+                                        onChange={(e) => setIssueDescription(e.target.value)}
+                                        placeholder="Ví dụ: Thiết bị mua được 2 tháng, phím Space không nhận tín hiệu và đèn LED nhấp nháy liên tục..."
+                                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors resize-y"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Section 4: Contact & Return Address */}
+                            <div className="space-y-4 pt-5 border-t border-slate-100">
+                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                                    <MapPin size={15} className="text-blue-600" aria-hidden="true" />
+                                    <span>4. Liên hệ & địa chỉ nhận lại máy</span>
+                                </h3>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="warranty-phone" className="block text-xs font-semibold text-slate-700">
+                                            Số điện thoại liên hệ <span className="text-rose-600">*</span>
+                                        </label>
+                                        <input
+                                            id="warranty-phone"
+                                            type="tel"
+                                            required
+                                            value={customerPhone}
+                                            onChange={(e) => setCustomerPhone(e.target.value)}
+                                            placeholder="Ví dụ: 0912345678"
+                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
+                                        />
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="warranty-address" className="block text-xs font-semibold text-slate-700">
+                                            Địa chỉ nhận lại thiết bị
+                                        </label>
+                                        <input
+                                            id="warranty-address"
+                                            type="text"
+                                            value={returnAddress}
+                                            onChange={(e) => setReturnAddress(e.target.value)}
+                                            placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành"
+                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Submit */}
+                            <div className="pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <p className="text-xs text-slate-600 flex items-center gap-2">
+                                    <ShieldCheck size={16} className="text-blue-600 shrink-0" aria-hidden="true" />
+                                    <span>Kỹ thuật viên xác nhận tình trạng và chi phí (nếu ngoài bảo hành) trước khi sửa.</span>
+                                </p>
+
+                                <button
+                                    type="submit"
+                                    disabled={loading}
+                                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+                                >
+                                    {loading ? (
+                                        <>
+                                            <Wrench size={16} className="animate-spin motion-reduce:animate-none" />
+                                            <span>Đang đăng ký...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span>Đăng ký bảo hành</span>
+                                            <ArrowRight size={16} />
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </form>
                     </div>
 
-                    {errorMsg && (
-                        <div className="m-6 sm:m-8 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex items-start gap-3">
-                            <AlertCircle size={18} className="text-rose-600 shrink-0 mt-0.5" />
-                            <div>{errorMsg}</div>
-                        </div>
-                    )}
+                    {/* Sticky Device Summary Sidebar */}
+                    <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
+                        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
+                            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                <ShieldCheck size={16} className="text-blue-600" aria-hidden="true" />
+                                <span>Thiết bị đã chọn</span>
+                            </h2>
 
-                    <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
-                        {/* 1. THÔNG TIN THIẾT BỊ */}
-                        <div className="space-y-4">
-                            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 font-mono">
-                                <Tag size={14} className="text-blue-600" />
-                                <span>1. Thông tin định danh thiết bị</span>
+                            {selectedWarranty ? (
+                                <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2 text-xs">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-mono font-bold text-slate-900">{selectedWarranty.serialNumber}</span>
+                                        <StatusBadge
+                                            status={selectedWarranty.status}
+                                            label={WARRANTY_STATUS_LABEL[selectedWarranty.status] || selectedWarranty.status}
+                                        />
+                                    </div>
+                                    <p className="font-semibold text-slate-800">{selectedWarranty.productName}</p>
+                                    <p className="text-slate-600 flex items-center gap-1.5">
+                                        <Calendar size={12} aria-hidden="true" />
+                                        <span>
+                                            Hết hạn: {formatDateVi(selectedWarranty.endDate)}
+                                            {selectedDaysLeft !== null && selectedDaysLeft >= 0
+                                                ? ` (còn ${selectedDaysLeft} ngày)`
+                                                : selectedDaysLeft !== null
+                                                ? ' (đã hết hạn)'
+                                                : ''}
+                                        </span>
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="p-3.5 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-600">
+                                    Chưa chọn thiết bị từ danh sách. Bạn có thể chọn ở khung phía trên hoặc nhập số Serial thủ công.
+                                </div>
+                            )}
+
+                            <dl className="space-y-2.5 text-xs pt-2 border-t border-slate-100">
+                                <div className="flex items-center justify-between gap-2">
+                                    <dt className="text-slate-500">Số Serial</dt>
+                                    <dd className="font-mono font-bold text-slate-900">{serialNumber.trim().toUpperCase() || '—'}</dd>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                    <dt className="text-slate-500">Mã đơn liên kết</dt>
+                                    <dd className="font-mono font-semibold text-slate-800">{orderCode.trim().toUpperCase() || '—'}</dd>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                    <dt className="text-slate-500">Hình thức</dt>
+                                    <dd className="font-semibold text-blue-700">{selectedServiceObj.title}</dd>
+                                </div>
+                            </dl>
+                        </div>
+
+                        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-3">
+                            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                <Info size={16} className="text-blue-600" aria-hidden="true" />
+                                <span>Quy trình bảo hành 3 bước</span>
                             </h3>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div className="space-y-1.5">
-                                    <label className="block text-xs font-bold text-slate-700">
-                                        Số Serial Number (S/N) <span className="text-rose-500">*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        required
-                                        value={serialNumber}
-                                        onChange={(e) => setSerialNumber(e.target.value)}
-                                        placeholder="Ví dụ: SN-ANC-2026-881, SN-XYZ-1024..."
-                                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold uppercase placeholder:normal-case placeholder:font-normal focus:outline-none focus:bg-white focus:border-blue-600 transition"
-                                    />
-                                    <span className="text-[11px] text-slate-400 block">
-                                        Tìm thấy ở mặt lưng máy, tem barcode trên vỏ hộp hoặc hóa đơn mua hàng
-                                    </span>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <label className="block text-xs font-bold text-slate-700">
-                                        Mã đơn hàng liên kết (Tùy chọn)
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={orderCode}
-                                        onChange={(e) => setOrderCode(e.target.value)}
-                                        placeholder="Ví dụ: DH-1001, DH-1024..."
-                                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold uppercase placeholder:normal-case placeholder:font-normal focus:outline-none focus:bg-white focus:border-blue-600 transition"
-                                    />
-                                    <span className="text-[11px] text-slate-400 block">
-                                        Điền mã đơn giúp đối chiếu ngày mua hàng nhanh hơn
-                                    </span>
-                                </div>
-                            </div>
+                            <ol className="space-y-2.5 text-xs text-slate-600 leading-relaxed list-decimal list-inside">
+                                <li>Tiếp nhận hồ sơ và gán kỹ thuật viên kiểm tra số Serial.</li>
+                                <li>Chẩn đoán lỗi, thông báo phương án sửa chữa hoặc đổi mới.</li>
+                                <li>Hoàn tất sửa chữa, bàn giao máy kèm biên bản bảo hành.</li>
+                            </ol>
                         </div>
-
-                        {/* 2. CHỌN HÌNH THỨC DỊCH VỤ BẢO HÀNH */}
-                        <div className="space-y-3 pt-4 border-t border-slate-100">
-                            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 font-mono">
-                                <Truck size={14} className="text-blue-600" />
-                                <span>2. Chọn hình thức tiếp nhận thiết bị</span>
-                            </h3>
-
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                                {SERVICE_TYPES.map((st) => {
-                                    const Icon = st.icon;
-                                    const isSelected = serviceType === st.id;
-                                    return (
-                                        <div
-                                            key={st.id}
-                                            onClick={() => setServiceType(st.id)}
-                                            className={`p-4 rounded-2xl border-2 transition cursor-pointer flex flex-col justify-between space-y-3 ${
-                                                isSelected
-                                                    ? 'bg-blue-50/60 border-blue-600 shadow-sm'
-                                                    : 'bg-slate-50 border-slate-200/80 hover:bg-slate-100/60'
-                                            }`}
-                                        >
-                                            <div className="space-y-2">
-                                                <div className="flex items-center justify-between">
-                                                    <div className={`p-2 rounded-xl ${isSelected ? 'bg-blue-600 text-white' : 'bg-white text-slate-600'}`}>
-                                                        <Icon size={18} />
-                                                    </div>
-                                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                                        isSelected ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'
-                                                    }`}>
-                                                        {st.badge}
-                                                    </span>
-                                                </div>
-                                                <h4 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
-                                                    {st.title}
-                                                </h4>
-                                                <p className="text-[11px] text-slate-500 leading-relaxed">
-                                                    {st.desc}
-                                                </p>
-                                            </div>
-                                            <div className="pt-2 flex items-center gap-1.5 text-xs font-bold text-blue-600">
-                                                <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${isSelected ? 'border-blue-600 bg-blue-600' : 'border-slate-300'}`}>
-                                                    {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                                                </span>
-                                                <span>{isSelected ? 'Đã chọn hình thức này' : 'Chọn hình thức này'}</span>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-
-                        {/* 3. TRIỆU CHỨNG SỰ CỐ */}
-                        <div className="space-y-4 pt-4 border-t border-slate-100">
-                            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 font-mono">
-                                <Wrench size={14} className="text-blue-600" />
-                                <span>3. Triệu chứng lỗi & Mô tả kỹ thuật</span>
-                            </h3>
-
-                            {/* CHIPS TRIỆU CHỨNG THƯỜNG GẶP */}
-                            <div>
-                                <span className="text-xs text-slate-500 block mb-2 font-medium">
-                                    Bấm chọn nhanh các dấu hiệu lỗi thường gặp:
-                                </span>
-                                <div className="flex flex-wrap gap-2">
-                                    {COMMON_SYMPTOMS.map((sym) => (
-                                        <button
-                                            key={sym}
-                                            type="button"
-                                            onClick={() => addSymptom(sym)}
-                                            className="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 hover:border-blue-300 border border-slate-200 transition cursor-pointer"
-                                        >
-                                            + {sym}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <label className="block text-xs font-bold text-slate-700">
-                                    Mô tả chi tiết tình trạng sự cố <span className="text-rose-500">*</span>
-                                </label>
-                                <textarea
-                                    required
-                                    rows={4}
-                                    value={issueDescription}
-                                    onChange={(e) => setIssueDescription(e.target.value)}
-                                    placeholder="Ví dụ: Thiết bị mua được 2 tháng, bàn phím Space và Enter bấm không nhận tín hiệu, đèn LED góc phải nhấp nháy liên tục..."
-                                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:bg-white focus:border-blue-600 transition"
-                                />
-                            </div>
-                        </div>
-
-                        {/* 4. ĐỊA CHỈ TRẢ MÁY SAU SỬA CHỮA */}
-                        <div className="space-y-4 pt-4 border-t border-slate-100">
-                            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 font-mono">
-                                <MapPin size={14} className="text-blue-600" />
-                                <span>4. Thông tin liên hệ & Địa chỉ nhận lại máy</span>
-                            </h3>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div className="space-y-1.5">
-                                    <label className="block text-xs font-bold text-slate-700">
-                                        Số điện thoại người gửi máy <span className="text-rose-500">*</span>
-                                    </label>
-                                    <input
-                                        type="tel"
-                                        required
-                                        value={customerPhone}
-                                        onChange={(e) => setCustomerPhone(e.target.value)}
-                                        placeholder="Ví dụ: 0912345678"
-                                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold focus:outline-none focus:bg-white focus:border-blue-600 transition"
-                                    />
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <label className="block text-xs font-bold text-slate-700">
-                                        Địa chỉ nhận lại máy sau khi sửa chữa
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={returnAddress}
-                                        onChange={(e) => setReturnAddress(e.target.value)}
-                                        placeholder="Ví dụ: Số 123 Đường Nam Kỳ Khởi Nghĩa, Quận Hải Châu, Đà Nẵng"
-                                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:bg-white focus:border-blue-600 transition"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* NÚT GỬI YÊU CẦU */}
-                        <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
-                            <div className="text-xs text-slate-500 flex items-center gap-2">
-                                <ShieldCheck size={16} className="text-blue-600 shrink-0" />
-                                <span>Kỹ thuật viên sẽ kiểm tra sơ bộ và liên hệ xác nhận trước khi can thiệp phần cứng.</span>
-                            </div>
-
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm transition cursor-pointer shadow-md shadow-blue-600/20 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
-                            >
-                                {loading ? (
-                                    <>
-                                        <Wrench size={16} className="animate-spin" />
-                                        <span>Đang đăng ký bảo hành...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <span>Đăng Ký Bảo Hành</span>
-                                        <ArrowRight size={16} />
-                                    </>
-                                )}
-                            </button>
-                        </div>
-                    </form>
+                    </aside>
                 </div>
             )}
-
         </div>
+    );
+}
+
+export default function UserWarrantyPage() {
+    return (
+        <Suspense
+            fallback={
+                <div className="max-w-6xl mx-auto py-10">
+                    <div className="h-96 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+                </div>
+            }
+        >
+            <WarrantyFormContent />
+        </Suspense>
     );
 }

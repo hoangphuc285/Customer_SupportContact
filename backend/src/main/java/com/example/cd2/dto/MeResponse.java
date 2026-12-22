@@ -12,5 +12,7 @@ public record MeResponse(
         String fullName,
         AccountRole role,
         Long staffId,
-        Long customerId) {
+        Long customerId,
+        String departmentCode,
+        String departmentName) {
 }

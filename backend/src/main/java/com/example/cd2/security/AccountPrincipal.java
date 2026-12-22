@@ -20,6 +20,8 @@ public class AccountPrincipal implements UserDetails {
     private final boolean locked;
     private final Long staffId;
     private final Long customerId;
+    private final Long departmentId;
+    private final String departmentCode;
 
     public AccountPrincipal(UserAccount a) {
         this.accountId = a.getId();
@@ -30,12 +32,21 @@ public class AccountPrincipal implements UserDetails {
         this.locked = a.getLockedUntil() != null && a.getLockedUntil().isAfter(Instant.now());
         this.staffId = a.getStaff() != null ? a.getStaff().getId() : null;
         this.customerId = a.getCustomer() != null ? a.getCustomer().getId() : null;
+        if (a.getStaff() != null && a.getStaff().getDepartment() != null) {
+            this.departmentId = a.getStaff().getDepartment().getId();
+            this.departmentCode = a.getStaff().getDepartment().getCode();
+        } else {
+            this.departmentId = null;
+            this.departmentCode = null;
+        }
     }
 
     public Long getAccountId() { return accountId; }
     public AccountRole getRole() { return role; }
     public Long getStaffId() { return staffId; }
     public Long getCustomerId() { return customerId; }
+    public Long getDepartmentId() { return departmentId; }
+    public String getDepartmentCode() { return departmentCode; }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
