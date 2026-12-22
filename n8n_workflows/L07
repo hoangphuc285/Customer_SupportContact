@@ -207,7 +207,7 @@
     {
       "parameters": {
         "fromEmail": "support@support.local",
-        "toEmail": "teamlead@support.local",
+        "toEmail": "tiennamx15@gmail.com",
         "subject": "=[SLA BREACH 100%] Cảnh báo quá hạn Ticket {{ $json.ticket_code }}",
         "options": {}
       },
@@ -230,7 +230,7 @@
     {
       "parameters": {
         "fromEmail": "support@support.local",
-        "toEmail": "manager@support.local",
+        "toEmail": "tiennamx15@gmail.com",
         "subject": "=[SLA CRITICAL >150%] Vi phạm nghiêm trọng Ticket {{ $json.ticket_code }}",
         "options": {}
       },
@@ -435,7 +435,7 @@
     {
       "parameters": {
         "fromEmail": "support@support.local",
-        "toEmail": "manager@support.local",
+        "toEmail": "tiennamx15@gmail.com",
         "subject": "=[BÁO CÁO GIÁM SÁT SLA] Tổng kết tình hình xử lý Ticket",
         "options": {}
       },
