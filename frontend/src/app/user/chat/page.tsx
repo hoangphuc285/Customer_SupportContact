@@ -1,5 +1,5 @@
 'use client';
-import { API_BASE } from '@/utils/api';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
 
 import GeminiLiveVoice from "@/components/GeminiLiveVoice";
 import SupportMascot from "@/components/SupportMascot";
@@ -107,7 +107,7 @@ export default function UserPortalChatPage() {
     const fetchSessions = async (account: any) => {
         setLoadingSessions(true);
         try {
-            const custId = account?.id;
+            const custId = account?.customerId ?? account?.id;
             const email = account?.email;
             let url = `${API_BASE}/api/chat/sessions`;
             if (custId) {
@@ -116,7 +116,7 @@ export default function UserPortalChatPage() {
                 url += `?email=${encodeURIComponent(email)}`;
             }
 
-            const res = await fetch(url);
+            const res = await fetch(url, { headers: getAuthHeaders() });
             if (res.ok) {
                 const data: ChatSession[] = await res.json();
                 setSessions(data);
@@ -154,7 +154,8 @@ export default function UserPortalChatPage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     conversationId: newConvId,
-                    customerId: acc?.id || 1,
+                    customerId: acc?.customerId ?? acc?.id ?? 1,
+                    email: acc?.email,
                 }),
             });
 
@@ -238,7 +239,7 @@ export default function UserPortalChatPage() {
 
             try {
                 const url = `${API_BASE}/api/chat/history/${encodeURIComponent(convId)}?afterId=${afterMsgId}`;
-                const res = await fetch(url);
+                const res = await fetch(url, { headers: getAuthHeaders() });
                 if (res.ok) {
                     const newMsgs: any[] = await res.json();
                     if (Array.isArray(newMsgs) && newMsgs.length > 0) {
@@ -304,7 +305,8 @@ export default function UserPortalChatPage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     conversationId,
-                    customerId: userAccount?.id || 1,
+                    customerId: userAccount?.customerId ?? userAccount?.id ?? 1,
+                    email: userAccount?.email,
                     message: textToSend,
                 }),
             });
@@ -333,7 +335,7 @@ export default function UserPortalChatPage() {
                 {
                     id: Date.now() + 1,
                     senderType: 'SYSTEM',
-                    contentOriginal: 'Lỗi kết nối máy chủ chat (http://localhost:8080). Vui lòng thử lại sau giây lát.',
+                    contentOriginal: 'Không thể kết nối máy chủ chat. Vui lòng thử lại sau giây lát.',
                     createdAt: new Date().toISOString(),
                 },
             ]);
@@ -416,7 +418,7 @@ export default function UserPortalChatPage() {
                             <span>Live Support & Trợ Lý AI 24/7</span>
                         </h1>
                         <p className="text-xs text-slate-500 mt-0.5">
-                            Kênh tiếp nhận hỗ trợ trực tuyến: Tự động phân tích yêu cầu qua Luồng 1 (Intake) và phản hồi tức thì
+                            Kênh hỗ trợ trực tuyến 24/7: tự động phân tích yêu cầu và phản hồi tức thì
                         </p>
                     </div>
                 </div>
@@ -563,7 +565,7 @@ export default function UserPortalChatPage() {
                                     </span>
                                 </div>
                                 <p className="text-[10px] text-slate-500 mt-0.5">
-                                    Phiên: <strong className="font-mono text-slate-700">{conversationId}</strong> (Luồng tiếp nhận L01)
+                                    Phiên: <strong className="font-mono text-slate-700">{conversationId}</strong>
                                 </p>
                             </div>
                         </div>
@@ -686,7 +688,7 @@ export default function UserPortalChatPage() {
                                         <span className="w-2 h-2 rounded-full bg-indigo-600 animate-bounce" />
                                     </div>
                                     <span className="text-xs text-slate-500 font-medium">
-                                        Trợ lý AI đang xử lý qua luồng n8n...
+                                        Trợ lý AI đang chuẩn bị phản hồi...
                                     </span>
                                 </div>
                             </div>
@@ -696,7 +698,7 @@ export default function UserPortalChatPage() {
 
                     {/* GEMINI LIVE VOICE */}
                     <div className="px-4 py-2 bg-slate-100/60 border-t border-slate-200">
-                        <GeminiLiveVoice conversationId={conversationId} customerId={userAccount?.id || 1} />
+                        <GeminiLiveVoice conversationId={conversationId} customerId={userAccount?.customerId ?? userAccount?.id ?? 1} />
                     </div>
 
                     {/* KHUNG NHẬP TIN NHẮN */}

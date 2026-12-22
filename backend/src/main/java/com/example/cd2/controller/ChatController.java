@@ -46,18 +46,33 @@ public class ChatController {
         this.escalationService = escalationService;
     }
 
-    @PostMapping("/start")
-    @Transactional
-    public ResponseEntity<Map<String, Object>> startSession(@RequestBody Map<String, Object> body) {
-        String convId = (String) body.getOrDefault("conversationId", "CHAT-" + System.currentTimeMillis());
-        Long custId = body.get("customerId") != null ? Long.valueOf(body.get("customerId").toString()) : 1L;
-
-        Customer customer = customerRepo.findById(custId).orElseGet(() -> {
+    private Customer resolveCustomer(Map<String, Object> body) {
+        Object emailObj = body.get("email");
+        if (emailObj != null && !emailObj.toString().isBlank()) {
+            String email = emailObj.toString().trim().toLowerCase();
+            Optional<Customer> byEmail = customerRepo.findFirstByEmailOrderByIdAsc(email);
+            if (byEmail.isPresent()) return byEmail.get();
+        }
+        if (body.get("customerId") != null) {
+            try {
+                Long custId = Long.valueOf(body.get("customerId").toString());
+                Optional<Customer> byId = customerRepo.findById(custId);
+                if (byId.isPresent()) return byId.get();
+            } catch (NumberFormatException ignored) {}
+        }
+        return customerRepo.findFirstByEmailOrderByIdAsc("customer@example.com").orElseGet(() -> {
             Customer c = new Customer();
             c.setFullName("Khách hàng mẫu");
             c.setEmail("customer@example.com");
             return customerRepo.save(c);
         });
+    }
+
+    @PostMapping("/start")
+    @Transactional
+    public ResponseEntity<Map<String, Object>> startSession(@RequestBody Map<String, Object> body) {
+        String convId = (String) body.getOrDefault("conversationId", "CHAT-" + System.currentTimeMillis());
+        Customer customer = resolveCustomer(body);
 
         Ticket ticket = ticketRepo.findByTicketCode(convId).orElseGet(() -> {
             Ticket t = new Ticket();
@@ -149,15 +164,8 @@ public class ChatController {
     @Transactional
     public ResponseEntity<Map<String, Object>> sendMessage(@RequestBody Map<String, Object> body) {
         String convId = (String) body.getOrDefault("conversationId", "CHAT-" + System.currentTimeMillis());
-        Long custId = body.get("customerId") != null ? Long.valueOf(body.get("customerId").toString()) : 1L;
         String userText = (String) body.getOrDefault("message", "");
-
-        Customer customer = customerRepo.findById(custId).orElseGet(() -> {
-            Customer c = new Customer();
-            c.setFullName("Khách hàng mẫu");
-            c.setEmail("customer@example.com");
-            return customerRepo.save(c);
-        });
+        Customer customer = resolveCustomer(body);
 
         Ticket ticket = ticketRepo.findByTicketCode(convId).orElseGet(() -> {
             Ticket t = new Ticket();
