@@ -178,7 +178,11 @@
       "parameters": {
         "resume": "webhook",
         "httpMethod": "POST",
-        "options": {}
+        "options": {},
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 7,
+        "resumeUnit": "days"
       },
       "id": "8fe87831-8ad8-47e7-bafe-c535a8b28092",
       "name": "Wait - Chờ khách cung cấp Serial",
@@ -630,7 +634,11 @@
       "parameters": {
         "resume": "webhook",
         "httpMethod": "POST",
-        "options": {}
+        "options": {},
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 7,
+        "resumeUnit": "days"
       },
       "id": "609947bd-e083-41f5-bba6-ef4ad6c25c71",
       "name": "Wait - Theo dõi: Nhận máy -> Đang sửa -> Xong",
@@ -1172,6 +1180,74 @@
         3472,
         384
       ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8080/api/n8n/wait-sessions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'L10_Warranty', step: 'WARRANTY_SERIAL', ticket_id: Number($('Code - Chuẩn hóa đầu vào Warranty').first()?.json?.ticket_id || 0), entity_code: '', execution_id: String($execution.id || ''), resume_url: String($execution.resumeUrl || '') }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "909995f1-f5a2-4d69-ab88-a7353f5c6f0f",
+      "name": "HTTP Request - Đăng ký Wait Serial",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2068,
+        176
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8080/api/n8n/wait-sessions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'L10_Warranty', step: 'WARRANTY_PROGRESS', ticket_id: Number($('Code - Chuẩn hóa Case Bảo hành').first()?.json?.ticket_id || 0), entity_code: $('Code - Chuẩn hóa Case Bảo hành').first()?.json?.case_code || '', execution_id: String($execution.id || ''), resume_url: String($execution.resumeUrl || '') }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "b23b872e-3a28-4455-a6da-330ad247b36a",
+      "name": "HTTP Request - Đăng ký Wait tiến độ bảo hành",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1852,
+        304
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
+      },
+      "alwaysOutputData": true
     }
   ],
   "connections": {
@@ -1252,7 +1328,7 @@
       "main": [
         [
           {
-            "node": "Wait - Chờ khách cung cấp Serial",
+            "node": "HTTP Request - Đăng ký Wait Serial",
             "type": "main",
             "index": 0
           }
@@ -1489,7 +1565,7 @@
       "main": [
         [
           {
-            "node": "Wait - Theo dõi: Nhận máy -> Đang sửa -> Xong",
+            "node": "HTTP Request - Đăng ký Wait tiến độ bảo hành",
             "type": "main",
             "index": 0
           }
@@ -1601,6 +1677,28 @@
         [
           {
             "node": "MySQL - Tạo warranty_cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Đăng ký Wait Serial": {
+      "main": [
+        [
+          {
+            "node": "Wait - Chờ khách cung cấp Serial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Đăng ký Wait tiến độ bảo hành": {
+      "main": [
+        [
+          {
+            "node": "Wait - Theo dõi: Nhận máy -> Đang sửa -> Xong",
             "type": "main",
             "index": 0
           }

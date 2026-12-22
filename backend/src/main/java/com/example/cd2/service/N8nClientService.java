@@ -140,46 +140,29 @@ public class N8nClientService {
             sendFullUrlAsync(webhookIdOrUrl, payload, "Resume_Wait_Webhook_Direct");
             return;
         }
+        log.warn("Khong the danh thuc n8n Wait node vi thieu resume_url hop le (nhan duoc: {}). Hay su dung N8nWaitSessionService.", webhookIdOrUrl);
+    }
 
-        // Tự động tìm execution đang waiting của n8n và resume với executionId + signature token chuẩn
+    public int sendFullUrlSync(String fullUrl, Object payload, String workflowName) {
         try {
-            String[] cmd = {
-                "docker", "exec", "n8n", "node", "-e",
-                "const sqlite3 = require('/usr/local/lib/node_modules/n8n/node_modules/sqlite3');\n" +
-                "const { parse } = require('/usr/local/lib/node_modules/n8n/node_modules/flatted');\n" +
-                "const db = new sqlite3.Database('/home/node/.n8n/database.sqlite');\n" +
-                "db.all(\"SELECT e.id, e.workflowId, d.data FROM execution_entity e JOIN execution_data d ON e.id = d.executionId WHERE e.status = ? ORDER BY e.id DESC;\", [\"waiting\"], (err, rows) => {\n" +
-                "    if (err || !rows || rows.length === 0) return console.log('NONE');\n" +
-                "    for (const r of rows) {\n" +
-                "        try {\n" +
-                "            const parsed = parse(r.data);\n" +
-                "            if (parsed && parsed.resumeToken) {\n" +
-                "                return console.log(r.id + ':' + parsed.resumeToken);\n" +
-                "            }\n" +
-                "        } catch(e) {}\n" +
-                "    }\n" +
-                "    console.log('NONE');\n" +
-                "});"
-            };
+            String json = objectMapper.writeValueAsString(payload);
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(fullUrl))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(5))
+                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .build();
 
-            Process proc = new ProcessBuilder(cmd).start();
-            String out = new String(proc.getInputStream().readAllBytes()).trim();
-            if (!out.isEmpty() && !out.equals("NONE") && out.contains(":")) {
-                String[] parts = out.split(":", 2);
-                String executionId = parts[0];
-                String resumeToken = parts[1];
-                String resumePath = "/webhook-waiting/" + executionId + "?signature=" + resumeToken;
-                log.info("Tim thay n8n waiting execution #{} voi signature token, dang danh thuc...", executionId);
-                sendAsync(resumePath, payload, "Resume_Wait_Execution_" + executionId);
-                return;
+            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() >= 200 && res.statusCode() < 300) {
+                log.info("Da danh thuc n8n [{}] thanh cong: HTTP {}", workflowName, res.statusCode());
+            } else {
+                log.warn("Danh thuc n8n [{}] that bai HTTP {}: {}", workflowName, res.statusCode(), res.body());
             }
+            return res.statusCode();
         } catch (Exception e) {
-            log.warn("Khong the tu dong tim waiting execution tu n8n SQLite: {}", e.getMessage());
-        }
-
-        // Fallback neu khong tim thay
-        if (webhookIdOrUrl != null && !webhookIdOrUrl.isBlank()) {
-            sendAsync("/webhook-waiting/" + webhookIdOrUrl, payload, "Resume_Wait_Webhook_" + webhookIdOrUrl);
+            log.warn("Loi ket noi khi danh thuc n8n [{}] ({}): {}", workflowName, fullUrl, e.getMessage());
+            return -1;
         }
     }
 

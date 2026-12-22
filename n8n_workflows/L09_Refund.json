@@ -79,7 +79,11 @@
       "parameters": {
         "resume": "webhook",
         "httpMethod": "POST",
-        "options": {}
+        "options": {},
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 7,
+        "resumeUnit": "days"
       },
       "id": "f378214e-461e-4799-a324-b16aae1d0a85",
       "name": "Wait - Chờ nhân viên duyệt hoàn tiền",
@@ -477,7 +481,11 @@
       "parameters": {
         "resume": "webhook",
         "httpMethod": "POST",
-        "options": {}
+        "options": {},
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 7,
+        "resumeUnit": "days"
       },
       "id": "df072107-576d-4ff4-b655-5719a125157d",
       "name": "Wait - Yêu cầu ảnh bằng chứng",
@@ -585,7 +593,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT o.id AS order_id, o.order_code, o.customer_id, o.total_amount, o.shipping_fee, o.status AS order_status, o.payment_method, o.ordered_at, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id FROM orders o JOIN customers c ON o.customer_id = c.id WHERE o.order_code = '{{ $json.body?.order_code || $json.order_code || $json.output?.order_code || $(\"Code - Chuẩn hóa đầu vào Refund\").first()?.json?.order_code || \"DH-1001\" }}' OR o.order_code = REPLACE('{{ $json.body?.order_code || $json.order_code || $json.output?.order_code || $(\"Code - Chuẩn hóa đầu vào Refund\").first()?.json?.order_code || \"DH-1001\" }}', '-', '') LIMIT 1;",
+        "query": "SELECT o.id AS order_id, o.order_code, o.customer_id, o.total_amount, o.shipping_fee, o.status AS order_status, o.payment_method, o.ordered_at, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id FROM orders o JOIN customers c ON o.customer_id = c.id WHERE o.order_code = '{{ (($('Wait - Chờ khách bổ sung mã đơn').isExecuted ? ($('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.order_code || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.orderCode || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.order_code) : '') || $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || '') }}' OR o.order_code = REPLACE('{{ (($('Wait - Chờ khách bổ sung mã đơn').isExecuted ? ($('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.order_code || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.orderCode || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.order_code) : '') || $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || '') }}', '-', '') LIMIT 1;",
         "options": {}
       },
       "id": "fff1a155-2fd7-486c-ae42-46c1e48441db",
@@ -607,7 +615,11 @@
       "parameters": {
         "resume": "webhook",
         "httpMethod": "POST",
-        "options": {}
+        "options": {},
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 7,
+        "resumeUnit": "days"
       },
       "id": "4f14abe2-afe1-4aa3-a1fb-e5dbfd1f57d2",
       "name": "Wait - Chờ khách bổ sung mã đơn",
@@ -769,7 +781,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  orderCode: $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || '',\n  customerId: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.customer_id || null,\n  phone: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.phone || null,\n  email: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.email || null,\n  ticketId: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || null\n}) }}",
+        "jsonBody": "={{ JSON.stringify({ orderCode: (($('Wait - Chờ khách bổ sung mã đơn').isExecuted ? ($('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.order_code || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.orderCode || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.order_code) : '') || $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || ''), customerId: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.customer_id || null, phone: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.phone || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.customer_phone || null, email: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.email || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.customer_email || null, ticketId: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || null }) }}",
         "options": {
           "timeout": 15000
         }
@@ -835,7 +847,7 @@
           "mappingMode": "defineBelow",
           "value": {
             "mode": "on-demand",
-            "order_code": "={{ $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || '' }}"
+            "order_code": "={{ (($('Wait - Chờ khách bổ sung mã đơn').isExecuted ? ($('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.order_code || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.orderCode || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.order_code) : '') || $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || '') }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -880,7 +892,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  orderCode: $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || '',\n  customerId: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.customer_id || null,\n  phone: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.phone || null,\n  email: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.email || null,\n  ticketId: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || null\n}) }}",
+        "jsonBody": "={{ JSON.stringify({ orderCode: (($('Wait - Chờ khách bổ sung mã đơn').isExecuted ? ($('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.order_code || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.orderCode || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.order_code) : '') || $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || ''), customerId: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.customer_id || null, phone: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.phone || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.customer_phone || null, email: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.email || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.customer_email || null, ticketId: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || null }) }}",
         "options": {
           "timeout": 15000
         }
@@ -1161,6 +1173,108 @@
         6352,
         -592
       ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8080/api/n8n/wait-sessions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'L09_Refund', step: 'REFUND_ORDER_CODE', ticket_id: Number($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || 0), entity_code: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '', execution_id: String($execution.id || ''), resume_url: String($execution.resumeUrl || '') }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "d23ce280-a84a-440b-bf2e-d077391f9c6d",
+      "name": "HTTP Request - Đăng ký Wait mã đơn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2940,
+        -1556
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8080/api/n8n/wait-sessions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'L09_Refund', step: 'REFUND_EVIDENCE', ticket_id: Number($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || 0), entity_code: $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '', execution_id: String($execution.id || ''), resume_url: String($execution.resumeUrl || '') }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "f8b323c5-7767-41ab-b324-9e180f485824",
+      "name": "HTTP Request - Đăng ký Wait ảnh bằng chứng",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4364,
+        -1652
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8080/api/n8n/wait-sessions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'L09_Refund', step: 'REFUND_APPROVAL', ticket_id: Number($('Code - Xác định cấp phê duyệt').first()?.json?.ticket_id || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || 0), entity_code: $('Code - Xác định cấp phê duyệt').first()?.json?.refund_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '', execution_id: String($execution.id || ''), resume_url: String($execution.resumeUrl || '') }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "44bba4d4-aa0b-4f7c-ac31-ec719cd2f552",
+      "name": "HTTP Request - Đăng ký Wait duyệt hoàn tiền",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6316,
+        -1156
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V1iV46OvmfUPiexA",
+          "name": "Header Auth account"
+        }
+      },
+      "alwaysOutputData": true
     }
   ],
   "connections": {
@@ -1208,7 +1322,7 @@
       "main": [
         [
           {
-            "node": "Wait - Chờ nhân viên duyệt hoàn tiền",
+            "node": "HTTP Request - Đăng ký Wait duyệt hoàn tiền",
             "type": "main",
             "index": 0
           },
@@ -1224,7 +1338,7 @@
       "main": [
         [
           {
-            "node": "Wait - Yêu cầu ảnh bằng chứng",
+            "node": "HTTP Request - Đăng ký Wait ảnh bằng chứng",
             "type": "main",
             "index": 0
           }
@@ -1235,7 +1349,7 @@
       "main": [
         [
           {
-            "node": "Wait - Chờ khách bổ sung mã đơn",
+            "node": "HTTP Request - Đăng ký Wait mã đơn",
             "type": "main",
             "index": 0
           }
@@ -1606,6 +1720,39 @@
         [
           {
             "node": "Code - Xác định cấp phê duyệt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Đăng ký Wait mã đơn": {
+      "main": [
+        [
+          {
+            "node": "Wait - Chờ khách bổ sung mã đơn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Đăng ký Wait ảnh bằng chứng": {
+      "main": [
+        [
+          {
+            "node": "Wait - Yêu cầu ảnh bằng chứng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Đăng ký Wait duyệt hoàn tiền": {
+      "main": [
+        [
+          {
+            "node": "Wait - Chờ nhân viên duyệt hoàn tiền",
             "type": "main",
             "index": 0
           }
