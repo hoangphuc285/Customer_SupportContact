@@ -429,7 +429,7 @@
     {
       "parameters": {
         "fromEmail": "qa-system@support.local",
-        "toEmail": "hoangphuc2855@gmail.com",
+        "toEmail": "tiennamx15@gmail.com",
         "subject": "=📊 [BÁO CÁO QA ĐỊNH KỲ] Tổng hợp chất lượng hỗ trợ CSKH - VKU Store",
         "emailFormat": "text",
         "options": {}
