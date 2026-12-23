@@ -69,6 +69,17 @@ export default function StaffWarrantyPage() {
     const [activeTab, setActiveTab] = useState<'cases' | 'devices'>('cases');
     const [actionMsg, setActionMsg] = useState<string | null>(null);
 
+    // Update progress modal states (POST /api/staff/warranties/{caseCode}/status)
+    const [statusModalCase, setStatusModalCase] = useState<WarrantyCaseItem | null>(null);
+    const [statusForm, setStatusForm] = useState({
+        status: 'REPAIRING',
+        serviceCenter: 'TTBH Hà Nội (LotusCare Center)',
+        repairFee: '0',
+        note: '',
+    });
+    const [updatingStatus, setUpdatingStatus] = useState(false);
+    const [statusError, setStatusError] = useState<string | null>(null);
+
     // Chat modal states
     const [chatModalOpen, setChatModalOpen] = useState(false);
     const [selectedCase, setSelectedCase] = useState<WarrantyCaseItem | null>(null);
@@ -111,6 +122,26 @@ export default function StaffWarrantyPage() {
     useEffect(() => {
         fetchData();
     }, []);
+
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setStatusModalCase(null);
+                setChatModalOpen(false);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
+
+    const WARRANTY_CASE_STATUS_META: Record<string, { label: string; className: string }> = {
+        CREATED: { label: 'Mới tạo', className: 'bg-amber-50 text-amber-800 border border-amber-200' },
+        RECEIVED: { label: 'Đã tiếp nhận', className: 'bg-sky-50 text-sky-800 border border-sky-200' },
+        REPAIRING: { label: 'Đang sửa chữa', className: 'bg-blue-50 text-blue-800 border border-blue-200' },
+        COMPLETED: { label: 'Hoàn tất sửa', className: 'bg-emerald-50 text-emerald-800 border border-emerald-200' },
+        CLOSED: { label: 'Đã đóng', className: 'bg-slate-100 text-slate-700 border border-slate-200' },
+        REJECTED: { label: 'Từ chối', className: 'bg-rose-50 text-rose-800 border border-rose-200' },
+    };
 
     const formatCurrency = (amount: number | null) => {
         if (!amount && amount !== 0) return 'Miễn phí';
@@ -162,34 +193,68 @@ export default function StaffWarrantyPage() {
         }
     };
 
-    const handleCompleteCase = async (caseId: number, code: string) => {
+    const openStatusModal = (item: WarrantyCaseItem, defaultStatus?: string) => {
+        setStatusModalCase(item);
+        setStatusError(null);
+        setStatusForm({
+            status: defaultStatus || (item.status === 'CREATED' ? 'RECEIVED' : item.status === 'RECEIVED' ? 'REPAIRING' : 'COMPLETED'),
+            serviceCenter: item.serviceCenter || 'TTBH Hà Nội (LotusCare Center)',
+            repairFee: item.repairFee != null ? String(item.repairFee) : '0',
+            note: '',
+        });
+    };
+
+    const handleUpdateCaseStatus = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!statusModalCase || updatingStatus) return;
+
+        const trimmedFee = statusForm.repairFee.trim();
+        const feeVal = trimmedFee === '' ? 0 : Number(trimmedFee);
+        if (!Number.isFinite(feeVal) || feeVal < 0) {
+            setStatusError('Phí sửa chữa phải là số không âm.');
+            return;
+        }
+
+        setUpdatingStatus(true);
+        setStatusError(null);
         const token = localStorage.getItem('jwt_token') || localStorage.getItem('agent_token');
         try {
-            const res = await fetch(`${API_BASE}/api/staff/warranty-cases/${caseId}/complete`, {
+            const res = await fetch(`${API_BASE}/api/staff/warranties/${encodeURIComponent(statusModalCase.caseCode)}/status`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     ...(token ? { 'Authorization': `Bearer ${token}` } : {})
                 },
                 body: JSON.stringify({
-                    resolutionNote: 'Đã hoàn tất thay thế linh kiện và kiểm định chất lượng',
-                    repairFee: 0
+                    status: statusForm.status,
+                    serviceCenter: statusForm.serviceCenter.trim(),
+                    repairFee: feeVal,
+                    note: statusForm.note.trim(),
                 })
             });
 
             if (res.ok) {
-                setActionMsg(`✅ Đã xác nhận hoàn tất sửa chữa cho phiếu #${code}. Hệ thống kích hoạt thông báo hoàn tất.`);
-                setWarrantyCases(prev => prev.map(c => c.id === caseId ? { ...c, status: 'COMPLETED' } : c));
-                if (selectedCase && selectedCase.id === caseId) {
-                    setSelectedCase(prev => prev ? { ...prev, status: 'COMPLETED' } : null);
+                const updatedCode = statusModalCase.caseCode;
+                const updatedStatus = statusForm.status;
+                const updatedCenter = statusForm.serviceCenter.trim();
+                setWarrantyCases(prev => prev.map(c => c.id === statusModalCase.id
+                    ? { ...c, status: updatedStatus, serviceCenter: updatedCenter, repairFee: feeVal }
+                    : c));
+                if (selectedCase && selectedCase.id === statusModalCase.id) {
+                    setSelectedCase(prev => prev ? { ...prev, status: updatedStatus, serviceCenter: updatedCenter, repairFee: feeVal } : null);
                 }
+                setStatusModalCase(null);
+                setActionMsg(`Đã cập nhật phiếu #${updatedCode} sang trạng thái ${WARRANTY_CASE_STATUS_META[updatedStatus]?.label || updatedStatus}.`);
                 setTimeout(() => setActionMsg(null), 5000);
             } else {
                 const err = await res.json().catch(() => null);
-                alert(err?.error || 'Không thể hoàn tất phiếu bảo hành.');
+                setStatusError(err?.error || err?.message || `Không thể cập nhật phiếu (HTTP ${res.status}).`);
             }
         } catch (err) {
             console.error(err);
+            setStatusError('Lỗi kết nối khi cập nhật trạng thái phiếu bảo hành.');
+        } finally {
+            setUpdatingStatus(false);
         }
     };
 
@@ -470,13 +535,18 @@ export default function StaffWarrantyPage() {
                         {activeTab === 'cases' ? (
                             <>
                                 <option value="CREATED">Mới tạo (CREATED)</option>
-                                <option value="IN_PROGRESS">Đang xử lý (IN_PROGRESS)</option>
-                                <option value="COMPLETED">Hoàn tất (COMPLETED)</option>
+                                <option value="RECEIVED">Đã tiếp nhận (RECEIVED)</option>
+                                <option value="REPAIRING">Đang sửa chữa (REPAIRING)</option>
+                                <option value="COMPLETED">Hoàn tất sửa (COMPLETED)</option>
+                                <option value="CLOSED">Đã đóng (CLOSED)</option>
+                                <option value="REJECTED">Từ chối (REJECTED)</option>
                             </>
                         ) : (
                             <>
                                 <option value="ACTIVE">Còn bảo hành (ACTIVE)</option>
+                                <option value="CLAIMED">Đã yêu cầu BH (CLAIMED)</option>
                                 <option value="EXPIRED">Hết hạn (EXPIRED)</option>
+                                <option value="VOID">Hủy hiệu lực (VOID)</option>
                             </>
                         )}
                     </select>
@@ -544,12 +614,10 @@ export default function StaffWarrantyPage() {
                                             </td>
 
                                             <td className="py-3.5 px-4">
-                                                <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${
-                                                    item.status === 'COMPLETED' || item.status === 'CLOSED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                                                    item.status === 'IN_PROGRESS' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
-                                                    'bg-amber-50 text-amber-700 border border-amber-200'
+                                                <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] whitespace-nowrap ${
+                                                    WARRANTY_CASE_STATUS_META[item.status]?.className || 'bg-slate-100 text-slate-700 border border-slate-200'
                                                 }`}>
-                                                    {item.status}
+                                                    {WARRANTY_CASE_STATUS_META[item.status]?.label || item.status}
                                                 </span>
                                             </td>
 
@@ -557,25 +625,29 @@ export default function StaffWarrantyPage() {
                                                 <div className="flex items-center justify-end gap-2">
                                                     {/* NÚT CHAT VỚI KHÁCH HÀNG */}
                                                     <button
+                                                        type="button"
                                                         onClick={() => handleOpenChat(item)}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100/90 text-blue-700 font-bold text-xs border border-blue-200/80 transition cursor-pointer active:scale-95 shadow-2xs"
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100/90 text-blue-700 font-bold text-xs border border-blue-200/80 transition-colors cursor-pointer"
                                                         title="Trao đổi kỹ thuật với khách hàng"
                                                     >
                                                         <MessageSquare size={13} />
-                                                        <span>Chat với khách</span>
+                                                        <span>Chat</span>
                                                     </button>
 
-                                                    {/* NÚT HOÀN TẤT BẢO HÀNH */}
-                                                    {item.status !== 'COMPLETED' && item.status !== 'CLOSED' ? (
+                                                    {/* NÚT CẬP NHẬT TIẾN ĐỘ BẢO HÀNH */}
+                                                    {item.status !== 'CLOSED' && item.status !== 'REJECTED' ? (
                                                         <button
-                                                            onClick={() => handleCompleteCase(item.id, item.caseCode)}
-                                                            className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer active:scale-95 shadow-2xs"
+                                                            type="button"
+                                                            onClick={() => openStatusModal(item)}
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors cursor-pointer"
                                                         >
-                                                            Xác Nhận Đã Sửa Xong
+                                                            <Wrench size={13} />
+                                                            <span>Cập nhật tiến độ</span>
                                                         </button>
                                                     ) : (
-                                                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold text-[11px] inline-flex items-center gap-1">
-                                                            <CheckCircle2 size={12} className="text-emerald-600" /> Đã hoàn tất
+                                                        <span className="text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg font-bold text-[11px] inline-flex items-center gap-1">
+                                                            <CheckCircle2 size={12} className="text-slate-500" />
+                                                            {WARRANTY_CASE_STATUS_META[item.status]?.label || item.status}
                                                         </span>
                                                     )}
                                                 </div>
@@ -749,12 +821,13 @@ export default function StaffWarrantyPage() {
                                         <ExternalLink size={12} />
                                     </Link>
                                 )}
-                                {selectedCase.status !== 'COMPLETED' && selectedCase.status !== 'CLOSED' && (
+                                {selectedCase.status !== 'CLOSED' && selectedCase.status !== 'REJECTED' && (
                                     <button
-                                        onClick={() => handleCompleteCase(selectedCase.id, selectedCase.caseCode)}
-                                        className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-[11px] transition cursor-pointer shadow-2xs"
+                                        type="button"
+                                        onClick={() => openStatusModal(selectedCase, 'COMPLETED')}
+                                        className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-[11px] transition-colors cursor-pointer"
                                     >
-                                        Xác Nhận Đã Sửa Xong
+                                        Cập nhật tiến độ
                                     </button>
                                 )}
                             </div>
@@ -778,6 +851,136 @@ export default function StaffWarrantyPage() {
                                 <Send size={13} className={sendingReply ? 'animate-spin' : ''} />
                                 <span>{sendingReply ? 'Đang gửi...' : 'Gửi'}</span>
                             </button>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL CẬP NHẬT TIẾN ĐỘ BẢO HÀNH (LUỒNG L10) */}
+            {statusModalCase && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="warranty-status-modal-title"
+                    className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+                    onClick={() => setStatusModalCase(null)}
+                >
+                    <div
+                        className="bg-white border border-slate-200 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                            <div>
+                                <h3 id="warranty-status-modal-title" className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                    <Wrench size={16} className="text-blue-600" />
+                                    <span>Cập nhật tiến độ #{statusModalCase.caseCode}</span>
+                                </h3>
+                                <p className="text-[11px] text-slate-500 mt-0.5">
+                                    {statusModalCase.productName} • SN: {statusModalCase.serialNumber}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setStatusModalCase(null)}
+                                aria-label="Đóng"
+                                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-lg transition-colors cursor-pointer"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleUpdateCaseStatus} className="p-5 space-y-4 text-xs">
+                            {statusError && (
+                                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2">
+                                    <AlertCircle size={15} className="shrink-0 text-rose-600" />
+                                    <span>{statusError}</span>
+                                </div>
+                            )}
+
+                            <div>
+                                <label htmlFor="wc-status" className="block font-bold text-slate-700 mb-1">
+                                    Trạng thái mới
+                                </label>
+                                <select
+                                    id="wc-status"
+                                    value={statusForm.status}
+                                    onChange={(e) => setStatusForm({ ...statusForm, status: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                >
+                                    <option value="CREATED">Mới tạo (CREATED)</option>
+                                    <option value="RECEIVED">Đã tiếp nhận thiết bị (RECEIVED)</option>
+                                    <option value="REPAIRING">Đang kiểm tra / sửa chữa (REPAIRING)</option>
+                                    <option value="COMPLETED">Hoàn tất sửa chữa (COMPLETED)</option>
+                                    <option value="CLOSED">Đã bàn giao & đóng phiếu (CLOSED)</option>
+                                    <option value="REJECTED">Từ chối bảo hành (REJECTED)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label htmlFor="wc-center" className="block font-bold text-slate-700 mb-1">
+                                    Trung tâm tiếp nhận
+                                </label>
+                                <input
+                                    id="wc-center"
+                                    type="text"
+                                    value={statusForm.serviceCenter}
+                                    onChange={(e) => setStatusForm({ ...statusForm, serviceCenter: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                />
+                            </div>
+
+                            <div>
+                                <label htmlFor="wc-fee" className="block font-bold text-slate-700 mb-1">
+                                    Phí sửa chữa (VNĐ)
+                                </label>
+                                <input
+                                    id="wc-fee"
+                                    type="number"
+                                    min={0}
+                                    step={1000}
+                                    value={statusForm.repairFee}
+                                    onChange={(e) => setStatusForm({ ...statusForm, repairFee: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-slate-800 font-mono focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                />
+                            </div>
+
+                            <div>
+                                <label htmlFor="wc-note" className="block font-bold text-slate-700 mb-1">
+                                    Ghi chú kỹ thuật
+                                </label>
+                                <textarea
+                                    id="wc-note"
+                                    rows={3}
+                                    value={statusForm.note}
+                                    onChange={(e) => setStatusForm({ ...statusForm, note: e.target.value })}
+                                    placeholder="Ví dụ: Đã thay màn hình mới, kiểm tra đạt chuẩn..."
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                />
+                            </div>
+
+                            {(statusForm.status === 'CLOSED' || statusForm.status === 'REJECTED') && (
+                                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px]">
+                                    Trạng thái <strong>{statusForm.status}</strong> là trạng thái kết thúc, sau khi lưu sẽ không thể chuyển ngược lại.
+                                </div>
+                            )}
+
+                            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                                <button
+                                    type="button"
+                                    onClick={() => setStatusModalCase(null)}
+                                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold transition-colors cursor-pointer"
+                                >
+                                    Hủy
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={updatingStatus}
+                                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                                >
+                                    {updatingStatus && <RefreshCw size={13} className="animate-spin" />}
+                                    <span>{updatingStatus ? 'Đang lưu...' : 'Lưu cập nhật'}</span>
+                                </button>
+                            </div>
                         </form>
                     </div>
                 </div>

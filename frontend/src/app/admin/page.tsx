@@ -31,17 +31,13 @@ import {
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
-    const [stats, setStats] = useState<any>({
-        totalStaff: 5,
-        activeStaff: 5,
-        agentsCount: 1,
-        managersCount: 2,
-        techniciansCount: 1,
-        adminsCount: 1,
-        departmentsCount: 7,
-        totalTickets: 5,
-    });
+    const [stats, setStats] = useState<any>(null);
     const [departments, setDepartments] = useState<any[]>([]);
+    const [slaRules, setSlaRules] = useState<any[]>([]);
+    const [editingRule, setEditingRule] = useState<any | null>(null);
+    const [ruleForm, setRuleForm] = useState({ priority: 'P2', category: 'DEFAULT', firstResponseMinutes: '60', resolutionMinutes: '720' });
+    const [ruleModalOpen, setRuleModalOpen] = useState(false);
+    const [savingRule, setSavingRule] = useState(false);
     const [slaOverview, setSlaOverview] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [triggeringSla, setTriggeringSla] = useState(false);
@@ -61,10 +57,11 @@ export default function AdminDashboardPage() {
         setLoading(true);
         try {
             const headers = getAuthHeaders();
-            const [resStats, resDepts, resSla] = await Promise.all([
+            const [resStats, resDepts, resSla, resRules] = await Promise.all([
                 fetch(`${API_BASE}/api/admin/stats`, { headers }),
                 fetch(`${API_BASE}/api/admin/departments`, { headers }),
                 fetch(`${API_BASE}/api/sla/overview`, { headers }),
+                fetch(`${API_BASE}/api/admin/sla-rules`, { headers }),
             ]);
 
             if (resStats.ok) {
@@ -78,6 +75,10 @@ export default function AdminDashboardPage() {
             if (resSla.ok) {
                 const sla = await resSla.json();
                 setSlaOverview(sla);
+            }
+            if (resRules.ok) {
+                const rl = await resRules.json();
+                setSlaRules(Array.isArray(rl) ? rl : []);
             }
         } catch (err) {
             console.error('Lỗi tải dữ liệu admin:', err);
@@ -132,15 +133,66 @@ export default function AdminDashboardPage() {
         { feature: 'Phân quyền & Khóa/Mở tài khoản hệ thống', admin: true, manager: false, lead: false, agent: false, tech: false, legal: false },
     ];
 
-    // Dữ liệu SLA khởi tạo
-    const slaRules = [
-        { priority: 'P1', category: 'DEFAULT', firstResponse: '15 phút', resolution: '4 giờ', note: 'Sự cố tê liệt dịch vụ, khách khiếu nại khẩn' },
-        { priority: 'P1', category: 'COMPLAINT', firstResponse: '15 phút', resolution: '2 giờ', note: 'Khiếu nại sản phẩm vỡ hỏng, thất lạc' },
-        { priority: 'P2', category: 'DEFAULT', firstResponse: '1 giờ', resolution: '24 giờ', note: 'Sự cố ảnh hưởng luồng chính' },
-        { priority: 'P2', category: 'REFUND', firstResponse: '1 giờ', resolution: '12 giờ', note: 'Yêu cầu hoàn tiền trong chính sách 7 ngày' },
-        { priority: 'P3', category: 'DEFAULT', firstResponse: '24 giờ', resolution: '72 giờ', note: 'Tư vấn thông số và cách dùng thiết bị' },
-        { priority: 'P4', category: 'DEFAULT', firstResponse: '48 giờ', resolution: '120 giờ', note: 'Góp ý nâng cấp giao diện, trải nghiệm' },
-    ];
+    const formatMinutes = (mins?: number) => {
+        if (!mins && mins !== 0) return '—';
+        if (mins < 60) return `${mins} phút`;
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        return m === 0 ? `${h} giờ` : `${h} giờ ${m} phút`;
+    };
+
+    const handleSaveRule = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setSavingRule(true);
+        try {
+            const url = editingRule
+                ? `${API_BASE}/api/admin/sla-rules/${editingRule.id}`
+                : `${API_BASE}/api/admin/sla-rules`;
+            const res = await fetch(url, {
+                method: editingRule ? 'PUT' : 'POST',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({
+                    priority: ruleForm.priority,
+                    category: ruleForm.category.trim().toUpperCase(),
+                    firstResponseMinutes: Number(ruleForm.firstResponseMinutes),
+                    resolutionMinutes: Number(ruleForm.resolutionMinutes),
+                }),
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok) {
+                setRuleModalOpen(false);
+                setEditingRule(null);
+                setSlaNotice(editingRule ? 'Đã cập nhật quy tắc SLA.' : 'Đã thêm quy tắc SLA mới.');
+                await fetchAdminData();
+            } else {
+                setSlaNotice(`Lỗi lưu SLA: ${data?.error || `HTTP ${res.status}`}`);
+            }
+        } catch {
+            setSlaNotice('Lỗi kết nối khi lưu quy tắc SLA.');
+        } finally {
+            setSavingRule(false);
+            setTimeout(() => setSlaNotice(null), 5000);
+        }
+    };
+
+    const handleDeleteRule = async (rule: any) => {
+        if (!confirm(`Xóa quy tắc SLA ${rule.priority} / ${rule.category}?`)) return;
+        try {
+            const res = await fetch(`${API_BASE}/api/admin/sla-rules/${rule.id}`, {
+                method: 'DELETE',
+                headers: getAuthHeaders(),
+            });
+            if (res.ok) {
+                setSlaRules((prev) => prev.filter((r) => r.id !== rule.id));
+                setSlaNotice('Đã xóa quy tắc SLA.');
+            } else {
+                setSlaNotice(`Không thể xóa quy tắc SLA (HTTP ${res.status})`);
+            }
+        } catch {
+            setSlaNotice('Lỗi kết nối khi xóa quy tắc SLA.');
+        }
+        setTimeout(() => setSlaNotice(null), 4000);
+    };
 
     return (
         <div className="space-y-7">
@@ -210,13 +262,13 @@ export default function AdminDashboardPage() {
                         </div>
                     </div>
                     <div className="text-3xl font-black text-slate-900 mt-2 font-mono">
-                        {stats.totalStaff}{' '}
+                        {stats?.totalStaff ?? '—'}{' '}
                         <span className="text-xs font-semibold text-slate-400 font-sans">nhân viên</span>
                     </div>
                     <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
                         <span className="text-emerald-700 font-semibold flex items-center gap-1">
                             <CheckCircle2 size={12} className="text-emerald-600" />
-                            {stats.activeStaff} đang hoạt động
+                            {stats?.activeStaff ?? '—'} đang hoạt động
                         </span>
                         <Link href="/admin/staff" className="text-blue-600 hover:underline font-bold">
                             Chi tiết &rarr;
@@ -235,10 +287,10 @@ export default function AdminDashboardPage() {
                         </div>
                     </div>
                     <div className="text-2xl font-black text-slate-900 mt-2 font-mono">
-                        {stats.agentsCount} Agent <span className="text-xs text-slate-300">|</span> {stats.managersCount} Lead/Mgr
+                        {stats?.agentsCount ?? '—'} Agent <span className="text-xs text-slate-300">|</span> {stats?.managersCount ?? '—'} Lead/Mgr
                     </div>
                     <div className="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium truncate">
-                        {stats.techniciansCount} Kỹ thuật &bull; {stats.adminsCount} Quản trị viên
+                        {stats?.techniciansCount ?? '—'} Kỹ thuật &bull; {stats?.adminsCount ?? '—'} Quản trị viên
                     </div>
                 </div>
 
@@ -272,7 +324,7 @@ export default function AdminDashboardPage() {
                         </div>
                     </div>
                     <div className="text-3xl font-black text-slate-900 mt-2 font-mono flex items-baseline gap-2">
-                        <span>{stats.totalTickets}</span>
+                        <span>{stats?.totalTickets ?? '—'}</span>
                         <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                             {slaOverview?.slaComplianceRate ?? 100}% SLA
                         </span>
@@ -466,11 +518,19 @@ export default function AdminDashboardPage() {
                                 <Clock size={17} className="text-blue-600" />
                                 <span>Quy Chuẩn Cam Kết Dịch Vụ (SLA Matrix)</span>
                             </h2>
-                            <p className="text-xs text-slate-500 mt-0.5">Tiêu chuẩn thời gian phản hồi và giải quyết theo bảng `sla_rules`</p>
+                            <p className="text-xs text-slate-500 mt-0.5">Đọc & cập nhật trực tiếp từ bảng `sla_rules` trong MySQL</p>
                         </div>
-                        <span className="text-[10px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                            MySQL
-                        </span>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setEditingRule(null);
+                                setRuleForm({ priority: 'P2', category: 'DEFAULT', firstResponseMinutes: '60', resolutionMinutes: '720' });
+                                setRuleModalOpen(true);
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                        >
+                            + Thêm SLA
+                        </button>
                     </div>
 
                     <div className="overflow-x-auto rounded-xl border border-slate-200/90">
@@ -481,29 +541,147 @@ export default function AdminDashboardPage() {
                                     <th className="p-3">Phân Loại</th>
                                     <th className="p-3">Phản Hồi Đầu</th>
                                     <th className="p-3">Giải Quyết</th>
+                                    <th className="p-3 text-right">Thao Tác</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 font-medium">
-                                {slaRules.map((rule, idx) => (
-                                    <tr key={idx} className="hover:bg-slate-50/70 transition-colors">
-                                        <td className="p-3 pl-3.5">
-                                            <span className={`px-2 py-0.5 rounded font-black text-[10px] font-mono ${
-                                                rule.priority === 'P1' ? 'bg-rose-50 text-rose-700 border border-rose-200' :
-                                                rule.priority === 'P2' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                                                'bg-slate-100 text-slate-700 border border-slate-200'
-                                            }`}>
-                                                {rule.priority}
-                                            </span>
+                                {slaRules.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={5} className="p-6 text-center text-slate-500">
+                                            {loading ? 'Đang tải quy tắc SLA...' : 'Chưa có quy tắc SLA nào trong cơ sở dữ liệu.'}
                                         </td>
-                                        <td className="p-3 font-mono text-slate-700 font-bold">{rule.category}</td>
-                                        <td className="p-3 text-emerald-700 font-bold">{rule.firstResponse}</td>
-                                        <td className="p-3 text-slate-900 font-bold">{rule.resolution}</td>
                                     </tr>
-                                ))}
+                                ) : (
+                                    slaRules.map((rule) => (
+                                        <tr key={rule.id} className="hover:bg-slate-50/70 transition-colors">
+                                            <td className="p-3 pl-3.5">
+                                                <span className={`px-2 py-0.5 rounded font-black text-[10px] font-mono ${
+                                                    rule.priority === 'P1' ? 'bg-rose-50 text-rose-700 border border-rose-200' :
+                                                    rule.priority === 'P2' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+                                                    'bg-slate-100 text-slate-700 border border-slate-200'
+                                                }`}>
+                                                    {rule.priority}
+                                                </span>
+                                            </td>
+                                            <td className="p-3 font-mono text-slate-700 font-bold">{rule.category}</td>
+                                            <td className="p-3 text-emerald-700 font-bold">{formatMinutes(rule.firstResponseMinutes)}</td>
+                                            <td className="p-3 text-slate-900 font-bold">{formatMinutes(rule.resolutionMinutes)}</td>
+                                            <td className="p-3 text-right whitespace-nowrap">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditingRule(rule);
+                                                        setRuleForm({
+                                                            priority: rule.priority,
+                                                            category: rule.category,
+                                                            firstResponseMinutes: String(rule.firstResponseMinutes),
+                                                            resolutionMinutes: String(rule.resolutionMinutes),
+                                                        });
+                                                        setRuleModalOpen(true);
+                                                    }}
+                                                    className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold mr-1.5 cursor-pointer"
+                                                >
+                                                    Sửa
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteRule(rule)}
+                                                    className="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold cursor-pointer"
+                                                >
+                                                    Xóa
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
                             </tbody>
                         </table>
                     </div>
                 </div>
+
+                {ruleModalOpen && (
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+                        onClick={() => setRuleModalOpen(false)}
+                    >
+                        <form
+                            onSubmit={handleSaveRule}
+                            onClick={(e) => e.stopPropagation()}
+                            className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4"
+                        >
+                            <h3 className="text-base font-bold text-slate-900">
+                                {editingRule ? `Cập nhật SLA #${editingRule.id}` : 'Thêm quy tắc SLA mới'}
+                            </h3>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label htmlFor="sla-priority" className="block text-xs font-semibold text-slate-700 mb-1">Mức độ</label>
+                                    <select
+                                        id="sla-priority"
+                                        disabled={Boolean(editingRule)}
+                                        value={ruleForm.priority}
+                                        onChange={(e) => setRuleForm((p) => ({ ...p, priority: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm disabled:bg-slate-100"
+                                    >
+                                        <option value="P1">P1</option>
+                                        <option value="P2">P2</option>
+                                        <option value="P3">P3</option>
+                                        <option value="P4">P4</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label htmlFor="sla-category" className="block text-xs font-semibold text-slate-700 mb-1">Phân loại</label>
+                                    <input
+                                        id="sla-category"
+                                        type="text"
+                                        required
+                                        disabled={Boolean(editingRule)}
+                                        value={ruleForm.category}
+                                        onChange={(e) => setRuleForm((p) => ({ ...p, category: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono uppercase disabled:bg-slate-100"
+                                    />
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label htmlFor="sla-first" className="block text-xs font-semibold text-slate-700 mb-1">Phản hồi đầu (phút)</label>
+                                    <input
+                                        id="sla-first"
+                                        type="number"
+                                        min={1}
+                                        max={43200}
+                                        required
+                                        value={ruleForm.firstResponseMinutes}
+                                        onChange={(e) => setRuleForm((p) => ({ ...p, firstResponseMinutes: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="sla-res" className="block text-xs font-semibold text-slate-700 mb-1">Giải quyết (phút)</label>
+                                    <input
+                                        id="sla-res"
+                                        type="number"
+                                        min={1}
+                                        max={43200}
+                                        required
+                                        value={ruleForm.resolutionMinutes}
+                                        onChange={(e) => setRuleForm((p) => ({ ...p, resolutionMinutes: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                                    />
+                                </div>
+                            </div>
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button type="button" onClick={() => setRuleModalOpen(false)} className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">
+                                    Hủy
+                                </button>
+                                <button type="submit" disabled={savingRule} className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer">
+                                    {savingRule ? 'Đang lưu...' : 'Lưu quy tắc'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                )}
 
                 {/* DEPARTMENTS OVERVIEW (5 COLS) */}
                 <div className="lg:col-span-5 p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">

@@ -781,12 +781,19 @@ export default function AdminStaffPage() {
                                         onChange={(e) => setCreateForm({ ...createForm, departmentCode: e.target.value })}
                                         className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-blue-500"
                                     >
-                                        <option value="SUPPORT">SUPPORT (Chăm sóc khách hàng)</option>
-                                        <option value="TECH">TECH (Kỹ thuật & Bảo hành)</option>
-                                        <option value="WAREHOUSE">WAREHOUSE (Kho & Đóng gói)</option>
-                                        <option value="DELIVERY">DELIVERY (Giao hàng)</option>
-                                        <option value="ACCOUNTING">ACCOUNTING (Kế toán)</option>
-                                        <option value="LEGAL">LEGAL (Pháp chế)</option>
+                                        {(departments.length > 0 ? departments : [
+                                            { code: 'SUPPORT', name: 'Chăm sóc khách hàng' },
+                                            { code: 'TECH', name: 'Kỹ thuật & Bảo hành' },
+                                            { code: 'WAREHOUSE', name: 'Kho & Đóng gói' },
+                                            { code: 'DELIVERY', name: 'Giao hàng' },
+                                            { code: 'ACCOUNTING', name: 'Kế toán' },
+                                            { code: 'SALES', name: 'Kinh doanh' },
+                                            { code: 'LEGAL', name: 'Pháp chế' },
+                                        ]).map((dept: any) => (
+                                            <option key={dept.code} value={dept.code}>
+                                                {dept.code} ({dept.name})
+                                            </option>
+                                        ))}
                                     </select>
                                 </div>
                             </div>
@@ -861,12 +868,19 @@ export default function AdminStaffPage() {
                                     onChange={(e) => setEditForm({ ...editForm, departmentCode: e.target.value })}
                                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-blue-500"
                                 >
-                                    <option value="SUPPORT">SUPPORT (Chăm sóc khách hàng)</option>
-                                    <option value="TECH">TECH (Kỹ thuật & Bảo hành)</option>
-                                    <option value="WAREHOUSE">WAREHOUSE (Kho & Đóng gói)</option>
-                                    <option value="DELIVERY">DELIVERY (Giao hàng)</option>
-                                    <option value="ACCOUNTING">ACCOUNTING (Kế toán)</option>
-                                    <option value="LEGAL">LEGAL (Pháp chế)</option>
+                                    {(departments.length > 0 ? departments : [
+                                        { code: 'SUPPORT', name: 'Chăm sóc khách hàng' },
+                                        { code: 'TECH', name: 'Kỹ thuật & Bảo hành' },
+                                        { code: 'WAREHOUSE', name: 'Kho & Đóng gói' },
+                                        { code: 'DELIVERY', name: 'Giao hàng' },
+                                        { code: 'ACCOUNTING', name: 'Kế toán' },
+                                        { code: 'SALES', name: 'Kinh doanh' },
+                                        { code: 'LEGAL', name: 'Pháp chế' },
+                                    ]).map((dept: any) => (
+                                        <option key={dept.code} value={dept.code}>
+                                            {dept.code} ({dept.name})
+                                        </option>
+                                    ))}
                                 </select>
                             </div>
 

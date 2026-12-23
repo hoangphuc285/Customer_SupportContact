@@ -23,6 +23,7 @@ import {
     Bell,
     Send,
     ShieldAlert,
+    Users,
 } from 'lucide-react';
 import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
 
@@ -81,6 +82,7 @@ function getAllowedPaths(roleStr: string, deptCode: string): string[] | 'ALL' {
     } else if (d === 'ACCOUNTING') {
         allowed.add('/staff/refunds');
         allowed.add('/staff/approvals');
+        allowed.add('/staff/fraud');
     } else if (d === 'DELIVERY' || d === 'WAREHOUSE' || d === 'LEGAL' || r.includes('LEGAL')) {
         allowed.add('/staff/complaints');
     } else if (d === 'SALES' || d === 'SUPPORT') {
@@ -232,6 +234,9 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
                 group: 'Công cụ & Báo cáo',
                 items: [
                     { name: 'Kho Tri thức RAG (L04)', path: '/staff/knowledge', icon: BookOpen },
+                    { name: 'Duyệt bản nháp FAQ (L18)', path: '/staff/faq-drafts', icon: Sparkles },
+                    { name: 'Cảnh báo Gian lận (L20)', path: '/staff/fraud', icon: ShieldAlert },
+                    { name: 'Hồ sơ Khách hàng', path: '/staff/customers', icon: Users },
                     { name: 'Đánh giá QA AI (L11)', path: '/staff/qa', icon: Award },
                     { name: 'Báo cáo & Thống kê (L12)', path: '/staff/reports', icon: BarChart3 },
                     {

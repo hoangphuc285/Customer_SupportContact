@@ -33,7 +33,7 @@ export default function StaffKnowledgePage() {
     // Upload modal state
     const [showUploadModal, setShowUploadModal] = useState(false);
     const [newTitle, setNewTitle] = useState('');
-    const [newCategory, setNewCategory] = useState('Chính sách đổi trả');
+    const [newCategory, setNewCategory] = useState('POLICY');
     const [newSourceUrl, setNewSourceUrl] = useState('');
     const [uploading, setUploading] = useState(false);
 
@@ -242,7 +242,7 @@ export default function StaffKnowledgePage() {
                                 Kiểm thử RAG (Test Query)
                             </h2>
                             <p className="text-xs text-slate-400 leading-relaxed">
-                                Nhập câu hỏi thử nghiệm để xem các đoạn trích (chunks) và điểm tương đồng cosine được Qdrant truy hồi.
+                                Lưu ý: Endpoint kiểm thử backend hiện trả về mẫu minh họa cục bộ (chưa truy vấn cosine similarity trực tiếp từ Qdrant). Dùng luồng L04 để đồng bộ vector thật.
                             </p>
 
                             <form onSubmit={handleTestQuery} className="space-y-2">
@@ -267,14 +267,14 @@ export default function StaffKnowledgePage() {
                             {testResults && (
                                 <div className="space-y-2 pt-2 border-t border-slate-800">
                                     <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                                        Kết quả truy hồi từ Vector DB:
+                                        Kết quả xem trước (dữ liệu mẫu backend):
                                     </div>
                                     {testResults.map((item, idx) => (
                                         <div key={idx} className="p-3 bg-slate-900/90 border border-slate-800 rounded-xl text-xs space-y-1">
-                                            <div className="flex items-center justify-between">
+                                            <div className="flex items-center justify-between gap-2">
                                                 <span className="font-bold text-indigo-300 truncate">{item.title}</span>
-                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-950 text-purple-300 border border-purple-800">
-                                                    Độ khớp: {Math.round(item.score * 100)}%
+                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-950 text-amber-300 border border-amber-800 shrink-0">
+                                                    Demo
                                                 </span>
                                             </div>
                                             <p className="text-slate-300 text-[11px] italic leading-relaxed">
@@ -316,10 +316,12 @@ export default function StaffKnowledgePage() {
                                         onChange={(e) => setNewCategory(e.target.value)}
                                         className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                     >
-                                        <option value="Chính sách đổi trả">Chính sách đổi trả</option>
-                                        <option value="Chính sách bảo hành">Chính sách bảo hành</option>
-                                        <option value="Quy định giao nhận">Quy định giao nhận</option>
-                                        <option value="Hướng dẫn kỹ thuật">Hướng dẫn kỹ thuật</option>
+                                        <option value="POLICY">POLICY — Chính sách Đổi trả & Hoàn tiền</option>
+                                        <option value="WARRANTY">WARRANTY — Quy định Bảo hành</option>
+                                        <option value="SHIPPING">SHIPPING — Vận chuyển & Giao nhận</option>
+                                        <option value="COMPLAINT">COMPLAINT — Quy trình Khiếu nại</option>
+                                        <option value="SLA">SLA — Tiêu chuẩn SLA</option>
+                                        <option value="ORDER_LOOKUP">ORDER_LOOKUP — Tra cứu Mã đơn & Serial</option>
                                     </select>
                                 </div>
 

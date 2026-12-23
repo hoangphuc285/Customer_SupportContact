@@ -73,22 +73,22 @@ function FaqContent() {
     // User state
     const [user, setUser] = useState<any>(null);
 
-    // Form inputs: Bảo hành (L10)
+    // Form inputs: Bảo hành
     const [warrantyForm, setWarrantyForm] = useState({
-        serialNumber: 'SN-XYZ-1024',
+        serialNumber: '',
         serviceType: 'SEND_IN',
         issueDescription: '',
     });
 
-    // Form inputs: Đổi trả (L09)
+    // Form inputs: Đổi trả
     const [refundForm, setRefundForm] = useState({
-        orderCode: 'DH1024',
-        amount: '500000',
+        orderCode: '',
+        amount: '',
         reason: 'Sản phẩm lỗi kỹ thuật trong 7 ngày',
         evidenceUrl: '',
     });
 
-    // Form inputs: Khiếu nại (L08)
+    // Form inputs: Khiếu nại
     const [complaintForm, setComplaintForm] = useState({
         type: 'STAFF',
         severity: 'MAJOR',
@@ -96,10 +96,10 @@ function FaqContent() {
         description: '',
     });
 
-    // Form inputs: Vận chuyển (L01)
+    // Form inputs: Vận chuyển
     const [shippingForm, setShippingForm] = useState({
-        orderCode: 'DH1024',
-        subject: 'Hỗ trợ kiểm tra tiến độ giao hàng đơn DH1024',
+        orderCode: '',
+        subject: 'Hỗ trợ kiểm tra tiến độ giao hàng',
         content: '',
     });
 
@@ -302,12 +302,18 @@ function FaqContent() {
                     setSubmitting(false);
                     return;
                 }
+                const parsedAmount = refundForm.amount.trim() ? Number(refundForm.amount) : undefined;
+                if (parsedAmount !== undefined && (!Number.isFinite(parsedAmount) || parsedAmount <= 0)) {
+                    setSubmitError('Số tiền đề xuất hoàn phải lớn hơn 0 hoặc để trống để hệ thống lấy theo tổng giá trị đơn.');
+                    setSubmitting(false);
+                    return;
+                }
                 const res = await fetch(`${API_BASE}/api/portal/refunds`, {
                     method: 'POST',
                     headers,
                     body: JSON.stringify({
                         orderCode: refundForm.orderCode.trim(),
-                        amount: Number(refundForm.amount) || 500000,
+                        ...(parsedAmount !== undefined ? { amount: parsedAmount } : {}),
                         reason: refundForm.reason.trim(),
                         evidenceUrl: refundForm.evidenceUrl.trim(),
                         customerId: Number(customerId),
@@ -400,9 +406,9 @@ function FaqContent() {
     const filteredDocs = documents.filter((doc) => {
         const matchesQuery = 
             !searchQuery || 
-            doc.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            doc.sourceKey.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            doc.category.toLowerCase().includes(searchQuery.toLowerCase());
+            (doc.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (doc.sourceKey || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (doc.category || '').toLowerCase().includes(searchQuery.toLowerCase());
         const matchesCategory = selectedCategory === 'ALL' || doc.category === selectedCategory;
         return matchesQuery && matchesCategory;
     });
@@ -559,30 +565,30 @@ function FaqContent() {
                 </div>
             )}
 
-            {/* DANH SÁCH BÀI VIẾT TỪ KB_DOCUMENTS */}
+            {/* DANH SÁCH BÀI VIẾT CHÍNH SÁCH & HƯỚNG DẪN */}
             <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span>Hiển thị <strong>{filteredDocs.length}</strong> bài viết trong CSDL Tri thức</span>
+                    <span>Hiển thị <strong>{filteredDocs.length}</strong> bài viết hướng dẫn</span>
                     <button
                         type="button"
                         onClick={fetchKbDocuments}
                         className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer"
                     >
                         <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-                        <span>Đồng bộ từ DB</span>
+                        <span>Tải lại</span>
                     </button>
                 </div>
 
                 {loading ? (
                     <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400 space-y-2">
                         <RefreshCw size={20} className="animate-spin mx-auto text-indigo-600" />
-                        <p>Đang tải tài liệu từ cơ sở dữ liệu kb_documents...</p>
+                        <p>Đang tải danh sách bài viết hướng dẫn...</p>
                     </div>
                 ) : filteredDocs.length === 0 ? (
                     <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
                         <BookOpen size={32} className="mx-auto text-slate-300" />
                         <p className="text-xs font-bold text-slate-700">Không tìm thấy bài viết nào phù hợp</p>
-                        <p className="text-[11px] text-slate-400">Thử tìm kiếm với từ khóa khác hoặc bấm chat với bot để được hỗ trợ</p>
+                        <p className="text-[11px] text-slate-400">Thử tìm kiếm với từ khóa khác hoặc mở chat để được hỗ trợ</p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 gap-3">
@@ -604,11 +610,8 @@ function FaqContent() {
                                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${catInfo.color}`}>
                                                     {catInfo.label}
                                                 </span>
-                                                <span className="font-mono text-[10px] text-slate-400">
-                                                    key: {doc.sourceKey}
-                                                </span>
-                                                <span className="px-1.5 py-0.2 bg-emerald-50 text-emerald-700 font-bold rounded text-[9px]">
-                                                    v{doc.version}
+                                                <span className="px-1.5 py-0.5 bg-slate-100 text-slate-600 font-semibold rounded text-[10px]">
+                                                    Phiên bản {doc.version}
                                                 </span>
                                             </div>
 
@@ -617,7 +620,7 @@ function FaqContent() {
                                             </h3>
 
                                             <p className="text-xs text-slate-500 line-clamp-2">
-                                                Tài liệu chính thức dùng để nhúng vector vào Qdrant (Collection: <code>{doc.vectorCollection || 'support_kb'}</code>, {doc.chunkCount} chunks) phục vụ Bot AI trích dẫn nguồn RAG khi trả lời khách hàng.
+                                                Tài liệu hướng dẫn chính thức của LotusCare. Nhấn để xem tóm tắt chính sách và gửi yêu cầu hỗ trợ nhanh.
                                             </p>
                                         </div>
 
@@ -632,21 +635,17 @@ function FaqContent() {
                                     {/* CHI TIẾT TÀI LIỆU KHI MỞ RỘNG */}
                                     {isExpanded && (
                                         <div className="px-5 pb-5 pt-2 border-t border-slate-100 bg-slate-50/60 space-y-3 text-xs text-slate-700">
-                                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] p-3 rounded-xl bg-white border border-slate-200">
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] p-3 rounded-xl bg-white border border-slate-200">
                                                 <div>
-                                                    <span className="text-slate-400 block">Số đoạn văn (Chunks):</span>
-                                                    <strong className="text-slate-800">{doc.chunkCount} Chunks</strong>
+                                                    <span className="text-slate-500 block">Danh mục:</span>
+                                                    <strong className="text-slate-800">{catInfo.label}</strong>
                                                 </div>
                                                 <div>
-                                                    <span className="text-slate-400 block">Bộ vector (Qdrant):</span>
-                                                    <strong className="text-indigo-600">{doc.vectorCollection || 'support_kb'}</strong>
+                                                    <span className="text-slate-500 block">Phiên bản:</span>
+                                                    <strong className="text-indigo-700">v{doc.version}</strong>
                                                 </div>
                                                 <div>
-                                                    <span className="text-slate-400 block">Trạng thái:</span>
-                                                    <strong className="text-emerald-600">{doc.status}</strong>
-                                                </div>
-                                                <div>
-                                                    <span className="text-slate-400 block">Ngôn ngữ:</span>
+                                                    <span className="text-slate-500 block">Ngôn ngữ:</span>
                                                     <strong className="text-slate-800 uppercase">{doc.language || 'vi'}</strong>
                                                 </div>
                                             </div>
@@ -654,26 +653,26 @@ function FaqContent() {
                                             <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
                                                 <div className="flex items-center gap-1.5 text-indigo-700 font-bold text-xs">
                                                     <Sparkles size={14} />
-                                                    <span>Tóm tắt nội dung tri thức phục vụ khách hàng:</span>
+                                                    <span>Tóm tắt chính sách áp dụng:</span>
                                                 </div>
                                                 <p className="text-slate-600 leading-relaxed">
                                                     {doc.category === 'POLICY' && (
-                                                        'Khách hàng có quyền yêu cầu hoàn tiền hoặc đổi mới sản phẩm lỗi kỹ thuật trong vòng 7 ngày kể từ khi nhận hàng. Hệ thống tự động thẩm định: Đơn hàng ≤ 500.000 VNĐ được duyệt tự động ngay lập tức; đơn ≤ 5.000.000 VNĐ duyệt bởi Trưởng nhóm CSKH; đơn > 5.000.000 VNĐ duyệt bởi Giám đốc hỗ trợ.'
+                                                        'Khách hàng có quyền yêu cầu hoàn tiền hoặc đổi mới sản phẩm lỗi kỹ thuật trong vòng 7 ngày kể từ khi nhận hàng (tùy chính sách áp dụng theo từng đơn). Hệ thống phân cấp duyệt: Đơn ≤ 500.000đ được duyệt tự động sau khi kiểm tra hợp lệ; đơn > 500.000đ đến 5.000.000đ duyệt bởi Trưởng nhóm CSKH; đơn > 5.000.000đ duyệt bởi Quản lý.'
                                                     )}
                                                     {doc.category === 'WARRANTY' && (
-                                                        'Thời hạn bảo hành 12 - 24 tháng theo số Serial thiết bị. Khách hàng có 3 hình thức tiếp nhận: Gửi qua Bưu điện (miễn cước VNPost), Mang trực tiếp đến Trạm bảo hành, hoặc Kỹ thuật viên tới tận nơi xử lý. Tra cứu nhanh bằng mã serial (ví dụ: SN-XYZ-1024).'
+                                                        'Thời hạn bảo hành 12 – 24 tháng theo số Serial thiết bị. Khách hàng có 3 hình thức tiếp nhận: Gửi qua bưu điện, mang trực tiếp đến trạm bảo hành LotusCare, hoặc kỹ thuật viên hỗ trợ tận nơi. Bạn có thể xem số serial trong mục Đơn hàng của tôi.'
                                                     )}
                                                     {doc.category === 'SHIPPING' && (
-                                                        'Hệ thống kết nối trực tiếp với các đơn vị vận chuyển GHN, GHTK, VNPost. Khách hàng chỉ cần cung cấp mã đơn hàng (ví dụ: #DH1024) hoặc mã vận đơn, Bot AI sẽ trích xuất lộ trình thời gian thực.'
+                                                        'Bạn chỉ cần cung cấp mã đơn hàng trong mục Đơn hàng của tôi hoặc qua cửa sổ Chat hỗ trợ để nhân viên kiểm tra trạng thái giao hàng và hỗ trợ xử lý kịp thời.'
                                                     )}
                                                     {doc.category === 'COMPLAINT' && (
-                                                        'Quy trình tiếp nhận khiếu nại chất lượng dịch vụ. Phản ánh được chuyển trực tiếp đến Ban Quản trị và Trưởng bộ phận phụ trách. Thời hạn phản hồi SLA khẩn cấp: ≤ 15 phút với sự cố nghiêm trọng.'
+                                                        'Phản ánh chất lượng dịch vụ được chuyển trực tiếp đến bộ phận phụ trách và Ban Quản lý. Khiếu nại mức Khẩn cấp (P1) có thời gian phản hồi mục tiêu ≤ 15 phút và xử lý mục tiêu ≤ 2 giờ.'
                                                     )}
                                                     {doc.category === 'SLA' && (
-                                                        'Cam kết SLA 4 mức: P1 (Khẩn cấp) phản hồi ≤ 15 phút, giải quyết ≤ 2h; P2 (Cao) phản hồi ≤ 30 phút; P3 (Trung bình) phản hồi ≤ 2h; P4 (Thấp) phản hồi ≤ 4h. Hệ thống tự động nâng mức ưu tiên nếu quá hạn.'
+                                                        'Thời gian phản hồi / giải quyết mục tiêu theo quy tắc SLA của hệ thống: P1 (Khẩn cấp) phản hồi ≤ 15 phút, giải quyết ≤ 4 giờ (khiếu nại ≤ 2 giờ); P2 (Cao) phản hồi ≤ 1 giờ, giải quyết ≤ 24 giờ (hoàn tiền ≤ 12 giờ); P3 (Trung bình) phản hồi ≤ 24 giờ, giải quyết ≤ 72 giờ; P4 (Thấp) phản hồi ≤ 48 giờ, giải quyết ≤ 120 giờ.'
                                                     )}
                                                     {doc.category === 'ORDER_LOOKUP' && (
-                                                        'Hệ thống không yêu cầu chọn danh mục sản phẩm dài dòng mà hỗ trợ tra cứu trực tiếp bằng câu tự do: "Kiểm tra đơn DH1024" hoặc số Serial "SN-XYZ-1024". Trợ lý tự động nhận diện và phản hồi kết quả.'
+                                                        'Bạn có thể tra cứu trực tiếp bằng mã đơn hàng hoặc số Serial thiết bị qua cửa sổ Chat hỗ trợ hoặc tại trang Đơn hàng của tôi sau khi đăng nhập.'
                                                     )}
                                                 </p>
                                             </div>
@@ -905,27 +904,10 @@ function FaqContent() {
                                                     type="text"
                                                     value={warrantyForm.serialNumber}
                                                     onChange={(e) => setWarrantyForm({ ...warrantyForm, serialNumber: e.target.value })}
-                                                    placeholder="Ví dụ: SN-XYZ-1024, SN-2024-001"
+                                                    placeholder="Nhập số serial trên thiết bị hoặc trong mục Đơn hàng"
                                                     required
                                                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-mono focus:outline-none focus:border-amber-500"
                                                 />
-                                                <div className="flex items-center gap-2 mt-1">
-                                                    <span className="text-[11px] text-slate-400">Gợi ý serial mẫu:</span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setWarrantyForm({ ...warrantyForm, serialNumber: 'SN-XYZ-1024' })}
-                                                        className="text-[11px] font-mono text-amber-600 hover:underline"
-                                                    >
-                                                        SN-XYZ-1024
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setWarrantyForm({ ...warrantyForm, serialNumber: 'SN-2024-001' })}
-                                                        className="text-[11px] font-mono text-amber-600 hover:underline"
-                                                    >
-                                                        SN-2024-001
-                                                    </button>
-                                                </div>
                                             </div>
 
                                             <div>
@@ -974,7 +956,7 @@ function FaqContent() {
                                                         type="text"
                                                         value={refundForm.orderCode}
                                                         onChange={(e) => setRefundForm({ ...refundForm, orderCode: e.target.value })}
-                                                        placeholder="Ví dụ: DH1024, DH-2024-001"
+                                                        placeholder="Nhập mã đơn hàng của bạn"
                                                         required
                                                         className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-mono focus:outline-none focus:border-blue-500"
                                                     />
@@ -985,9 +967,10 @@ function FaqContent() {
                                                     </label>
                                                     <input
                                                         type="number"
+                                                        min={1}
                                                         value={refundForm.amount}
                                                         onChange={(e) => setRefundForm({ ...refundForm, amount: e.target.value })}
-                                                        placeholder="500000"
+                                                        placeholder="Để trống để hoàn toàn bộ đơn"
                                                         className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-blue-500"
                                                     />
                                                 </div>
@@ -1059,9 +1042,9 @@ function FaqContent() {
                                                         onChange={(e) => setComplaintForm({ ...complaintForm, severity: e.target.value })}
                                                         className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-rose-500"
                                                     >
-                                                        <option value="CRITICAL">P1 - Khẩn cấp (SLA giải quyết trong 2h)</option>
-                                                        <option value="MAJOR">P2 - Nghiêm trọng (SLA giải quyết trong 12h)</option>
-                                                        <option value="MINOR">P3 - Tiêu chuẩn (SLA giải quyết trong 24h)</option>
+                                                        <option value="CRITICAL">P1 - Khẩn cấp (phản hồi ≤ 15p, xử lý ≤ 2h)</option>
+                                                        <option value="MAJOR">P2 - Nghiêm trọng (phản hồi ≤ 1h, xử lý ≤ 12h)</option>
+                                                        <option value="MINOR">P3 - Tiêu chuẩn (phản hồi ≤ 24h, xử lý ≤ 72h)</option>
                                                     </select>
                                                 </div>
                                             </div>
@@ -1097,7 +1080,7 @@ function FaqContent() {
                                                     type="text"
                                                     value={shippingForm.orderCode}
                                                     onChange={(e) => setShippingForm({ ...shippingForm, orderCode: e.target.value })}
-                                                    placeholder="DH1024"
+                                                    placeholder="Nhập mã đơn hàng cần kiểm tra"
                                                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-mono focus:outline-none focus:border-emerald-500"
                                                 />
                                             </div>

@@ -46,6 +46,8 @@ jobs:
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || secrets.NEXT_PUBLIC_API_URL || 'http://localhost:8080' }}
           push: true
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/cd2-frontend:latest

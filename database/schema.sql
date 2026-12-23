@@ -92,12 +92,15 @@ CREATE TABLE `complaints` (
   `department_id` bigint DEFAULT NULL,
   `order_id` bigint DEFAULT NULL,
   `ticket_id` bigint NOT NULL,
+  `staff_id` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `UK3nxmko0tdym843wmb05vw6g80` (`complaint_code`),
   KEY `idx_complaint_status` (`status`),
   KEY `FKrtes9yyruyvj69lxh3c9k05yf` (`department_id`),
   KEY `FKr32fabkp363nyst1byc5txf9u` (`order_id`),
   KEY `FKpoi27f6lpkrjqv5djw6xsv6hk` (`ticket_id`),
+  KEY `FK25cslefmufi31w6xdeerxs8e5` (`staff_id`),
+  CONSTRAINT `FK25cslefmufi31w6xdeerxs8e5` FOREIGN KEY (`staff_id`) REFERENCES `staff` (`id`),
   CONSTRAINT `FKpoi27f6lpkrjqv5djw6xsv6hk` FOREIGN KEY (`ticket_id`) REFERENCES `tickets` (`id`),
   CONSTRAINT `FKr32fabkp363nyst1byc5txf9u` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`),
   CONSTRAINT `FKrtes9yyruyvj69lxh3c9k05yf` FOREIGN KEY (`department_id`) REFERENCES `departments` (`id`)
@@ -180,6 +183,81 @@ CREATE TABLE `escalation_events` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `faq_drafts`
+--
+
+DROP TABLE IF EXISTS `faq_drafts`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `faq_drafts` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `answer` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `category` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `confidence` double DEFAULT NULL,
+  `gap_ids` text COLLATE utf8mb4_unicode_ci,
+  `language` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `needs_source` bit(1) NOT NULL,
+  `published_at` datetime(6) DEFAULT NULL,
+  `question` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `reject_reason` text COLLATE utf8mb4_unicode_ci,
+  `reviewed_at` datetime(6) DEFAULT NULL,
+  `reviewed_by` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` enum('APPROVED','DRAFT','PUBLISHED','REJECTED') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `title` varchar(300) COLLATE utf8mb4_unicode_ci NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `fraud_signals`
+--
+
+DROP TABLE IF EXISTS `fraud_signals`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `fraud_signals` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `detail` json DEFAULT NULL,
+  `rule_code` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `score` int NOT NULL DEFAULT '0',
+  `status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'OPEN',
+  `customer_id` bigint NOT NULL,
+  `refund_id` bigint DEFAULT NULL,
+  `warranty_case_id` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_fraud_customer` (`customer_id`),
+  KEY `idx_fraud_refund` (`refund_id`),
+  KEY `idx_fraud_warranty` (`warranty_case_id`),
+  CONSTRAINT `FKa2g8gig1kof6qg1w45nplm52b` FOREIGN KEY (`warranty_case_id`) REFERENCES `warranty_cases` (`id`),
+  CONSTRAINT `FKdg2pcihy68239t4vnrn8tc33h` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`),
+  CONSTRAINT `FKpt00lpkuajtansl4x8ii2p512` FOREIGN KEY (`refund_id`) REFERENCES `refunds` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `health_checks`
+--
+
+DROP TABLE IF EXISTS `health_checks`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `health_checks` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `checked_at` datetime(6) NOT NULL,
+  `component` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `latency_ms` int DEFAULT NULL,
+  `message` text COLLATE utf8mb4_unicode_ci,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_health_component_checked` (`component`,`checked_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `kb_documents`
 --
 
@@ -221,6 +299,8 @@ CREATE TABLE `knowledge_gaps` (
   `question` text COLLATE utf8mb4_unicode_ci NOT NULL,
   `status` enum('ADDED_TO_KB','IGNORED','NEW') COLLATE utf8mb4_unicode_ci NOT NULL,
   `ticket_id` bigint DEFAULT NULL,
+  `rewritten_query` text COLLATE utf8mb4_unicode_ci,
+  `reason` text COLLATE utf8mb4_unicode_ci,
   PRIMARY KEY (`id`),
   KEY `FKbjalmwd2ec6qwhmgi18ppha46` (`ticket_id`),
   CONSTRAINT `FKbjalmwd2ec6qwhmgi18ppha46` FOREIGN KEY (`ticket_id`) REFERENCES `tickets` (`id`)
@@ -248,6 +328,11 @@ CREATE TABLE `messages` (
   `sender_type` enum('AI','CUSTOMER','STAFF','SYSTEM') COLLATE utf8mb4_unicode_ci NOT NULL,
   `staff_id` bigint DEFAULT NULL,
   `ticket_id` bigint NOT NULL,
+  `delivery_attempts` int NOT NULL DEFAULT '0',
+  `delivery_error` text COLLATE utf8mb4_unicode_ci,
+  `delivery_status` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT 'PENDING',
+  `provider_message_id` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `sent_at` datetime(6) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_message_channel_external` (`channel`,`external_id`),
   KEY `idx_message_ticket` (`ticket_id`),
@@ -255,6 +340,31 @@ CREATE TABLE `messages` (
   CONSTRAINT `FK6iv985o3ybdk63srj731en4ba` FOREIGN KEY (`ticket_id`) REFERENCES `tickets` (`id`),
   CONSTRAINT `FKe6faif8s6ypsx071vda1jjs3l` FOREIGN KEY (`staff_id`) REFERENCES `staff` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=226 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `n8n_wait_sessions`
+--
+
+DROP TABLE IF EXISTS `n8n_wait_sessions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `n8n_wait_sessions` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `entity_code` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `execution_id` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `resume_url` varchar(1000) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `resumed_at` datetime(6) DEFAULT NULL,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `step` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ticket_id` bigint DEFAULT NULL,
+  `workflow` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_wait_entity_step` (`entity_code`,`step`,`status`),
+  KEY `idx_wait_ticket_step` (`ticket_id`,`step`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -303,6 +413,9 @@ CREATE TABLE `orders` (
   `total_amount` decimal(15,2) NOT NULL,
   `tracking_code` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `customer_id` bigint NOT NULL,
+  `external_id` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `last_synced_at` datetime(6) DEFAULT NULL,
+  `source` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `UKdhk2umg8ijjkg4njg6891trit` (`order_code`),
   KEY `idx_order_customer` (`customer_id`),
@@ -417,12 +530,16 @@ CREATE TABLE `refunds` (
   `approved_by_id` bigint DEFAULT NULL,
   `order_id` bigint NOT NULL,
   `ticket_id` bigint DEFAULT NULL,
+  `staff_id` bigint DEFAULT NULL,
+  `fraud_check_at` datetime(6) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `UKpd2n1pgn76pxi1c93glxotks0` (`refund_code`),
   KEY `idx_refund_status` (`status`),
   KEY `FKn0x60ynn3t9dra0aqeq6x40t8` (`approved_by_id`),
   KEY `FKsk9rqm7f6y8b1g0qob018hdm7` (`order_id`),
   KEY `FKlcljjuvuakfkpg7i4knsj6se8` (`ticket_id`),
+  KEY `FKiat92te1ug16bxdcprm6hq31y` (`staff_id`),
+  CONSTRAINT `FKiat92te1ug16bxdcprm6hq31y` FOREIGN KEY (`staff_id`) REFERENCES `staff` (`id`),
   CONSTRAINT `FKlcljjuvuakfkpg7i4knsj6se8` FOREIGN KEY (`ticket_id`) REFERENCES `tickets` (`id`),
   CONSTRAINT `FKn0x60ynn3t9dra0aqeq6x40t8` FOREIGN KEY (`approved_by_id`) REFERENCES `staff` (`id`),
   CONSTRAINT `FKsk9rqm7f6y8b1g0qob018hdm7` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`)
@@ -467,11 +584,61 @@ CREATE TABLE `staff` (
   `role` enum('ADMIN','AGENT','LEGAL','MANAGER','TEAM_LEAD','TECHNICIAN') COLLATE utf8mb4_unicode_ci NOT NULL,
   `telegram_chat_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `department_id` bigint DEFAULT NULL,
+  `max_load` int NOT NULL DEFAULT '10',
+  `on_duty` bit(1) NOT NULL DEFAULT b'1',
+  `skills` text COLLATE utf8mb4_unicode_ci,
   PRIMARY KEY (`id`),
   UNIQUE KEY `UKpvctx4dbua9qh4p4s3gm3scrh` (`email`),
   KEY `FKak95wc1jnhsrrje4oaa03c6po` (`department_id`),
   CONSTRAINT `FKak95wc1jnhsrrje4oaa03c6po` FOREIGN KEY (`department_id`) REFERENCES `departments` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `sync_state`
+--
+
+DROP TABLE IF EXISTS `sync_state`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `sync_state` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `last_error` text COLLATE utf8mb4_unicode_ci,
+  `last_status` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `last_sync_at` datetime(6) DEFAULT NULL,
+  `name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKt3hty2igtqkx4i17iibwn8wws` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `ticket_ai_notes`
+--
+
+DROP TABLE IF EXISTS `ticket_ai_notes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `ticket_ai_notes` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `drafts` json DEFAULT NULL,
+  `manual_check_required` bit(1) NOT NULL DEFAULT b'0',
+  `message_count` int NOT NULL DEFAULT '0',
+  `next_actions` json DEFAULT NULL,
+  `policy_refs` json DEFAULT NULL,
+  `reason` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `risks` json DEFAULT NULL,
+  `sentiment_trend` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `summary` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ticket_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_ai_notes_ticket_id` (`ticket_id`),
+  CONSTRAINT `FKojl7qkd7oohnm8uoqhvb4rid2` FOREIGN KEY (`ticket_id`) REFERENCES `tickets` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -508,6 +675,12 @@ CREATE TABLE `tickets` (
   `assignee_id` bigint DEFAULT NULL,
   `customer_id` bigint NOT NULL,
   `department_id` bigint DEFAULT NULL,
+  `closed_at` datetime(6) DEFAULT NULL,
+  `csat_comment` text COLLATE utf8mb4_unicode_ci,
+  `csat_due_at` datetime(6) DEFAULT NULL,
+  `csat_requested_at` datetime(6) DEFAULT NULL,
+  `close_warned_at` datetime(6) DEFAULT NULL,
+  `csat_reminded_at` datetime(6) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `UKcvl4jbu5fln08ltem9rrmtp8w` (`ticket_code`),
   KEY `idx_ticket_status` (`status`),
@@ -597,10 +770,14 @@ CREATE TABLE `warranty_cases` (
   `status` enum('CLOSED','COMPLETED','CREATED','RECEIVED','REJECTED','REPAIRING') COLLATE utf8mb4_unicode_ci NOT NULL,
   `ticket_id` bigint DEFAULT NULL,
   `warranty_id` bigint NOT NULL,
+  `staff_id` bigint DEFAULT NULL,
+  `fraud_check_at` datetime(6) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `UKj18tq69t25xq6qccmux38h87s` (`case_code`),
   KEY `FKm911cg49iwhxvav25we5dvrs1` (`ticket_id`),
   KEY `FKi8apg8hds84hbl6s6tkdxsp17` (`warranty_id`),
+  KEY `FKi5tvqm2dvq9d485mccnul4x04` (`staff_id`),
+  CONSTRAINT `FKi5tvqm2dvq9d485mccnul4x04` FOREIGN KEY (`staff_id`) REFERENCES `staff` (`id`),
   CONSTRAINT `FKi8apg8hds84hbl6s6tkdxsp17` FOREIGN KEY (`warranty_id`) REFERENCES `warranties` (`id`),
   CONSTRAINT `FKm911cg49iwhxvav25we5dvrs1` FOREIGN KEY (`ticket_id`) REFERENCES `tickets` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

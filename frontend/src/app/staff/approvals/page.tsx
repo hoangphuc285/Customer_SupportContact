@@ -28,6 +28,20 @@ export default function StaffApprovalsPage() {
     });
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState<'ai' | 'refund'>('ai');
+    const [canAccessRefundsPage, setCanAccessRefundsPage] = useState(false);
+
+    useEffect(() => {
+        try {
+            const raw = localStorage.getItem('user_account') || localStorage.getItem('user_info');
+            if (!raw) return;
+            const u = JSON.parse(raw);
+            const r = String(u?.role || '').toUpperCase();
+            const d = String(u?.departmentCode || '').toUpperCase();
+            if (r.includes('ADMIN') || r.includes('MANAGER') || d === 'ACCOUNTING') {
+                setCanAccessRefundsPage(true);
+            }
+        } catch {}
+    }, []);
 
     // Edit modal state
     const [editingTicket, setEditingTicket] = useState<any | null>(null);
@@ -334,13 +348,15 @@ export default function StaffApprovalsPage() {
 
                                     {/* Action Buttons */}
                                     <div className="flex flex-row md:flex-col gap-2 shrink-0 w-full md:w-44">
-                                        <Link
-                                            href="/staff/refunds"
-                                            className="flex-1 flex items-center justify-center gap-1.5 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl font-bold text-xs border border-blue-200 transition shadow-2xs"
-                                        >
-                                            <MessageSquare size={14} />
-                                            <span>Chat & Chi tiết</span>
-                                        </Link>
+                                        {canAccessRefundsPage && (
+                                            <Link
+                                                href="/staff/refunds"
+                                                className="flex-1 flex items-center justify-center gap-1.5 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl font-bold text-xs border border-blue-200 transition shadow-2xs"
+                                            >
+                                                <MessageSquare size={14} />
+                                                <span>Chat & Chi tiết</span>
+                                            </Link>
+                                        )}
 
                                         <button
                                             disabled={actionLoading}

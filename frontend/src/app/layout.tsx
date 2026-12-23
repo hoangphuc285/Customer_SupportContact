@@ -9,8 +9,8 @@ const inter = Inter({
 });
 
 export const metadata = {
-    title: 'CS Center AI',
-    description: 'Hệ thống Quản lý Contact Center AI',
+    title: 'LotusCare — Trung tâm CSKH',
+    description: 'Hệ thống Quản lý Chăm sóc Khách hàng & Contact Center LotusCare',
 };
 
 export default function RootLayout({

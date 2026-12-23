@@ -647,7 +647,7 @@ export default function UserPortalChatPage() {
                                 <div>
                                     <h4 className="text-sm font-extrabold text-slate-900">Xin chào! Bạn cần hỗ trợ vấn đề gì hôm nay?</h4>
                                     <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                                        Hãy gửi câu hỏi, mã đơn hàng hoặc số serial thiết bị cần kiểm tra. Tin nhắn sẽ được gửi đến Backend và tự động phân loại xử lý.
+                                        Hãy gửi câu hỏi, mã đơn hàng hoặc số serial thiết bị cần kiểm tra. Yêu cầu của bạn sẽ được tiếp nhận và phân loại hỗ trợ tự động.
                                     </p>
                                 </div>
 

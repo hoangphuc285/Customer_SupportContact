@@ -20,7 +20,8 @@ import {
     Send,
     X,
     Bot,
-    User
+    User,
+    XCircle
 } from 'lucide-react';
 
 interface RefundItem {
@@ -45,6 +46,10 @@ export default function StaffRefundsPage() {
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [selectedRefund, setSelectedRefund] = useState<RefundItem | null>(null);
     const [actionMsg, setActionMsg] = useState<string | null>(null);
+    const [confirmApprove, setConfirmApprove] = useState<RefundItem | null>(null);
+    const [rejectTarget, setRejectTarget] = useState<RefundItem | null>(null);
+    const [rejectReason, setRejectReason] = useState('');
+    const [processingAction, setProcessingAction] = useState(false);
 
     // Chat modal states
     const [chatModalOpen, setChatModalOpen] = useState(false);
@@ -111,25 +116,56 @@ export default function StaffRefundsPage() {
     };
 
     const handleApprove = async (id: number, code: string) => {
+        setProcessingAction(true);
         try {
             const res = await fetch(`${API_BASE}/api/staff/refunds/${id}/approve`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({})
             });
+            const data = await res.json().catch(() => null);
             if (res.ok) {
-                setActionMsg(`✅ Đã phê duyệt hoàn tiền cho yêu cầu #${code}. Hệ thống kích hoạt chi trả thành công.`);
-                setRefunds(prev => prev.map(r => r.refundCode === code ? { ...r, status: 'PAID' } : r));
+                setActionMsg(`Đã phê duyệt yêu cầu #${code} (chờ cổng thanh toán chi trả).`);
+                setRefunds(prev => prev.map(r => r.refundCode === code ? { ...r, status: data?.status || 'APPROVED' } : r));
                 if (selectedRefund && selectedRefund.id === id) {
-                    setSelectedRefund(prev => prev ? { ...prev, status: 'PAID' } : null);
+                    setSelectedRefund(prev => prev ? { ...prev, status: data?.status || 'APPROVED' } : null);
                 }
+                setConfirmApprove(null);
             } else {
-                setActionMsg(`⚠️ Không thể duyệt hoàn tiền #${code}`);
+                setActionMsg(`Không thể duyệt hoàn tiền #${code}: ${data?.error || `HTTP ${res.status}`}`);
             }
             setTimeout(() => setActionMsg(null), 5000);
         } catch (e) {
             console.error(e);
-            setActionMsg(`❌ Lỗi kết nối khi duyệt hoàn tiền #${code}`);
+            setActionMsg(`Lỗi kết nối khi duyệt hoàn tiền #${code}`);
+        } finally {
+            setProcessingAction(false);
+        }
+    };
+
+    const handleReject = async () => {
+        if (!rejectTarget) return;
+        setProcessingAction(true);
+        try {
+            const res = await fetch(`${API_BASE}/api/staff/refunds/${rejectTarget.id}/reject`, {
+                method: 'POST',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({ reason: rejectReason.trim() || 'Hồ sơ không đáp ứng đủ điều kiện hoàn tiền' })
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok) {
+                setActionMsg(`Đã từ chối yêu cầu hoàn tiền #${rejectTarget.refundCode}.`);
+                setRefunds(prev => prev.map(r => r.id === rejectTarget.id ? { ...r, status: 'REJECTED' } : r));
+                setRejectTarget(null);
+                setRejectReason('');
+            } else {
+                setActionMsg(`Không thể từ chối #${rejectTarget.refundCode}: ${data?.error || `HTTP ${res.status}`}`);
+            }
+            setTimeout(() => setActionMsg(null), 5000);
+        } catch {
+            setActionMsg(`Lỗi kết nối khi từ chối #${rejectTarget.refundCode}`);
+        } finally {
+            setProcessingAction(false);
         }
     };
 
@@ -249,11 +285,12 @@ export default function StaffRefundsPage() {
 
     const filteredRefunds = refunds
         .filter(r => {
+            const q = searchTerm.toLowerCase();
             const matchesSearch = !searchTerm || 
-                r.refundCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                r.orderCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                r.reason.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                (r.ticketCode && r.ticketCode.toLowerCase().includes(searchTerm.toLowerCase()));
+                String(r.refundCode || '').toLowerCase().includes(q) ||
+                String(r.orderCode || '').toLowerCase().includes(q) ||
+                String(r.reason || '').toLowerCase().includes(q) ||
+                String(r.ticketCode || '').toLowerCase().includes(q);
             const matchesStatus = statusFilter === 'ALL' || r.status === statusFilter;
             return matchesSearch && matchesStatus;
         })
@@ -357,9 +394,12 @@ export default function StaffRefundsPage() {
                     className="px-3.5 py-2.5 bg-white border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none focus:border-blue-500"
                 >
                     <option value="ALL">Tất cả trạng thái</option>
-                    <option value="PENDING_APPROVAL">Chờ duyệt (PENDING)</option>
-                    <option value="PAID">Đã thanh toán (PAID)</option>
-                    <option value="APPROVED">Đã duyệt (APPROVED)</option>
+                    <option value="PENDING_INFO">Chờ bổ sung thông tin</option>
+                    <option value="PENDING_APPROVAL">Chờ phê duyệt</option>
+                    <option value="APPROVED">Đã duyệt (chờ chi trả)</option>
+                    <option value="PAID">Đã chi trả</option>
+                    <option value="REJECTED">Đã từ chối</option>
+                    <option value="FAILED">Lỗi chi trả</option>
                 </select>
             </div>
 
@@ -417,19 +457,25 @@ export default function StaffRefundsPage() {
                                                     href={item.evidenceUrl} 
                                                     target="_blank" 
                                                     rel="noopener noreferrer" 
-                                                    className="block text-[11px] text-blue-600 hover:underline font-semibold mt-0.5"
+                                                    className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline font-semibold mt-0.5"
                                                 >
-                                                    🔗 Xem ảnh bằng chứng
+                                                    <ExternalLink size={11} /> Xem ảnh bằng chứng
                                                 </a>
                                             )}
                                         </td>
                                         <td className="py-3.5 px-4">
-                                            <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${
-                                                item.status === 'PAID' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                                                item.status === 'APPROVED' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
-                                                'bg-amber-50 text-amber-700 border border-amber-200'
+                                            <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] border ${
+                                                item.status === 'PAID' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                                                item.status === 'APPROVED' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                                                item.status === 'REJECTED' || item.status === 'FAILED' ? 'bg-rose-50 text-rose-700 border-rose-200' :
+                                                'bg-amber-50 text-amber-700 border-amber-200'
                                             }`}>
-                                                {item.status === 'PENDING_APPROVAL' || item.status === 'PENDING_INFO' ? 'CHỜ DUYỆT' : item.status}
+                                                {item.status === 'PENDING_INFO' ? 'Chờ bổ sung' :
+                                                 item.status === 'PENDING_APPROVAL' ? 'Chờ duyệt' :
+                                                 item.status === 'APPROVED' ? 'Đã duyệt' :
+                                                 item.status === 'PAID' ? 'Đã chi trả' :
+                                                 item.status === 'REJECTED' ? 'Đã từ chối' :
+                                                 item.status === 'FAILED' ? 'Lỗi chi trả' : item.status}
                                             </span>
                                         </td>
                                         <td className="py-3.5 px-4 text-slate-500 font-medium whitespace-nowrap text-[11px]">
@@ -447,17 +493,35 @@ export default function StaffRefundsPage() {
                                                     <span>Chat với khách</span>
                                                 </button>
 
-                                                {/* NÚT DUYỆT CHI TRẢ */}
-                                                {item.status !== 'PAID' && item.status !== 'APPROVED' ? (
-                                                    <button
-                                                        onClick={() => handleApprove(item.id, item.refundCode)}
-                                                        className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer active:scale-95 shadow-2xs"
-                                                    >
-                                                        Duyệt Chi Trả
-                                                    </button>
-                                                ) : (
+                                                {/* NÚT DUYỆT / TỪ CHỐI */}
+                                                {item.status === 'PENDING_APPROVAL' || item.status === 'PENDING_INFO' ? (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setConfirmApprove(item)}
+                                                            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
+                                                        >
+                                                            Duyệt
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => { setRejectTarget(item); setRejectReason(''); }}
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200 transition cursor-pointer"
+                                                        >
+                                                            <XCircle size={13} /> Từ chối
+                                                        </button>
+                                                    </>
+                                                ) : item.status === 'PAID' ? (
                                                     <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold text-[11px] inline-flex items-center gap-1">
                                                         <CheckCircle2 size={12} className="text-emerald-600" /> Đã chi trả
+                                                    </span>
+                                                ) : item.status === 'APPROVED' ? (
+                                                    <span className="text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg font-bold text-[11px] inline-flex items-center gap-1">
+                                                        <Clock size={12} className="text-blue-600" /> Chờ chi trả
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg font-bold text-[11px] inline-flex items-center gap-1">
+                                                        <XCircle size={12} className="text-rose-600" /> {item.status === 'REJECTED' ? 'Đã từ chối' : item.status}
                                                     </span>
                                                 )}
                                             </div>
@@ -469,6 +533,64 @@ export default function StaffRefundsPage() {
                     </table>
                 </div>
             </div>
+
+            {/* CONFIRM APPROVE MODAL */}
+            {confirmApprove && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+                    onClick={() => setConfirmApprove(null)}
+                >
+                    <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="text-base font-bold text-slate-900">Xác nhận phê duyệt hoàn tiền</h3>
+                        <p className="text-sm text-slate-600">
+                            Bạn xác nhận phê duyệt yêu cầu <strong className="font-mono text-slate-900">{confirmApprove.refundCode}</strong> (đơn <strong className="font-mono">{confirmApprove.orderCode}</strong>) số tiền <strong className="text-blue-700">{formatCurrency(confirmApprove.amount)}</strong>?
+                        </p>
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button type="button" onClick={() => setConfirmApprove(null)} className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                                Hủy
+                            </button>
+                            <button type="button" disabled={processingAction} onClick={() => handleApprove(confirmApprove.id, confirmApprove.refundCode)} className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer">
+                                {processingAction ? 'Đang duyệt...' : 'Xác nhận duyệt'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* REJECT REASON MODAL */}
+            {rejectTarget && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+                    onClick={() => setRejectTarget(null)}
+                >
+                    <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="text-base font-bold text-slate-900">Từ chối hoàn tiền {rejectTarget.refundCode}</h3>
+                        <div>
+                            <label htmlFor="refund-reject-reason" className="block text-xs font-semibold text-slate-700 mb-1">Lý do từ chối</label>
+                            <textarea
+                                id="refund-reject-reason"
+                                rows={3}
+                                value={rejectReason}
+                                onChange={(e) => setRejectReason(e.target.value)}
+                                placeholder="Nhập lý do gửi cho khách hàng..."
+                                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                            />
+                        </div>
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button type="button" onClick={() => setRejectTarget(null)} className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                                Hủy
+                            </button>
+                            <button type="button" disabled={processingAction} onClick={handleReject} className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer">
+                                {processingAction ? 'Đang gửi...' : 'Xác nhận từ chối'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* MODAL CHAT VỚI KHÁCH HÀNG */}
             {chatModalOpen && selectedRefund && (

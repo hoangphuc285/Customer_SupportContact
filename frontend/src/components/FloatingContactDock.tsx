@@ -256,7 +256,7 @@ export default function FloatingContactDock() {
                 <div className="mb-3 mr-1 bg-white border border-sky-200 text-slate-800 text-xs px-3.5 py-2 rounded-2xl shadow-lg relative flex items-center gap-2 max-w-xs animate-bounce">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     <p className="font-semibold text-slate-700 leading-snug">
-                        Cần hỗ trợ hoặc tra cứu tiến trình vé? Bấm chat với mình nhé! 🤖
+                        Cần hỗ trợ đơn hàng hoặc tra cứu yêu cầu? Bấm chat với LotusCare nhé!
                     </p>
                     <button 
                         type="button" 
@@ -281,11 +281,11 @@ export default function FloatingContactDock() {
                             </div>
                             <div>
                                 <div className="flex items-center gap-1.5">
-                                    <h4 className="font-black text-xs text-white">Nova AI Agent</h4>
-                                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                                    <h4 className="font-black text-xs text-white">Trợ lý LotusCare</h4>
+                                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
                                 </div>
                                 <p className="text-[10px] text-sky-100">
-                                    {isEscalated ? 'Đã kết nối Chuyên viên (L06)' : 'Hỗ trợ tức thì 24/7 (L01-L05)'}
+                                    {isEscalated ? 'Đã chuyển tiếp tới chuyên viên' : 'Hỗ trợ trực tuyến 24/7'}
                                 </p>
                             </div>
                         </div>
@@ -298,7 +298,7 @@ export default function FloatingContactDock() {
                                     value={language}
                                     onChange={(e) => setLanguage(e.target.value)}
                                     className="bg-transparent text-white font-bold outline-none cursor-pointer text-[10px]"
-                                    title="Chọn ngôn ngữ luồng L03"
+                                    title="Chọn ngôn ngữ trò chuyện"
                                 >
                                     <option value="vi" className="text-slate-900">VI</option>
                                     <option value="en" className="text-slate-900">EN</option>
@@ -351,7 +351,7 @@ export default function FloatingContactDock() {
                                     ? 'bg-amber-100 text-amber-800 border border-amber-300' 
                                     : 'bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 active:scale-95'
                             }`}
-                            title="Chuyển gặp nhân viên hỗ trợ trực tiếp (Luồng L06)"
+                            title="Chuyển gặp chuyên viên hỗ trợ trực tiếp"
                         >
                             <Headphones size={12} />
                             <span>{isEscalated ? 'Đã yêu cầu nhân viên' : 'Gặp nhân viên'}</span>
@@ -363,44 +363,40 @@ export default function FloatingContactDock() {
                         <div className="flex-1 flex flex-col min-h-0 bg-slate-50/50">
                             {/* KHUNG TIN NHẮN */}
                             <div className="flex-1 p-3 overflow-y-auto space-y-3">
-                                {/* Gợi ý mã demo tương thích với 10 case test n8n */}
+                                {/* Gợi ý câu hỏi nhanh cho khách hàng */}
                                 <div className="p-2.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 text-[11px] text-indigo-900 space-y-1.5">
                                     <div className="font-bold flex items-center gap-1 text-indigo-700">
                                         <Sparkles size={12} />
-                                        <span>Gợi ý test theo n8n workflows:</span>
+                                        <span>Gợi ý câu hỏi nhanh:</span>
                                     </div>
                                     <div className="flex flex-wrap gap-1.5">
                                         <button
                                             type="button"
-                                            onClick={() => handleSendMessage(undefined, 'Tai nghe mình mua theo đơn DH-1001 bị lỗi không lên nguồn, mình muốn hoàn tiền.')}
-                                            className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-mono font-bold hover:bg-indigo-100 transition cursor-pointer"
-                                            title="L09 Auto duyệt 350k"
+                                            onClick={() => handleSendMessage(undefined, 'Cho mình hỏi chính sách đổi trả của cửa hàng như thế nào, được đổi trong bao nhiêu ngày?')}
+                                            className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-semibold hover:bg-indigo-100 transition cursor-pointer"
                                         >
-                                            DH-1001 (Hoàn 350k)
+                                            Chính sách đổi trả
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => handleSendMessage(undefined, 'Loa Bluetooth đơn DH-1002 của mình bị rè và mất tiếng, yêu cầu hoàn tiền giúp mình.')}
-                                            className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-mono font-bold hover:bg-indigo-100 transition cursor-pointer"
-                                            title="L09 Trưởng nhóm duyệt 2.5tr"
+                                            onClick={() => handleSendMessage(undefined, 'Mình muốn kiểm tra tiến độ đơn hàng của mình.')}
+                                            className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-semibold hover:bg-indigo-100 transition cursor-pointer"
                                         >
-                                            DH-1002 (Hoàn 2.5tr)
+                                            Tra cứu đơn hàng
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => handleSendMessage(undefined, 'Laptop VKU Book serial SN-LAP-0003 của mình bị sọc màn hình, cho mình bảo hành với.')}
-                                            className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-mono font-bold hover:bg-indigo-100 transition cursor-pointer"
-                                            title="L10 Bảo hành còn hạn"
+                                            onClick={() => handleSendMessage(undefined, 'Mình cần hướng dẫn gửi yêu cầu bảo hành thiết bị.')}
+                                            className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-semibold hover:bg-indigo-100 transition cursor-pointer"
                                         >
-                                            SN-LAP-0003 (Bảo hành)
+                                            Hỗ trợ bảo hành
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => handleSendMessage(undefined, 'Cho mình hỏi chính sách đổi trả của shop như thế nào, được đổi trong bao nhiêu ngày?')}
-                                            className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-bold hover:bg-indigo-100 transition cursor-pointer"
-                                            title="L05 FAQ tri thức RAG"
+                                            onClick={() => handleSendMessage(undefined, 'Quy trình gửi yêu cầu hoàn tiền mất bao lâu?')}
+                                            className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-semibold hover:bg-indigo-100 transition cursor-pointer"
                                         >
-                                            Chính sách đổi trả (L05)
+                                            Thời gian hoàn tiền
                                         </button>
                                     </div>
                                 </div>
@@ -448,7 +444,7 @@ export default function FloatingContactDock() {
                                 {loading && (
                                     <div className="flex items-center gap-2 text-xs text-slate-400 italic">
                                         <div className="w-3 h-3 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-                                        <span>AI đang xử lý n8n & tra cứu DB...</span>
+                                        <span>Đang kiểm tra thông tin và soạn phản hồi...</span>
                                     </div>
                                 )}
                                 <div ref={messagesEndRef} />
@@ -492,7 +488,7 @@ export default function FloatingContactDock() {
                                     type="text"
                                     value={input}
                                     onChange={(e) => setInput(e.target.value)}
-                                    placeholder="Nhập mã đơn (#DH1024), serial hoặc nội dung..."
+                                    placeholder="Nhập mã đơn hàng, số serial hoặc câu hỏi..."
                                     className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-600 transition"
                                 />
 
@@ -515,7 +511,7 @@ export default function FloatingContactDock() {
                                     <span>Mở toàn màn hình & Đàm thoại</span>
                                     <ExternalLink size={10} />
                                 </Link>
-                                <span className="font-mono text-slate-400">LotusCare v2.6 • n8n L01</span>
+                                <span className="text-slate-400 font-medium">LotusCare Support</span>
                             </div>
                         </div>
                     )}
@@ -606,7 +602,7 @@ export default function FloatingContactDock() {
 
                 <div className="text-left hidden sm:block">
                     <span className="block text-xs font-black tracking-tight leading-none">Chat Hỗ Trợ 24/7</span>
-                    <span className="text-[10px] text-sky-100 font-medium leading-none">Nova Bot & Chuyên viên</span>
+                    <span className="text-[10px] text-sky-100 font-medium leading-none">LotusCare & Chuyên viên</span>
                 </div>
 
                 <span className="sm:hidden text-xs font-bold">Chat 24/7</span>
