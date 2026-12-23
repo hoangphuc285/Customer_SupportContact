@@ -139,8 +139,32 @@ public class N8nWaitSessionService {
 
     private String normalizeResumeUrl(String rawUrl) {
         String base = n8nBaseUrl.replaceAll("/+$", "");
-        return rawUrl
+        String candidate = rawUrl.trim()
                 .replaceFirst("^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?", base);
+        java.net.URI baseUri;
+        java.net.URI targetUri;
+        try {
+            baseUri = java.net.URI.create(base);
+            targetUri = java.net.URI.create(candidate);
+        } catch (IllegalArgumentException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "resume_url không hợp lệ");
+        }
+        String scheme = targetUri.getScheme();
+        if (scheme == null || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "resume_url chỉ hỗ trợ http/https");
+        }
+        if (baseUri.getHost() == null || targetUri.getHost() == null
+                || !baseUri.getScheme().equalsIgnoreCase(scheme)
+                || !baseUri.getHost().equalsIgnoreCase(targetUri.getHost())
+                || effectivePort(baseUri) != effectivePort(targetUri)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "resume_url phải cùng origin với n8n.base-url đã cấu hình");
+        }
+        return targetUri.toString();
+    }
+
+    private static int effectivePort(java.net.URI uri) {
+        if (uri.getPort() != -1) return uri.getPort();
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
 
     private static String firstNonBlank(Map<String, Object> map, String... keys) {

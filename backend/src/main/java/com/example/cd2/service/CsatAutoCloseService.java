@@ -24,7 +24,8 @@ import java.util.*;
 @Transactional
 public class CsatAutoCloseService {
 
-    private static final String CSAT_TOKEN_SECRET = "CD2_VKU_CSAT_2026";
+    @org.springframework.beans.factory.annotation.Value("${app.csat.token-secret:${app.jwt.secret}}")
+    private String csatTokenSecret;
 
     private final TicketRepository ticketRepository;
     private final MessageRepository messageRepository;
@@ -105,7 +106,7 @@ public class CsatAutoCloseService {
         Instant cutoff72h = now.minus(72, ChronoUnit.HOURS);
         Instant cutoffWarn24h = now.minus(24, ChronoUnit.HOURS);
 
-        List<Ticket> candidates = ticketRepository.findAutoCloseCandidates(cutoff48h);
+        List<Ticket> candidates = ticketRepository.findAutoCloseCandidates(cutoff48h, cutoffWarn24h);
         List<Map<String, Object>> result = new ArrayList<>();
 
         for (Ticket t : candidates) {
@@ -167,18 +168,25 @@ public class CsatAutoCloseService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Điểm CSAT phải nằm trong khoảng 1..5");
         }
 
+        boolean authenticatedOwner = Boolean.TRUE.equals(body.get("authenticatedOwnerVerified"));
         String source = body.get("source") != null ? body.get("source").toString().toUpperCase() : "WEB";
-        if ("TELEGRAM".equals(source) && body.get("chatId") != null) {
+        if ("TELEGRAM".equals(source)) {
+            if (body.get("chatId") == null) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Thiếu chatId xác thực Telegram");
+            }
             String incomingChatId = body.get("chatId").toString().trim();
             String ownerTelegramId = t.getCustomer() != null ? t.getCustomer().getTelegramId() : null;
-            if (ownerTelegramId != null && !ownerTelegramId.isBlank() && !ownerTelegramId.equals(incomingChatId)) {
+            if (ownerTelegramId == null || ownerTelegramId.isBlank() || !ownerTelegramId.equals(incomingChatId)) {
                 throw new ApiException(HttpStatus.FORBIDDEN, "chat_id không khớp chủ sở hữu ticket");
             }
-        }
-
-        if (body.get("token") != null && !body.get("token").toString().isBlank()) {
+        } else if (!authenticatedOwner) {
+            if (body.get("token") == null || body.get("token").toString().isBlank()) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Thiếu token xác thực CSAT");
+            }
             String expected = generateCsatToken(t.getId(), t.getTicketCode());
-            if (!expected.equals(body.get("token").toString().trim())) {
+            byte[] expBytes = expected.getBytes(StandardCharsets.UTF_8);
+            byte[] actBytes = body.get("token").toString().trim().getBytes(StandardCharsets.UTF_8);
+            if (!MessageDigest.isEqual(expBytes, actBytes)) {
                 throw new ApiException(HttpStatus.FORBIDDEN, "Token xác thực CSAT không hợp lệ");
             }
         }
@@ -220,19 +228,16 @@ public class CsatAutoCloseService {
         Ticket t = findTicket(ticketId);
         String reason = body != null && body.get("reason") != null ? body.get("reason").toString() : "AUTO_NO_RESPONSE";
 
-        boolean wasOpen = t.getStatus() != TicketStatus.CLOSED;
+        boolean wasUnresolved = t.getStatus() != TicketStatus.CLOSED && t.getStatus() != TicketStatus.RESOLVED;
         t.setStatus(TicketStatus.CLOSED);
         if (t.getClosedAt() == null) {
             t.setClosedAt(Instant.now());
         }
         ticketRepository.save(t);
 
-        if (wasOpen && t.getAssignee() != null) {
-            Staff assignee = t.getAssignee();
-            if (assignee.getCurrentLoad() > 0) {
-                assignee.setCurrentLoad(assignee.getCurrentLoad() - 1);
-                staffRepository.save(assignee);
-            }
+        // Chỉ giảm tải nếu ticket chưa từng được giải quyết/đóng (tránh giảm 2 lần sau L09/L10!)
+        if (wasUnresolved && t.getAssignee() != null) {
+            staffRepository.decrementLoad(t.getAssignee().getId());
         }
 
         logAudit("TICKET", t.getId(), "AUTO_CLOSED", "Đóng ticket " + t.getTicketCode() + " (reason=" + reason + ")");
@@ -286,17 +291,22 @@ public class CsatAutoCloseService {
     }
 
     private String generateCsatToken(Long ticketId, String ticketCode) {
+        if (csatTokenSecret == null || csatTokenSecret.isBlank()) {
+            throw new IllegalStateException("app.csat.token-secret chưa được cấu hình");
+        }
         try {
-            String raw = ticketId + ":" + (ticketCode != null ? ticketCode : "") + ":" + CSAT_TOKEN_SECRET;
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest(raw.getBytes(StandardCharsets.UTF_8));
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(
+                    csatTokenSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            String raw = ticketId + ":" + (ticketCode != null ? ticketCode : "");
+            byte[] digest = mac.doFinal(raw.getBytes(StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < 8; i++) {
+            for (int i = 0; i < 16; i++) {
                 sb.append(String.format("%02x", digest[i]));
             }
             return sb.toString();
         } catch (Exception e) {
-            return String.valueOf(ticketId);
+            throw new IllegalStateException("Không thể tạo token xác thực CSAT", e);
         }
     }
 

@@ -42,13 +42,15 @@ public class StaffSupportController {
     }
 
     @GetMapping("/agent/tickets/{id}")
-    public ResponseEntity<Map<String, Object>> getTicketDetail(@PathVariable Long id) {
-        return ResponseEntity.ok(service.getTicketDetail(id));
+    public ResponseEntity<Map<String, Object>> getTicketDetail(@AuthenticationPrincipal AccountPrincipal principal,
+                                                               @PathVariable Long id) {
+        return ResponseEntity.ok(service.getTicketDetail(id, principal));
     }
 
     @GetMapping("/tickets/{id}/logs")
-    public ResponseEntity<List<Map<String, Object>>> getTicketLogs(@PathVariable Long id) {
-        return ResponseEntity.ok(service.getTicketLogs(id));
+    public ResponseEntity<List<Map<String, Object>>> getTicketLogs(@AuthenticationPrincipal AccountPrincipal principal,
+                                                                   @PathVariable Long id) {
+        return ResponseEntity.ok(service.getTicketLogs(id, principal));
     }
 
     @PostMapping("/agent/tickets/{id}/generate-ai-draft")
@@ -91,10 +93,11 @@ public class StaffSupportController {
 
     @PostMapping("/agent/tickets/{id}/assign")
     public ResponseEntity<Map<String, Object>> assignTicket(
+            @AuthenticationPrincipal AccountPrincipal principal,
             @PathVariable Long id,
             @RequestBody Map<String, Object> body) {
         Long staffId = Long.valueOf(String.valueOf(body.get("staffId")));
-        return ResponseEntity.ok(service.assignTicket(id, staffId));
+        return ResponseEntity.ok(service.assignTicket(id, staffId, principal));
     }
 
     /**
@@ -153,11 +156,12 @@ public class StaffSupportController {
 
 
     @PostMapping("/chat/message")
-    public ResponseEntity<Map<String, Object>> sendChatMessage(@RequestBody Map<String, String> body) {
+    public ResponseEntity<Map<String, Object>> sendChatMessage(
+            @AuthenticationPrincipal AccountPrincipal principal,
+            @RequestBody Map<String, String> body) {
         String convId = body.get("conversationId");
-        String senderType = body.get("senderType");
         String message = body.get("message");
-        return ResponseEntity.ok(service.sendChatMessage(convId, senderType, message));
+        return ResponseEntity.ok(service.sendChatMessage(convId, "STAFF", message, principal));
     }
 
     // ==========================================
@@ -206,8 +210,10 @@ public class StaffSupportController {
     }
 
     @PostMapping({"/staff/warranty-cases/{id}/complete", "/portal/warranty-cases/{id}/complete"})
-    public ResponseEntity<Map<String, Object>> completeWarrantyCase(@PathVariable Long id) {
-        return ResponseEntity.ok(service.completeWarrantyCase(id));
+    public ResponseEntity<Map<String, Object>> completeWarrantyCase(
+            @AuthenticationPrincipal AccountPrincipal principal,
+            @PathVariable Long id) {
+        return ResponseEntity.ok(service.completeWarrantyCase(id, principal));
     }
 
     // ==========================================
@@ -216,5 +222,10 @@ public class StaffSupportController {
     @GetMapping("/staff/messages/outbound-status")
     public ResponseEntity<List<Map<String, Object>>> getOutboundStatus() {
         return ResponseEntity.ok(service.getOutboundStatus());
+    }
+
+    @PostMapping("/staff/messages/{id}/retry")
+    public ResponseEntity<Map<String, Object>> retryOutboundMessage(@PathVariable Long id) {
+        return ResponseEntity.ok(service.retryOutboundMessage(id));
     }
 }

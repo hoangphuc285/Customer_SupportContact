@@ -75,8 +75,8 @@ export default function LoginPage() {
                 if (!userAccount.name && userAccount.fullName) {
                     userAccount.name = userAccount.fullName;
                 }
-                if (!userAccount.id && userAccount.accountId) {
-                    userAccount.id = userAccount.accountId;
+                if (!userAccount.id) {
+                    userAccount.id = userAccount.staffId ?? userAccount.customerId ?? userAccount.accountId;
                 }
                 const token = data.accessToken || data.token;
 
@@ -106,6 +106,7 @@ export default function LoginPage() {
                                 roleStr.includes('MANAGER') || 
                                 roleStr.includes('TEAM_LEAD') || 
                                 roleStr.includes('TECHNICIAN') || 
+                                roleStr.includes('LEGAL') || 
                                 roleStr === '1';
 
                 const isAdmin = roleStr === 'ADMIN' || roleStr === 'ROLE_ADMIN' || roleStr.includes('ADMIN');
@@ -123,7 +124,7 @@ export default function LoginPage() {
                 setError(message);
             }
         } catch (err) {
-            setError('Không thể kết nối đến máy chủ API (http://localhost:8080). Hãy đảm bảo backend đang chạy.');
+            setError(`Không thể kết nối đến máy chủ API (${API_BASE}). Hãy đảm bảo backend đang chạy.`);
         } finally {
             setLoading(false);
         }

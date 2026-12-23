@@ -406,8 +406,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE notifications\nSET status = 'SENT',\n    title = '{{ $json.title ? $json.title.replace(/'/g, \"\\\\'\") : \"Thông báo tiến độ dịch vụ\" }}',\n    content = '{{ $json.content ? $json.content.replace(/'/g, \"\\\\'\") : \"Nội dung thông báo\" }}',\n    sent_at = NOW(6),\n    updated_at = NOW(6)\nWHERE dedupe_key = '{{ $json.dedupe_key }}';",
-        "options": {}
+        "query": "UPDATE notifications SET status = 'SENT', title = $1, content = $2, sent_at = NOW(6), updated_at = NOW(6) WHERE dedupe_key = $3;",
+        "options": {
+          "queryReplacement": "={{ [ $json.title || 'Thông báo tiến độ dịch vụ', $json.content || 'Nội dung thông báo', $json.dedupe_key ] }}"
+        }
       },
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.4,

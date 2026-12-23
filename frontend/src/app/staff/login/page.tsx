@@ -88,6 +88,7 @@ export default function StaffLoginPage() {
                             roleStr.includes('MANAGER') || 
                             roleStr.includes('TEAM_LEAD') || 
                             roleStr.includes('TECHNICIAN') || 
+                            roleStr.includes('LEGAL') || 
                             roleStr === '1';
 
             if (!isStaff) {
@@ -101,7 +102,13 @@ export default function StaffLoginPage() {
             }
 
             const storageUser = {
-                id: accountData.id || data.id,
+                ...accountData,
+                id: accountData.staffId ?? accountData.accountId ?? accountData.id ?? data.id,
+                accountId: accountData.accountId ?? accountData.id ?? data.id,
+                staffId: accountData.staffId ?? null,
+                customerId: accountData.customerId ?? null,
+                departmentCode: accountData.departmentCode ?? null,
+                departmentName: accountData.departmentName ?? null,
                 email: accountData.email || email,
                 name: accountData.fullName || accountData.name || 'Chuyên viên CSKH',
                 fullName: accountData.fullName || accountData.name || 'Chuyên viên CSKH',

@@ -162,7 +162,9 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
                     const merged = {
                         ...parsed,
                         ...me,
-                        id: parsed?.id || me.accountId,
+                        id: me.staffId ?? parsed?.staffId ?? me.accountId,
+                        accountId: me.accountId,
+                        staffId: me.staffId ?? null,
                         name: me.fullName || parsed?.name,
                     };
                     localStorage.setItem('user_account', JSON.stringify(merged));

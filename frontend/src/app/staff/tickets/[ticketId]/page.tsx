@@ -116,12 +116,12 @@ export default function ProcessTicketDetailPage() {
         try {
             const savedInfo = localStorage.getItem('user_account') || localStorage.getItem('user_info');
             let staffName = 'Chuyên viên CSKH';
-            let staffId = 4;
+            let staffId: number | null = null;
             if (savedInfo) {
                 try {
                     const u = JSON.parse(savedInfo);
                     if (u.fullName || u.name) staffName = u.fullName || u.name;
-                    if (u.id) staffId = u.id;
+                    if (u.staffId) staffId = u.staffId;
                 } catch (e) {}
             }
 
@@ -186,12 +186,12 @@ export default function ProcessTicketDetailPage() {
         try {
             const savedInfo = localStorage.getItem('user_account') || localStorage.getItem('user_info');
             let staffName = 'Chuyên viên CSKH';
-            let staffId = 4;
+            let staffId: number | null = null;
             if (savedInfo) {
                 try {
                     const u = JSON.parse(savedInfo);
                     if (u.fullName || u.name) staffName = u.fullName || u.name;
-                    if (u.id) staffId = u.id;
+                    if (u.staffId) staffId = u.staffId;
                 } catch (e) {}
             }
 
@@ -380,7 +380,7 @@ export default function ProcessTicketDetailPage() {
                             <span className={`text-xl font-black ${
                                 (ticket.riskScore || 0) >= 70 ? 'text-rose-600' : (ticket.riskScore || 0) >= 40 ? 'text-amber-600' : 'text-emerald-600'
                             }`}>
-                                {ticket.riskScore || 15}/100
+                                {ticket.riskScore ?? 0}/100
                             </span>
                             {(ticket.riskScore || 0) >= 70 && (
                                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">

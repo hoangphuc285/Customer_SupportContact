@@ -74,6 +74,8 @@ class EscalationServiceTest {
     void testEvaluateAndProcessEscalation_HighRisk() {
         when(ticketRepository.findById(1L)).thenReturn(Optional.of(ticket));
         when(messageRepository.findByTicketIdOrderByCreatedAtAsc(1L)).thenReturn(Collections.emptyList());
+        when(staffRepository.findByRoleAndActiveTrueOrderByCurrentLoadAsc(StaffRole.LEGAL))
+                .thenReturn(Collections.emptyList());
         when(staffRepository.findByRoleAndActiveTrueOrderByCurrentLoadAsc(StaffRole.TEAM_LEAD))
                 .thenReturn(List.of(staff));
 
@@ -85,11 +87,45 @@ class EscalationServiceTest {
         assertEquals(TicketStatus.ESCALATED, ticket.getStatus());
         assertTrue(ticket.isAiLocked());
         assertTrue(ticket.isNeedHumanReview());
-        assertTrue(ticket.getRiskScore() > 70);
+        assertTrue(ticket.getRiskScore() >= 70);
 
         verify(escalationEventRepository, times(1)).save(any());
         verify(ticketRepository, times(1)).save(ticket);
         verify(auditLogRepository, times(1)).save(any());
+    }
+
+    @Test
+    void testEvaluateAndProcessEscalation_LegalRiskPrefersLegalStaff() {
+        Staff legalStaff = new Staff();
+        legalStaff.setFullName("Legal C");
+        legalStaff.setEmail("legal@example.com");
+        legalStaff.setRole(StaffRole.LEGAL);
+        legalStaff.setActive(true);
+
+        when(ticketRepository.findById(1L)).thenReturn(Optional.of(ticket));
+        when(messageRepository.findByTicketIdOrderByCreatedAtAsc(1L)).thenReturn(Collections.emptyList());
+        when(staffRepository.findByRoleAndActiveTrueOrderByCurrentLoadAsc(StaffRole.LEGAL))
+                .thenReturn(List.of(legalStaff));
+
+        String result = escalationService.evaluateAndProcessEscalation(1L, "Tôi sẽ khởi kiện và báo công an lừa đảo!");
+        assertTrue(result.contains("HIGH"));
+        verify(staffRepository, times(1)).findByRoleAndActiveTrueOrderByCurrentLoadAsc(StaffRole.LEGAL);
+        verify(staffRepository, never()).findByRoleAndActiveTrueOrderByCurrentLoadAsc(StaffRole.TEAM_LEAD);
+    }
+
+    @Test
+    void testEvaluateAndProcessEscalation_NoFalsePositiveOnKienCompounds() {
+        customer.setVip(false);
+        when(ticketRepository.findById(1L)).thenReturn(Optional.of(ticket));
+        when(messageRepository.findByTicketIdOrderByCreatedAtAsc(1L)).thenReturn(Collections.emptyList());
+
+        String content = "Nhờ kiểm tra phụ kiện, linh kiện, kiện hàng và điều kiện bảo hành giúp tôi";
+        String result = escalationService.evaluateAndProcessEscalation(1L, content);
+
+        assertTrue(result.contains("LOW"));
+        assertTrue(ticket.getRiskScore() < 40);
+        assertFalse(ticket.isAiLocked());
+        verify(escalationEventRepository, never()).save(any());
     }
 
     @Test

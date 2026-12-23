@@ -22,8 +22,9 @@ public class QaService {
 
     private static final Logger log = LoggerFactory.getLogger(QaService.class);
     private static final List<TicketStatus> EVALUABLE_STATUSES = List.of(TicketStatus.CLOSED, TicketStatus.RESOLVED);
-    private static final List<String> CRITICAL_VIOLATION_TERMS = List.of(
-            "ngu", "biến đi", "câm mồm", "đồ khùng", "vô học", "mặc kệ", "kệ xác", "lừa đảo", "điên à");
+    // Khớp ranh giới từ Unicode để tránh false-positive ("nguyên nhân", "nguyên vẹn", "nguồn", "nguy hiểm")
+    private static final java.util.regex.Pattern CRITICAL_VIOLATION_PATTERN = java.util.regex.Pattern.compile(
+            "(?iu)(?<![\\p{L}])(ngu|biến đi|câm mồm|đồ khùng|vô học|mặc kệ|kệ xác|lừa đảo|điên à)(?![\\p{L}])");
     private static final List<String> POLITE_TERMS = List.of(
             "xin chào", "chào anh", "chào chị", "chào quý khách", "quý khách", "cảm ơn", "xin lỗi",
             "trân trọng", "hỗ trợ", "dạ", "vui lòng", "hello", "hi", "thank", "sorry");
@@ -305,7 +306,7 @@ public class QaService {
         boolean politeUsed = !outboundTexts.isEmpty()
                 && POLITE_TERMS.stream().anyMatch(combinedOutbound::contains);
         boolean criticalViolation = !outboundTexts.isEmpty()
-                && CRITICAL_VIOLATION_TERMS.stream().anyMatch(combinedOutbound::contains);
+                && CRITICAL_VIOLATION_PATTERN.matcher(combinedOutbound).find();
 
         double maxLen = outboundTexts.stream().mapToInt(String::length).max().orElse(0);
         int greeting = outboundTexts.isEmpty() ? 60 : (politeUsed ? 90 : 74);
@@ -384,7 +385,7 @@ public class QaService {
         m.put("channel", (t != null && t.getChannel() != null) ? t.getChannel().name() : null);
         m.put("staffId", s != null ? s.getId() : null);
         m.put("staffName", s != null ? s.getFullName() : "AI / Hệ thống");
-        m.put("totalScore", normalizeScore100(q.getTotalScore()));
+        m.put("totalScore", clampScore100(q.getTotalScore()));
         m.put("grade", q.getGrade() != null ? q.getGrade().name() : QaGrade.NEEDS_IMPROVEMENT.name());
         m.put("criticalViolation", q.isCriticalViolation());
         m.put("scores", q.getScores());
@@ -406,11 +407,17 @@ public class QaService {
         auditLogRepo.save(audit);
     }
 
+    private static double clampScore100(Double score) {
+        if (score == null || Double.isNaN(score)) return 0.0;
+        double val = Math.max(0.0, Math.min(100.0, score));
+        return Math.round(val * 10.0) / 10.0;
+    }
+
     private static double normalizeScore100(Double score) {
         if (score == null || Double.isNaN(score)) return 0.0;
+        // Chỉ quy đổi thang 0..10 -> 0..100 cho payload n8n đầu vào (không áp dụng khi đọc lại DB)
         double val = (score > 0.0 && score <= 10.0) ? score * 10.0 : score;
-        val = Math.max(0.0, Math.min(100.0, val));
-        return Math.round(val * 10.0) / 10.0;
+        return clampScore100(val);
     }
 
     private static QaGrade resolveGrade(Object rawGrade, double score100, boolean criticalViolation) {

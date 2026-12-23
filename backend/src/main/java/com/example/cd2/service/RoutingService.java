@@ -118,13 +118,14 @@ public class RoutingService {
         Staff oldStaff = ticket.getAssignee();
         Long previousAssigneeId = oldStaff != null ? oldStaff.getId() : null;
 
-        if (oldStaff != null && !oldStaff.getId().equals(newStaff.getId())) {
-            oldStaff.setCurrentLoad(Math.max(0, oldStaff.getCurrentLoad() - 1));
-            staffRepo.save(oldStaff);
+        if (ticket.getStatus() == TicketStatus.CLOSED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Không thể phân công lại ticket đã đóng");
         }
         if (oldStaff == null || !oldStaff.getId().equals(newStaff.getId())) {
-            newStaff.setCurrentLoad(newStaff.getCurrentLoad() + 1);
-            staffRepo.save(newStaff);
+            if (oldStaff != null) {
+                staffRepo.decrementLoad(oldStaff.getId());
+            }
+            staffRepo.incrementLoad(newStaff.getId());
         }
 
         ticket.setAssignee(newStaff);

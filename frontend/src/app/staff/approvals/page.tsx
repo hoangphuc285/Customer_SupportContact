@@ -86,9 +86,11 @@ export default function StaffApprovalsPage() {
 
             if (res.ok) {
                 setEditingTicket(null);
+                setRevisedContent('');
                 await fetchApprovals();
             } else {
-                alert('Không thể thực hiện thao tác.');
+                const err = await res.json().catch(() => null);
+                alert(err?.error || 'Không thể thực hiện thao tác.');
             }
         } catch (err) {
             console.error(err);
@@ -216,20 +218,25 @@ export default function StaffApprovalsPage() {
                                             {t.subject || 'Yêu cầu từ khách hàng'}
                                         </h3>
 
-                                        <div className="p-3.5 bg-blue-50/60 border border-blue-100 rounded-xl text-xs text-slate-700 leading-relaxed font-sans">
+                                        <div className="p-3.5 bg-blue-50/60 border border-blue-100 rounded-xl text-xs text-slate-700 leading-relaxed font-sans whitespace-pre-line">
                                             <div className="text-[11px] font-bold text-blue-800 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                                                <Bot size={13} className="text-blue-600" /> Câu trả lời AI gợi ý (L05):
+                                                <Bot size={13} className="text-blue-600" /> Câu trả lời AI gợi ý (L19):
                                             </div>
-                                            Chào bạn, đội ngũ hỗ trợ đã kiểm tra yêu cầu của bạn. Chúng tôi xin hướng dẫn các bước xử lý phù hợp theo quy định bảo hành và đổi trả của hệ thống.
+                                            {t.aiDraft ? t.aiDraft : (
+                                                <span className="italic text-slate-500">
+                                                    Chưa có bản nháp AI cho ticket này. Vui lòng bấm &ldquo;Soạn &amp; Gửi&rdquo; để nhập nội dung phản hồi hoặc mở chi tiết ticket tạo tóm tắt L19.
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
 
                                     {/* Action Buttons */}
                                     <div className="flex flex-row md:flex-col gap-2 shrink-0 w-full md:w-44">
                                         <button
-                                            disabled={actionLoading}
-                                            onClick={() => handleAiDraftAction(t.id, 'APPROVE')}
-                                            className="flex-1 flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition shadow-2xs cursor-pointer"
+                                            disabled={actionLoading || !t.aiDraft}
+                                            onClick={() => handleAiDraftAction(t.id, 'APPROVE', t.aiDraft)}
+                                            title={!t.aiDraft ? 'Chưa có bản nháp AI — hãy bấm Soạn & Gửi' : 'Duyệt và gửi bản nháp AI'}
+                                            className="flex-1 flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl font-bold text-xs transition shadow-2xs cursor-pointer"
                                         >
                                             <CheckCircle2 size={14} />
                                             <span>Duyệt & Gửi</span>
@@ -239,12 +246,12 @@ export default function StaffApprovalsPage() {
                                             disabled={actionLoading}
                                             onClick={() => {
                                                 setEditingTicket(t);
-                                                setRevisedContent('Chào bạn, đội ngũ hỗ trợ đã kiểm tra yêu cầu của bạn. Chúng tôi xin thông báo...');
+                                                setRevisedContent(t.aiDraft || '');
                                             }}
                                             className="flex-1 flex items-center justify-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl font-bold text-xs transition shadow-2xs cursor-pointer"
                                         >
                                             <Edit3 size={14} />
-                                            <span>Sửa nội dung</span>
+                                            <span>{t.aiDraft ? 'Sửa nội dung' : 'Soạn & Gửi'}</span>
                                         </button>
 
                                         <button
@@ -388,9 +395,9 @@ export default function StaffApprovalsPage() {
                                     Hủy
                                 </button>
                                 <button
-                                    onClick={() => handleAiDraftAction(editingTicket.id, 'APPROVE', revisedContent)}
-                                    disabled={actionLoading}
-                                    className="px-5 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition shadow-2xs"
+                                    onClick={() => handleAiDraftAction(editingTicket.id, 'EDIT', revisedContent.trim())}
+                                    disabled={actionLoading || !revisedContent.trim()}
+                                    className="px-5 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 disabled:opacity-40 transition shadow-2xs"
                                 >
                                     Lưu & Gửi ngay
                                 </button>

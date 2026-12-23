@@ -162,6 +162,27 @@ class QaServiceTest {
     }
 
     @Test
+    void runLocalQaEvaluation_noFalsePositiveOnNguSubstringWords() {
+        when(ticketRepo.findById(103L)).thenReturn(Optional.of(resolvedTicket));
+        when(qaScoreRepo.findFirstByTicketIdOrderByCreatedAtDesc(103L)).thenReturn(Optional.empty());
+        when(qaScoreRepo.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
+        when(ticketRepo.findByStatusInOrderByCreatedAtDesc(any())).thenReturn(List.of());
+
+        Message staffMsg = new Message();
+        staffMsg.setSenderType(SenderType.STAFF);
+        staffMsg.setContentOriginal("Xin chào anh, nguyên nhân sự cố là nguồn sạc bị lỏng, hộp còn nguyên vẹn. Cảm ơn anh!");
+
+        when(messageRepo.findByTicketIdOrderByCreatedAtAsc(103L)).thenReturn(List.of(staffMsg));
+
+        qaService.runLocalQaEvaluation("TEST", 103L, true);
+
+        ArgumentCaptor<QaScore> captor = ArgumentCaptor.forClass(QaScore.class);
+        verify(qaScoreRepo).save(captor.capture());
+        assertFalse(captor.getValue().isCriticalViolation());
+        assertEquals(QaGrade.PASS, captor.getValue().getGrade());
+    }
+
+    @Test
     void qaGradeConverter_mapsLegacyAndStandardValuesSafely() {
         QaGradeConverter converter = new QaGradeConverter();
         assertEquals(QaGrade.PASS, converter.convertToEntityAttribute("PASSED"));

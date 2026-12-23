@@ -152,24 +152,27 @@ export default function StaffTicketListPage() {
     });
 
     const getSlaBadge = (ticket: any) => {
-        const slaStatus = ticket.slaStatus || (ticket.overdue ? 'BREACHED' : 'SAFE');
-        const slaRatio = ticket.slaRatio;
+        const alertLevel = Number(ticket.lastAlertLevel || 0);
+        const breached = Boolean(ticket.slaBreached);
+        const dueAtMs = ticket.dueAt ? new Date(ticket.dueAt).getTime() : null;
+        const isPastDue = dueAtMs !== null && !isNaN(dueAtMs) && Date.now() > dueAtMs
+            && ticket.status !== 'RESOLVED' && ticket.status !== 'CLOSED';
 
-        if (slaStatus === 'CRITICAL' || (slaRatio && slaRatio >= 1.5)) {
+        if (alertLevel >= 3) {
             return (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
                     <Clock size={11} className="animate-spin" /> Trễ &gt;150% (Đỏ)
                 </span>
             );
         }
-        if (slaStatus === 'BREACHED' || (slaRatio && slaRatio >= 1.0)) {
+        if (breached || alertLevel >= 2 || isPastDue) {
             return (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
                     <Clock size={11} /> Quá hạn (Cam)
                 </span>
             );
         }
-        if (slaStatus === 'WARNING' || (slaRatio && slaRatio >= 0.8)) {
+        if (alertLevel === 1) {
             return (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                     <Clock size={11} /> Cảnh báo 80% (Vàng)

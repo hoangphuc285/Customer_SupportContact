@@ -1,5 +1,5 @@
 'use client';
-import { API_BASE } from '@/utils/api';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -36,6 +36,73 @@ export default function FloatingContactDock() {
     const [escalateLoading, setEscalateLoading] = useState(false);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const pollingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const pollingActiveRef = useRef(false);
+
+    useEffect(() => {
+        return () => {
+            pollingActiveRef.current = false;
+            if (pollingTimerRef.current) clearTimeout(pollingTimerRef.current);
+        };
+    }, []);
+
+    const getChatHeaders = (includeJson = false): Record<string, string> => {
+        const headers = getAuthHeaders(includeJson);
+        const token = typeof window !== 'undefined' ? localStorage.getItem('floating_chat_token') : null;
+        if (token) headers['X-Chat-Token'] = token;
+        return headers;
+    };
+
+    const pollForReply = (convId: string, afterMsgId: number, chatToken?: string | null) => {
+        pollingActiveRef.current = true;
+        if (pollingTimerRef.current) clearTimeout(pollingTimerRef.current);
+        let attempts = 0;
+        const maxAttempts = 25;
+
+        const checkOnce = async () => {
+            if (!pollingActiveRef.current) return;
+            try {
+                const tokenQuery = chatToken ? `&chatToken=${encodeURIComponent(chatToken)}` : '';
+                const res = await fetch(
+                    `${API_BASE}/api/chat/history/${encodeURIComponent(convId)}?afterId=${afterMsgId}${tokenQuery}`,
+                    { headers: getChatHeaders(false) }
+                );
+                if (res.ok) {
+                    const data: any[] = await res.json();
+                    const reply = Array.isArray(data)
+                        ? data.find(m => m.senderType === 'AI' || m.senderType === 'STAFF' || m.senderType === 'SYSTEM')
+                        : null;
+                    if (reply) {
+                        pollingActiveRef.current = false;
+                        setLoading(false);
+                        setMessages(prev => {
+                            const existingIds = new Set(prev.map(p => p.id));
+                            const additions = data.filter(m => !existingIds.has(m.id));
+                            return additions.length > 0 ? [...prev, ...additions] : prev;
+                        });
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.warn('Lỗi kiểm tra phản hồi widget:', err);
+            }
+            attempts++;
+            if (attempts < maxAttempts && pollingActiveRef.current) {
+                pollingTimerRef.current = setTimeout(checkOnce, 1500);
+            } else {
+                pollingActiveRef.current = false;
+                setLoading(false);
+                setMessages(prev => [...prev, {
+                    id: Date.now() + 2,
+                    senderType: 'SYSTEM',
+                    contentOriginal: 'Hệ thống vẫn đang xử lý yêu cầu của bạn. Vui lòng chờ thêm giây lát hoặc mở trang Live Chat đầy đủ.',
+                    createdAt: new Date().toISOString(),
+                }]);
+            }
+        };
+
+        pollingTimerRef.current = setTimeout(checkOnce, 1500);
+    };
 
     // Khởi tạo phiên chat widget
     useEffect(() => {
@@ -51,9 +118,8 @@ export default function FloatingContactDock() {
             {
                 id: 1,
                 senderType: 'AI',
-                contentOriginal: 'Xin chào! Em là Nova Bot hỗ trợ khách hàng. Bạn cho em xin mã đơn hàng (#DH1024, #DH-1001), số serial (SN-LAP-0003) hoặc email để em hỗ trợ nhé!',
+                contentOriginal: 'Xin chào! Em là trợ lý LotusCare. Bạn cho em xin mã đơn hàng, số serial hoặc câu hỏi để em hỗ trợ ngay nhé!',
                 createdAt: new Date().toISOString(),
-                kbSource: 'CSDL Tri thức KB (chinh-sach-cskh.txt)'
             }
         ]);
     }, []);
@@ -75,17 +141,6 @@ export default function FloatingContactDock() {
 
         const fullMessage = attachmentUrl ? `${textToSend}\n[Đính kèm ảnh: ${attachmentUrl}]` : textToSend;
 
-        // Lấy thông tin tài khoản đăng nhập hiện tại nếu có
-        let activeUser: any = null;
-        try {
-            const saved = localStorage.getItem('user_account') || localStorage.getItem('user_info');
-            if (saved) activeUser = JSON.parse(saved);
-        } catch (e) {}
-
-        const currentCustomerId = activeUser?.customerId || activeUser?.id || 1;
-        const currentEmail = activeUser?.email || 'customer@example.com';
-        const currentName = activeUser?.fullName || activeUser?.name || 'Khách hàng Web';
-
         const optimisticUserMsg = {
             id: Date.now(),
             senderType: 'CUSTOMER',
@@ -95,116 +150,100 @@ export default function FloatingContactDock() {
         setMessages(prev => [...prev, optimisticUserMsg]);
         if (attachmentUrl) setAttachmentUrl('');
 
-        // 1. KÍCH HOẠT N8N L01_INTAKE WEBHOOK THEO ĐÚNG CHUẨN L01_TEST_CURLS.SH
+        // Gửi duy nhất qua Backend Spring Boot (Backend sẽ tự kích hoạt n8n L01 và trả về chatToken để poll lịch sử)
         try {
-            await fetch('http://localhost:5678/webhook/intake-omnichannel', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    channel: 'WEB',
-                    sender: {
-                        id: conversationId || '7919420845',
-                        name: currentName
-                    },
-                    email: currentEmail,
-                    phone: activeUser?.phone || '0901234567',
-                    message: {
-                        text: fullMessage
-                    }
-                }),
-            });
-        } catch (n8nErr) {
-            console.warn('n8n L01 trigger:', n8nErr);
-        }
-
-        // 2. GỬI LÊN BACKEND SPRING BOOT
-        try {
+            const storedToken = localStorage.getItem('floating_chat_token');
             const res = await fetch(`${API_BASE}/api/chat/send`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getChatHeaders(true),
                 body: JSON.stringify({
                     conversationId,
-                    customerId: currentCustomerId,
                     message: fullMessage,
                     language,
+                    ...(storedToken ? { chatToken: storedToken } : {}),
                 }),
             });
 
             if (res.ok) {
                 const data = await res.json();
-                setMessages(prev => [...prev, {
-                    ...data,
-                    kbSource: data.senderType === 'AI' ? 'CSDL Tri thức KB (chinh-sach-doi-tra.txt)' : null
-                }]);
+                if (data.chatToken) {
+                    localStorage.setItem('floating_chat_token', data.chatToken);
+                }
+                if (data.conversationId && data.conversationId !== conversationId) {
+                    setConversationId(data.conversationId);
+                    localStorage.setItem('floating_chat_conv_id', data.conversationId);
+                }
+                pollForReply(data.conversationId || conversationId, data.customerMessageId || 0, data.chatToken || storedToken);
             } else {
+                setLoading(false);
                 setMessages(prev => [...prev, {
                     id: Date.now() + 1,
-                    senderType: 'AI',
-                    contentOriginal: 'Hệ thống đã tiếp nhận yêu cầu và gửi vào luồng n8n. Đang xử lý câu hỏi của bạn...',
+                    senderType: 'SYSTEM',
+                    contentOriginal: 'Không thể gửi tin nhắn lúc này. Vui lòng thử lại sau giây lát.',
                     createdAt: new Date().toISOString(),
-                    kbSource: 'CSDL Tri thức KB (chinh-sach-doi-tra.txt)'
                 }]);
             }
         } catch (err) {
             console.error('Chat error:', err);
+            setLoading(false);
             setMessages(prev => [...prev, {
                 id: Date.now() + 1,
-                senderType: 'AI',
-                contentOriginal: 'Đã nhận thông tin tra cứu của bạn qua Webhook n8n L01. Chuyên viên CSKH sẽ phản hồi ngay!',
+                senderType: 'SYSTEM',
+                contentOriginal: 'Lỗi kết nối đến máy chủ hỗ trợ. Vui lòng kiểm tra kết nối mạng và thử lại.',
                 createdAt: new Date().toISOString(),
-                kbSource: 'CSDL Tri thức KB (chinh-sach-doi-tra.txt)'
             }]);
-        } finally {
-            setLoading(false);
         }
     };
 
-    // Chuyển gặp nhân viên (L06 Escalation)
+    // Chuyển gặp nhân viên (Backend tự kích hoạt L06 Escalation)
     const handleEscalateToHuman = async () => {
         setEscalateLoading(true);
-        let activeUser: any = null;
         try {
-            const saved = localStorage.getItem('user_account') || localStorage.getItem('user_info');
-            if (saved) activeUser = JSON.parse(saved);
-        } catch (e) {}
-        const currentCustomerId = activeUser?.customerId || activeUser?.id || 1;
-
-        try {
-            await fetch(`${API_BASE}/api/chat/escalate`, {
+            const storedToken = localStorage.getItem('floating_chat_token');
+            const res = await fetch(`${API_BASE}/api/chat/escalate`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getChatHeaders(true),
                 body: JSON.stringify({
                     conversationId,
-                    customerId: currentCustomerId,
                     reason: 'Khách hàng bấm nút Gặp nhân viên từ Chat Widget',
+                    ...(storedToken ? { chatToken: storedToken } : {}),
                 }),
             });
 
-            // Kích hoạt webhook n8n L06
-            try {
-                await fetch('http://localhost:5678/webhook/escalation-check', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        ticket_id: conversationId,
-                        message_content: 'Khách hàng bấm nút Gặp nhân viên từ Chat Widget',
-                    }),
-                });
-            } catch (err) { console.warn('L06 webhook error:', err); }
-
-            setIsEscalated(true);
+            if (res.ok) {
+                setIsEscalated(true);
+                setMessages(prev => [
+                    ...prev,
+                    {
+                        id: Date.now(),
+                        senderType: 'SYSTEM',
+                        contentOriginal: 'Yêu cầu của bạn đã được chuyển đến chuyên viên hỗ trợ trực tiếp. Nhân viên sẽ phản hồi bạn sớm nhất!',
+                        createdAt: new Date().toISOString(),
+                    }
+                ]);
+            } else {
+                const err = await res.json().catch(() => null);
+                setMessages(prev => [
+                    ...prev,
+                    {
+                        id: Date.now(),
+                        senderType: 'SYSTEM',
+                        contentOriginal: err?.error || 'Chưa thể chuyển tiếp cho nhân viên. Hãy gửi ít nhất 1 tin nhắn trước khi yêu cầu hỗ trợ trực tiếp.',
+                        createdAt: new Date().toISOString(),
+                    }
+                ]);
+            }
+        } catch (e) {
+            console.error('Escalation error:', e);
             setMessages(prev => [
                 ...prev,
                 {
                     id: Date.now(),
                     senderType: 'SYSTEM',
-                    contentOriginal: '🚨 Yêu cầu của bạn đã được chuyển đến Chuyên viên hỗ trợ trực tiếp (Luồng L06 Escalation). Nhân viên sẽ phản hồi bạn trong ít phút!',
+                    contentOriginal: 'Không thể kết nối máy chủ khi yêu cầu gặp chuyên viên. Vui lòng thử lại.',
                     createdAt: new Date().toISOString(),
                 }
             ]);
-        } catch (e) {
-            console.error('Escalation error:', e);
-            setIsEscalated(true);
         } finally {
             setEscalateLoading(false);
         }
@@ -390,11 +429,11 @@ export default function FloatingContactDock() {
                                                     {m.contentOriginal}
                                                 </div>
 
-                                                {/* TRÍCH DẪN NGUỒN TRI THỨC KB (LUỒNG L05 RAG) */}
-                                                {isAI && (
+                                                {/* TRÍCH DẪN NGUỒN TRI THỨC KB CHỈ HIỂN THỊ KHI CÓ DỮ LIỆU THẬT */}
+                                                {isAI && m.kbSource && (
                                                     <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center gap-1 text-[10px] text-indigo-600 font-semibold">
                                                         <Sparkles size={11} className="text-indigo-500" />
-                                                        <span>Trích dẫn từ: CSDL Tri thức KB ({m.kbSource || 'chinh-sach-doi-tra.txt'})</span>
+                                                        <span>Nguồn: {m.kbSource}</span>
                                                     </div>
                                                 )}
 

@@ -143,12 +143,20 @@ public class ShopSyncService {
         CustomerOrder order = existingOpt.orElseGet(CustomerOrder::new);
 
         order.setOrderCode(orderCode);
-        order.setCustomer(customer);
+        if (!isNew && order.getCustomer() != null && customer != null
+                && !order.getCustomer().getId().equals(customer.getId())) {
+            log.warn("[L17] Bỏ qua đổi chủ đơn hàng {} từ customer#{} sang customer#{}",
+                    orderCode, order.getCustomer().getId(), customer.getId());
+        } else {
+            order.setCustomer(customer);
+        }
 
         OrderStatus incomingStatus = parseOrderStatus(firstString(payload, "status"));
-        // Quy tắc quan trọng: KHÔNG ghi đè trạng thái REFUNDED do L09 đặt, trừ khi nguồn cũng báo REFUNDED
+        // Quy tắc quan trọng: KHÔNG ghi đè trạng thái REFUNDED/CANCELLED do nghiệp vụ nội bộ đặt
         if (!isNew && order.getStatus() == OrderStatus.REFUNDED && incomingStatus != OrderStatus.REFUNDED) {
             log.info("[L17] Giữ nguyên trạng thái REFUNDED cho đơn {} (nguồn báo {})", orderCode, incomingStatus);
+        } else if (!isNew && order.getStatus() == OrderStatus.CANCELLED && incomingStatus != OrderStatus.CANCELLED) {
+            log.info("[L17] Giữ nguyên trạng thái CANCELLED cho đơn {} (nguồn báo {})", orderCode, incomingStatus);
         } else {
             order.setStatus(incomingStatus);
         }
@@ -327,6 +335,12 @@ public class ShopSyncService {
         LocalDate endDate = startDate.plusMonths(item.getWarrantyMonths());
 
         Warranty warranty = warrantyRepo.findBySerialNumber(serial).orElseGet(Warranty::new);
+        if (warranty.getId() != null && warranty.getCustomer() != null && customer != null
+                && !warranty.getCustomer().getId().equals(customer.getId())) {
+            log.warn("[L17] Bỏ qua đổi chủ bảo hành {} từ customer#{} sang customer#{}",
+                    serial, warranty.getCustomer().getId(), customer.getId());
+            return;
+        }
         warranty.setOrderItem(item);
         warranty.setCustomer(customer);
         warranty.setSerialNumber(serial);
@@ -526,20 +540,26 @@ public class ShopSyncService {
             return OrderStatus.valueOf(norm);
         } catch (IllegalArgumentException ignored) {
         }
+        if (norm.contains("CANCEL") || norm.contains("HỦY") || norm.contains("HUỶ")) {
+            return OrderStatus.CANCELLED;
+        }
+        if (norm.contains("CHỜ HOÀN TIỀN") || norm.contains("KHÔNG HOÀN TIỀN")) {
+            return OrderStatus.PENDING;
+        }
+        if (norm.contains("REFUND") || norm.contains("HOÀN TIỀN")) {
+            return OrderStatus.REFUNDED;
+        }
         if (norm.contains("DELIVER") || norm.contains("ĐÃ GIAO") || norm.contains("HOÀN THÀNH")) {
             return OrderStatus.DELIVERED;
         }
         if (norm.contains("SHIP") || norm.contains("ĐANG GIAO") || norm.contains("VẬN CHUYỂN")) {
             return OrderStatus.SHIPPING;
         }
-        if (norm.contains("PAID") || norm.contains("THANH TOÁN")) {
+        if (norm.contains("UNPAID") || norm.contains("CHƯA THANH TOÁN") || norm.contains("NOT PAID")) {
+            return OrderStatus.PENDING;
+        }
+        if (norm.contains("PAID") || norm.contains("ĐÃ THANH TOÁN") || norm.contains("THANH TOÁN")) {
             return OrderStatus.PAID;
-        }
-        if (norm.contains("REFUND") || norm.contains("HOÀN TIỀN")) {
-            return OrderStatus.REFUNDED;
-        }
-        if (norm.contains("CANCEL") || norm.contains("HỦY")) {
-            return OrderStatus.CANCELLED;
         }
         return OrderStatus.PENDING;
     }
@@ -579,12 +599,32 @@ public class ShopSyncService {
         if (raw instanceof Number n) {
             return new BigDecimal(n.toString());
         }
-        String cleaned = raw.toString()
-                .replaceAll("(?i)(vnd|vnđ|đ|\\s)", "")
-                .replace(",", "")
-                .replace(".", "");
+        String cleaned = raw.toString().replaceAll("(?i)(vnd|vnđ|đ|\\s)", "");
         if (cleaned.isEmpty()) {
             return null;
+        }
+        int lastDot = cleaned.lastIndexOf('.');
+        int lastComma = cleaned.lastIndexOf(',');
+        if (lastDot >= 0 && lastComma >= 0) {
+            if (lastDot > lastComma) {
+                // EN format: 1,234,567.89
+                cleaned = cleaned.replace(",", "");
+            } else {
+                // VN format: 1.234.567,89
+                cleaned = cleaned.replace(".", "").replace(",", ".");
+            }
+        } else if (lastComma >= 0) {
+            // Single comma with 1-2 trailing digits => decimal; otherwise thousands separator
+            if (cleaned.length() - lastComma - 1 <= 2 && cleaned.indexOf(',') == lastComma) {
+                cleaned = cleaned.replace(",", ".");
+            } else {
+                cleaned = cleaned.replace(",", "");
+            }
+        } else if (lastDot >= 0) {
+            // Multiple dots OR dot followed by 3 digits => VN thousands separator; otherwise decimal
+            if (cleaned.indexOf('.') != lastDot || cleaned.length() - lastDot - 1 == 3) {
+                cleaned = cleaned.replace(".", "");
+            }
         }
         try {
             return new BigDecimal(cleaned);

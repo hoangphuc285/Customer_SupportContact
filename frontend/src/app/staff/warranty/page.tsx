@@ -86,7 +86,7 @@ export default function StaffWarrantyPage() {
 
         try {
             const [resCases, resWarranties] = await Promise.all([
-                fetch(`${API_BASE}/api/portal/warranty-cases`, { headers }),
+                fetch(`${API_BASE}/api/staff/warranty-cases`, { headers }),
                 fetch(`${API_BASE}/api/portal/warranties`, { headers })
             ]);
 
@@ -165,7 +165,7 @@ export default function StaffWarrantyPage() {
     const handleCompleteCase = async (caseId: number, code: string) => {
         const token = localStorage.getItem('jwt_token') || localStorage.getItem('agent_token');
         try {
-            const res = await fetch(`${API_BASE}/api/portal/warranty-cases/${caseId}/complete`, {
+            const res = await fetch(`${API_BASE}/api/staff/warranty-cases/${caseId}/complete`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -184,6 +184,9 @@ export default function StaffWarrantyPage() {
                     setSelectedCase(prev => prev ? { ...prev, status: 'COMPLETED' } : null);
                 }
                 setTimeout(() => setActionMsg(null), 5000);
+            } else {
+                const err = await res.json().catch(() => null);
+                alert(err?.error || 'Không thể hoàn tất phiếu bảo hành.');
             }
         } catch (err) {
             console.error(err);
@@ -268,12 +271,12 @@ export default function StaffWarrantyPage() {
         try {
             const savedInfo = localStorage.getItem('user_account') || localStorage.getItem('user_info');
             let staffName = 'Kỹ thuật viên CSKH';
-            let staffId = 4;
+            let staffId: number | null = null;
             if (savedInfo) {
                 try {
                     const u = JSON.parse(savedInfo);
                     if (u.fullName || u.name) staffName = u.fullName || u.name;
-                    if (u.id) staffId = u.id;
+                    if (u.staffId) staffId = u.staffId;
                 } catch (e) {}
             }
 

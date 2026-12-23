@@ -59,7 +59,7 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "40 8 * * *"
+              "expression": "* * * * *"
             }
           ]
         }
@@ -607,14 +607,16 @@
       "parameters": {
         "method": "POST",
         "url": "=https://openapi.zalo.me/v2.0/oa/message",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "httpHeaderAuth",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "Content-Type",
               "value": "application/json"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $env.ZALO_OA_ACCESS_TOKEN || '' }}"
             }
           ]
         },
@@ -637,13 +639,8 @@
         -6352,
         1920
       ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "V1iV46OvmfUPiexA",
-          "name": "Header Auth account"
-        }
-      },
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "disabled": true
     },
     {
       "parameters": {
@@ -848,7 +845,7 @@
           "parameters": [
             {
               "name": "access_token",
-              "value": "={{ $credentials.accessToken }}"
+              "value": "={{ $env.FB_PAGE_ACCESS_TOKEN || '' }}"
             }
           ]
         },
@@ -871,7 +868,8 @@
         -6352,
         2032
       ],
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "disabled": true
     },
     {
       "parameters": {

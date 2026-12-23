@@ -50,8 +50,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT * FROM (SELECT * FROM messages WHERE ticket_id = {{ Number($json.body?.ticket_id ?? $json.ticket_id ?? 0) }} ORDER BY created_at DESC LIMIT 8) sub ORDER BY created_at ASC;",
-        "options": {}
+        "query": "SELECT * FROM (SELECT * FROM messages WHERE ticket_id = $1 ORDER BY created_at DESC LIMIT 8) sub ORDER BY created_at ASC;",
+        "options": {
+          "queryReplacement": "={{ [Number($json.body?.ticket_id ?? $json.ticket_id ?? 0)] }}"
+        }
       },
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.5,
@@ -70,7 +72,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Lấy trực tiếp dữ liệu từ node liền trước (Execute a SQL query)\nconst inputData = $input.first().json;\nconst text = inputData.content_original || \"\";\nconst lower = text.toLowerCase();\n\n// 1. Quét từ khóa nguy hiểm\nlet keywordScore = 0;\nif (lower.includes(\"kiện\")) keywordScore += 30;\nif (lower.includes(\"báo chí\")) keywordScore += 35;\nif (lower.includes(\"công an\")) keywordScore += 40;\nif (lower.includes(\"lừa đảo\")) keywordScore += 35;\nif (lower.includes(\"tố cáo\")) keywordScore += 40;\n\n// 2. Phân tích cảm xúc (Sentiment)\nlet sentimentScore = 20;\nif (lower.includes(\"đột ngột\") || lower.includes(\"tồi tệ\")) {\n    sentimentScore = 25;\n}\n\n// 3. Tổng hợp điểm rủi ro (Risk Score)\nlet riskScore = keywordScore + sentimentScore;\nif (riskScore > 100) riskScore = 100;\n\n// 4. Phân loại mức độ rủi ro\nlet riskLevel = \"LOW\";\nif (riskScore > 70) {\n    riskLevel = \"HIGH\";\n} else if (riskScore >= 40) {\n    riskLevel = \"MEDIUM\";\n}\n\nreturn [{\n    json: {\n        ticket_id: inputData.ticket_id,\n        customer_id: inputData.customer_id,\n        content_original: text,\n        keywordScore,\n        sentimentScore,\n        riskScore,\n        riskLevel\n    }\n}];"
+        "jsCode": "// Kết hợp toàn bộ tin nhắn gần nhất (thay vì chỉ đọc tin cũ nhất $input.first())\nconst items = $input.all().map(i => i.json || {});\nconst customerItems = items.filter(i => !i.sender_type || String(i.sender_type).toUpperCase() === 'CUSTOMER');\nconst targetItems = customerItems.length > 0 ? customerItems : items;\nconst latest = targetItems[targetItems.length - 1] || items[items.length - 1] || {};\nconst combinedText = targetItems.map(i => i.content_original || '').filter(Boolean).join('\\n');\nconst latestText = latest.content_original || combinedText;\nconst lower = combinedText.toLowerCase();\n\n// 1. Quét từ khóa nguy hiểm (loại trừ phụ kiện / linh kiện / kiện hàng / điều kiện)\nconst legalSuitRegex = /(?<!phụ\\s)(?<!linh\\s)(?<!điều\\s)(?<!diện\\s)\\bkiện\\b(?!\\s*hàng)/i;\nlet keywordScore = 0;\nif (legalSuitRegex.test(lower) || lower.includes('khởi kiện') || lower.includes('luật sư')) keywordScore += 30;\nif (lower.includes('báo chí')) keywordScore += 35;\nif (lower.includes('công an')) keywordScore += 40;\nif (lower.includes('lừa đảo')) keywordScore += 35;\nif (lower.includes('tố cáo')) keywordScore += 40;\n\n// 2. Phân tích cảm xúc (Sentiment)\nlet sentimentScore = 5;\nif (lower.includes('tồi tệ') || lower.includes('khốn') || lower.includes('đồ ngu') || lower.includes('lừa đảo')) {\n    sentimentScore = 25;\n} else if (lower.includes('bực mình') || lower.includes('quá đáng')) {\n    sentimentScore = 15;\n}\n\n// 3. Tổng hợp điểm rủi ro (Risk Score)\nconst riskScore = Math.min(100, keywordScore + sentimentScore);\n\n// 4. Phân loại mức độ rủi ro (>=70 HIGH)\nlet riskLevel = 'LOW';\nif (riskScore >= 70) {\n    riskLevel = 'HIGH';\n} else if (riskScore >= 40) {\n    riskLevel = 'MEDIUM';\n}\n\nconst triggerData = $('Webhook').isExecuted ? ($('Webhook').first().json?.body || $('Webhook').first().json || {})\n    : ($('L06 Escalation Parallel').isExecuted ? ($('L06 Escalation Parallel').first().json || {}) : {});\nconst ticketId = latest.ticket_id ?? triggerData.ticket_id ?? 0;\n\nreturn [{\n    json: {\n        ticket_id: ticketId,\n        customer_id: triggerData.customer_id ?? null,\n        content_original: latestText,\n        combined_text: combinedText,\n        keywordScore,\n        sentimentScore,\n        riskScore,\n        riskLevel\n    }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -209,7 +211,8 @@
           "id": "4pmZoybZrTzFUyeL",
           "name": "SMTP account"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -320,7 +323,8 @@
         "fromEmail": "nguyenphucphi2102@gmail.com",
         "toEmail": "hoangphuc2855@gmail.com",
         "html": "={{ $json.text }}",
-        "options": {}
+        "options": {},
+        "subject": "Thông báo theo dõi ticket rủi ro trung bình/thấp"
       },
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
@@ -336,7 +340,8 @@
           "id": "4pmZoybZrTzFUyeL",
           "name": "SMTP account"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {

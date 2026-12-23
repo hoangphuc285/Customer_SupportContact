@@ -1,9 +1,12 @@
 package com.example.cd2.controller;
 
 import com.example.cd2.dto.*;
+import com.example.cd2.enums.AccountRole;
+import com.example.cd2.exception.ApiException;
 import com.example.cd2.security.AccountPrincipal;
 import com.example.cd2.service.CsatAutoCloseService;
 import com.example.cd2.service.PortalService;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,83 +26,100 @@ public class PortalController {
         this.csatService = csatService;
     }
 
+    private boolean isStaff(AccountPrincipal p) {
+        return p != null && p.getRole() != null && p.getRole() != AccountRole.CUSTOMER;
+    }
+
+    private Long requireCustomerId(AccountPrincipal p, Long requestedId) {
+        if (p == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        }
+        if (isStaff(p)) {
+            return requestedId != null ? requestedId : p.getCustomerId();
+        }
+        if (p.getCustomerId() == null) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Tài khoản chưa liên kết hồ sơ khách hàng");
+        }
+        return p.getCustomerId();
+    }
+
     // ---- Khach hang & Cong Help Center ho tro tra cuu tu SQL ----
     @GetMapping("/portal/orders")
     public List<OrderDto> myOrders(@AuthenticationPrincipal AccountPrincipal p,
                                    @RequestParam(required = false) Long customerId) {
-        Long actualCustomerId = (p != null && p.getCustomerId() != null) ? p.getCustomerId() : customerId;
-        return portal.myOrders(actualCustomerId);
+        return portal.myOrders(requireCustomerId(p, customerId));
     }
 
     @GetMapping("/portal/orders/{code}")
-    public OrderDto getOrderByCode(@PathVariable String code) {
-        return portal.getOrderByCode(code);
+    public OrderDto getOrderByCode(@AuthenticationPrincipal AccountPrincipal p, @PathVariable String code) {
+        return portal.getOrderByCode(code, p);
     }
 
     @GetMapping("/portal/warranties")
     public List<WarrantyDto> myWarranties(@AuthenticationPrincipal AccountPrincipal p,
                                           @RequestParam(required = false) Long customerId) {
-        Long actualCustomerId = (p != null && p.getCustomerId() != null) ? p.getCustomerId() : customerId;
-        return portal.myWarranties(actualCustomerId);
+        return portal.myWarranties(requireCustomerId(p, customerId));
     }
 
     @GetMapping("/portal/warranties/claims")
     public List<WarrantyCaseDto> myWarrantyClaims(@AuthenticationPrincipal AccountPrincipal p,
                                                   @RequestParam(required = false) Long customerId) {
-        Long actualCustomerId = (p != null && p.getCustomerId() != null) ? p.getCustomerId() : customerId;
-        return portal.myWarrantyClaims(actualCustomerId);
+        return portal.myWarrantyClaims(requireCustomerId(p, customerId));
     }
 
     @PostMapping("/portal/warranties/claims")
     public Map<String, Object> createWarrantyClaim(@AuthenticationPrincipal AccountPrincipal p,
                                                    @RequestBody Map<String, Object> req) {
-        Long customerId = (p != null && p.getCustomerId() != null) ? p.getCustomerId() :
-                (req.get("customerId") != null ? Long.valueOf(req.get("customerId").toString()) : 2L);
-        return portal.createWarrantyClaim(req, customerId);
+        Long requestedCustomerId = null;
+        if (isStaff(p) && req.get("customerId") != null) {
+            requestedCustomerId = Long.valueOf(req.get("customerId").toString());
+        }
+        Long customerId = isStaff(p) ? requestedCustomerId : requireCustomerId(p, null);
+        return portal.createWarrantyClaim(req, customerId, p);
     }
 
     @GetMapping("/portal/refunds")
     public List<RefundDto> myRefunds(@AuthenticationPrincipal AccountPrincipal p,
                                      @RequestParam(required = false) Long customerId) {
-        Long actualCustomerId = (p != null && p.getCustomerId() != null) ? p.getCustomerId() : customerId;
-        return portal.myRefunds(actualCustomerId);
+        return portal.myRefunds(requireCustomerId(p, customerId));
     }
 
     @GetMapping("/portal/refunds/{code}")
-    public Map<String, Object> getRefundDetail(@PathVariable String code) {
-        return portal.getRefundDetail(code);
+    public Map<String, Object> getRefundDetail(@AuthenticationPrincipal AccountPrincipal p, @PathVariable String code) {
+        return portal.getRefundDetail(code, p);
     }
 
     @PostMapping("/portal/refunds/{code}/provide-order")
-    public Map<String, Object> provideRefundOrderCode(@PathVariable String code, @RequestBody Map<String, Object> body) {
-        return portal.provideRefundOrderCode(code, body);
+    public Map<String, Object> provideRefundOrderCode(@AuthenticationPrincipal AccountPrincipal p,
+                                                      @PathVariable String code,
+                                                      @RequestBody Map<String, Object> body) {
+        return portal.provideRefundOrderCode(code, body, p);
     }
 
     @PostMapping("/portal/refunds/{code}/provide-evidence")
-    public Map<String, Object> provideRefundEvidence(@PathVariable String code, @RequestBody Map<String, Object> body) {
-        return portal.provideRefundEvidence(code, body);
+    public Map<String, Object> provideRefundEvidence(@AuthenticationPrincipal AccountPrincipal p,
+                                                     @PathVariable String code,
+                                                     @RequestBody Map<String, Object> body) {
+        return portal.provideRefundEvidence(code, body, p);
     }
 
     @PostMapping("/portal/refunds")
     public RefundDto createRefund(@AuthenticationPrincipal AccountPrincipal p,
                                   @RequestBody Map<String, Object> req) {
-        Long customerId = (p != null && p.getCustomerId() != null) ? p.getCustomerId() :
-                (req.get("customerId") != null ? Long.valueOf(req.get("customerId").toString()) : 2L);
+        Long customerId = requireCustomerId(p, null);
         return portal.createRefund(req, customerId);
     }
 
     @GetMapping("/portal/complaints")
     public List<ComplaintDto> myComplaints(@AuthenticationPrincipal AccountPrincipal p,
                                            @RequestParam(required = false) Long customerId) {
-        Long actualCustomerId = (p != null && p.getCustomerId() != null) ? p.getCustomerId() : customerId;
-        return portal.myComplaints(actualCustomerId);
+        return portal.myComplaints(requireCustomerId(p, customerId));
     }
 
     @PostMapping("/portal/complaints")
     public ComplaintDto createComplaint(@AuthenticationPrincipal AccountPrincipal p,
                                         @RequestBody Map<String, Object> req) {
-        Long customerId = (p != null && p.getCustomerId() != null) ? p.getCustomerId() :
-                (req.get("customerId") != null ? Long.valueOf(req.get("customerId").toString()) : 2L);
+        Long customerId = requireCustomerId(p, null);
         return portal.createComplaint(req, customerId);
     }
 
@@ -114,11 +134,11 @@ public class PortalController {
                                      @RequestParam(required = false) String email,
                                      @RequestParam(required = false) String code,
                                      @RequestParam(required = false) String q) {
-        Long cId = (p != null && p.getCustomerId() != null) ? p.getCustomerId() : customerId;
-        String userEmail = (p != null && p.getUsername() != null) ? p.getUsername() : email;
+        Long cId = requireCustomerId(p, customerId);
+        String userEmail = isStaff(p) ? email : (p != null ? p.getUsername() : null);
         String searchTerm = (code != null && !code.isBlank()) ? code : q;
         if (searchTerm != null && !searchTerm.isBlank()) {
-            return portal.searchTickets(cId, userEmail, searchTerm);
+            return portal.searchTickets(cId, userEmail, searchTerm, p);
         }
         return portal.myTickets(cId, userEmail);
     }
@@ -126,44 +146,42 @@ public class PortalController {
     @PostMapping("/portal/tickets")
     public TicketDto createTicket(@AuthenticationPrincipal AccountPrincipal p,
                                   @RequestBody Map<String, Object> req) {
-        Long customerId = (p != null) ? p.getCustomerId() : null;
-        if (customerId == null && req.get("customerId") != null) {
-            try {
-                customerId = Long.valueOf(req.get("customerId").toString());
-            } catch (Exception ignored) {}
-        }
-        if (customerId == null) {
-            customerId = 2L;
-        }
+        Long customerId = requireCustomerId(p, null);
         return portal.createTicket(req, customerId);
     }
 
     @PostMapping("/portal/tickets/{id}/reply")
-    public Map<String, Object> replyTicket(@PathVariable Long id, @RequestBody Map<String, Object> req) {
-        String msg = (String) req.getOrDefault("message", "");
-        return portal.replyTicket(id, msg);
+    public Map<String, Object> replyTicket(@AuthenticationPrincipal AccountPrincipal p,
+                                           @PathVariable Long id,
+                                           @RequestBody Map<String, Object> req) {
+        String msg = req != null && req.get("message") != null ? req.get("message").toString() : "";
+        return portal.replyTicket(id, msg, p);
     }
 
     @GetMapping("/portal/tickets/{id}/messages")
     public List<MessageDto> myTicketMessages(@AuthenticationPrincipal AccountPrincipal p, @PathVariable Long id) {
-        Long customerId = (p != null) ? p.getCustomerId() : 1L;
-        return portal.myTicketMessages(customerId, id);
+        return portal.myTicketMessages(p, id);
     }
 
     @PostMapping("/tickets/{id}/customer-feedback")
-    public Map<String, Object> customerFeedback(@PathVariable String id, @RequestBody Map<String, Object> req) {
-        return portal.submitCustomerFeedback(id, req);
+    public Map<String, Object> customerFeedback(@AuthenticationPrincipal AccountPrincipal p,
+                                                @PathVariable String id,
+                                                @RequestBody Map<String, Object> req) {
+        return portal.submitCustomerFeedback(id, req, p);
     }
 
     // ---- Nhan vien (Agent Dashboard) ----
     @GetMapping("/staff/tickets/open")
-    public List<TicketDto> openTickets() {
-        return portal.openTickets();
+    public List<TicketDto> openTickets(@AuthenticationPrincipal AccountPrincipal p) {
+        return portal.openTickets(p);
     }
 
     @GetMapping("/staff/tickets/mine")
     public List<TicketDto> myAssigned(@AuthenticationPrincipal AccountPrincipal p) {
-        return portal.assignedTo(p != null ? p.getStaffId() : 1L);
+        if (p == null || p.getStaffId() == null) {
+            return List.of();
+        }
+        return portal.assignedTo(p.getStaffId());
     }
 
     @GetMapping({"/staff/tickets", "/portal/staff/tickets-legacy"})
@@ -177,18 +195,20 @@ public class PortalController {
     }
 
     @GetMapping({"/staff/tickets/{id:\\d+}", "/portal/staff/tickets-legacy/{id:\\d+}"})
-    public Map<String, Object> staffTicketDetail(@PathVariable Long id) {
-        return portal.getStaffTicketDetail(id);
+    public Map<String, Object> staffTicketDetail(@AuthenticationPrincipal AccountPrincipal p, @PathVariable Long id) {
+        return portal.getStaffTicketDetail(id, p);
     }
 
     @PatchMapping("/staff/tickets/{id}/toggle-ai")
-    public TicketDto toggleAi(@PathVariable Long id) {
-        return portal.toggleAiLock(id);
+    public TicketDto toggleAi(@AuthenticationPrincipal AccountPrincipal p, @PathVariable Long id) {
+        return portal.toggleAiLock(id, p);
     }
 
     @PostMapping("/staff/tickets/{id}/reply")
-    public MessageDto staffReply(@PathVariable Long id, @RequestBody Map<String, Object> req) {
-        return portal.staffReplyTicket(id, req);
+    public MessageDto staffReply(@AuthenticationPrincipal AccountPrincipal p,
+                                 @PathVariable Long id,
+                                 @RequestBody Map<String, Object> req) {
+        return portal.staffReplyTicket(id, req, p);
     }
 
     @GetMapping("/staff/approvals")
@@ -197,19 +217,25 @@ public class PortalController {
     }
 
     @PostMapping("/staff/refunds/{id}/approve")
-    public Map<String, Object> approveRefund(@PathVariable Long id, @RequestBody(required = false) Map<String, Object> body) {
-        return portal.approveRefund(id, body != null ? body : Map.of());
+    public Map<String, Object> approveRefund(@AuthenticationPrincipal AccountPrincipal p,
+                                             @PathVariable Long id,
+                                             @RequestBody(required = false) Map<String, Object> body) {
+        return portal.approveRefund(id, body != null ? body : Map.of(), p);
     }
 
     @PostMapping("/staff/refunds/{id}/reject")
-    public Map<String, Object> rejectRefund(@PathVariable Long id, @RequestBody(required = false) Map<String, Object> body) {
-        return portal.rejectRefund(id, body != null ? body : Map.of());
+    public Map<String, Object> rejectRefund(@AuthenticationPrincipal AccountPrincipal p,
+                                            @PathVariable Long id,
+                                            @RequestBody(required = false) Map<String, Object> body) {
+        return portal.rejectRefund(id, body != null ? body : Map.of(), p);
     }
 
     // GIẢI PHÁP 3: Xử lý giải quyết khiếu nại và đánh thức L08
     @PostMapping("/staff/complaints/{code}/resolve")
-    public Map<String, Object> resolveComplaint(@PathVariable String code, @RequestBody Map<String, Object> body) {
-        return portal.resolveComplaint(code, body);
+    public Map<String, Object> resolveComplaint(@AuthenticationPrincipal AccountPrincipal p,
+                                                @PathVariable String code,
+                                                @RequestBody Map<String, Object> body) {
+        return portal.resolveComplaint(code, body, p);
     }
 
     @GetMapping("/staff/complaints")
@@ -231,13 +257,14 @@ public class PortalController {
     public Map<String, Object> updateWarrantyStatus(@PathVariable String caseCode,
                                                     @AuthenticationPrincipal AccountPrincipal p,
                                                     @RequestBody Map<String, Object> body) {
-        Long staffId = (p != null) ? p.getStaffId() : null;
-        return portal.updateWarrantyStatus(caseCode, body, staffId);
+        return portal.updateWarrantyStatus(caseCode, body, p);
     }
 
     @PostMapping("/staff/approvals/ai-draft/{ticketId}/action")
-    public Map<String, Object> actionAiDraft(@PathVariable Long ticketId, @RequestBody Map<String, Object> req) {
-        return portal.actionAiDraft(ticketId, req);
+    public Map<String, Object> actionAiDraft(@AuthenticationPrincipal AccountPrincipal p,
+                                             @PathVariable Long ticketId,
+                                             @RequestBody Map<String, Object> req) {
+        return portal.actionAiDraft(ticketId, req, p);
     }
 
     @GetMapping("/staff/kb/documents")
@@ -286,9 +313,13 @@ public class PortalController {
     }
 
     @PostMapping("/portal/tickets/{id}/csat")
-    public Map<String, Object> submitPortalCsat(@PathVariable Long id, @RequestBody Map<String, Object> req) {
+    public Map<String, Object> submitPortalCsat(@AuthenticationPrincipal AccountPrincipal p,
+                                                @PathVariable Long id,
+                                                @RequestBody Map<String, Object> req) {
+        portal.assertCustomerOwnsTicket(p, id);
         Map<String, Object> payload = new java.util.HashMap<>(req != null ? req : Map.of());
         payload.putIfAbsent("source", "WEB");
+        payload.put("authenticatedOwnerVerified", p != null);
         return csatService.submitCsat(id, payload);
     }
 }

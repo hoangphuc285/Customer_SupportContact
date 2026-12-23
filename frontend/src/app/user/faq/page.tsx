@@ -375,7 +375,7 @@ function FaqContent() {
                         code: data.ticketCode || 'TK-SHIP',
                         ticketCode: data.ticketCode,
                         title: 'Yêu Cầu Hỗ Trợ Đơn Hàng Đã Gửi',
-                        staffName: data.assigneeName || 'Điều phối viên giao vận',
+                        staffName: data.assignee || data.assigneeName || 'Điều phối viên giao vận',
                         description: `Phiếu hỗ trợ đã được tạo cho đơn hàng #${shippingForm.orderCode}. Bộ phận vận chuyển sẽ kiểm tra lộ trình ngay.`,
                     });
                 } else {

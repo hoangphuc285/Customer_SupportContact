@@ -32,4 +32,12 @@ public interface StaffRepository extends JpaRepository<Staff, Long> {
             ORDER BY s.currentLoad ASC, s.id ASC
             """)
     List<Staff> findAvailableOnDutyStaff();
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("UPDATE Staff s SET s.currentLoad = s.currentLoad + 1 WHERE s.id = :staffId")
+    int incrementLoad(@org.springframework.data.repository.query.Param("staffId") Long staffId);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("UPDATE Staff s SET s.currentLoad = CASE WHEN s.currentLoad > 0 THEN s.currentLoad - 1 ELSE 0 END WHERE s.id = :staffId")
+    int decrementLoad(@org.springframework.data.repository.query.Param("staffId") Long staffId);
 }

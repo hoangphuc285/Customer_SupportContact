@@ -220,7 +220,7 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 1 * * *"
+              "expression": "*/5 * * * *"
             }
           ]
         }

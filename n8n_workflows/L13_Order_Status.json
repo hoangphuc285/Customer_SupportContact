@@ -208,8 +208,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT o.id, o.order_code, o.status, o.ordered_at, o.delivered_at, o.tracking_code, o.total_amount FROM orders o WHERE o.customer_id = {{ Number($('MySQL – Lấy ticket và khách').item.json.customer_id || 0) }} ORDER BY o.ordered_at DESC LIMIT 3;",
-        "options": {}
+        "query": "SELECT o.id, o.order_code, o.status, o.ordered_at, o.delivered_at, o.tracking_code, o.total_amount FROM orders o WHERE o.customer_id = $1 ORDER BY o.ordered_at DESC LIMIT 3;",
+        "options": {
+          "queryReplacement": "={{ [ Number($('MySQL – Lấy ticket và khách').item.json.customer_id || 0) ] }}"
+        }
       },
       "id": "20e89b79-ed11-4f40-a561-4e7399e91809",
       "name": "MySQL – Tìm đơn gần nhất của khách",
@@ -414,6 +416,15 @@
               "neverError": true
             }
           }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Token",
+              "value": "={{ $env.VIETTELPOST_TOKEN || '' }}"
+            }
+          ]
         }
       },
       "id": "5b4cf08d-cd65-42e3-b849-f73814be1c53",
@@ -423,7 +434,8 @@
       "position": [
         -224,
         -64
-      ]
+      ],
+      "disabled": true
     },
     {
       "parameters": {

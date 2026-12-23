@@ -1,7 +1,10 @@
 package com.example.cd2.controller;
 
+import com.example.cd2.security.AccountPrincipal;
+import com.example.cd2.service.PortalService;
 import com.example.cd2.service.ReportingService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -14,17 +17,20 @@ import java.util.Map;
 public class ReportingController {
 
     private final ReportingService reportingService;
+    private final PortalService portalService;
 
-    public ReportingController(ReportingService reportingService) {
+    public ReportingController(ReportingService reportingService, PortalService portalService) {
         this.reportingService = reportingService;
+        this.portalService = portalService;
     }
 
     @PatchMapping("/staff/reports/gaps/{id}")
     public ResponseEntity<Map<String, Object>> updateGapStatus(
+            @AuthenticationPrincipal AccountPrincipal p,
             @PathVariable Long id,
             @RequestBody Map<String, Object> body) {
         String status = body != null && body.get("status") != null ? body.get("status").toString() : "ADDED_TO_KB";
-        String actor = body != null && body.get("actor") != null ? body.get("actor").toString() : "STAFF_PORTAL";
+        String actor = (p != null && p.getUsername() != null) ? p.getUsername() : "STAFF_PORTAL";
         return ResponseEntity.ok(reportingService.updateGapStatus(id, status, actor));
     }
 
@@ -39,8 +45,10 @@ public class ReportingController {
 
     @PostMapping("/portal/tickets/{id}/customer-feedback")
     public ResponseEntity<Map<String, Object>> submitPortalFeedback(
+            @AuthenticationPrincipal AccountPrincipal p,
             @PathVariable String id,
             @RequestBody Map<String, Object> body) {
+        portalService.assertCustomerOwnsTicket(p, id);
         return ResponseEntity.ok(reportingService.submitCustomerCsat(id, body));
     }
 }

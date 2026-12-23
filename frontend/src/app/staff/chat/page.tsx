@@ -96,7 +96,7 @@ export default function StaffChatPage() {
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({
                     conversationId: selectedChat.conversationId,
-                    senderType: 'AGENT',
+                    senderType: 'STAFF',
                     message: textToSend,
                 }),
             });
@@ -126,7 +126,9 @@ export default function StaffChatPage() {
         const q = searchQuery.toLowerCase();
         return (
             String(c.conversationId || '').toLowerCase().includes(q) ||
-            String(c.customerId || '').toLowerCase().includes(q)
+            String(c.ticketCode || '').toLowerCase().includes(q) ||
+            String(c.customerName || '').toLowerCase().includes(q) ||
+            String(c.customerEmail || '').toLowerCase().includes(q)
         );
     });
 
@@ -228,8 +230,8 @@ export default function StaffChatPage() {
                                         </div>
 
                                         <div className="flex items-center justify-between text-xs text-slate-500 pl-10">
-                                            <span>Khách hàng #{chat.customerId || 'Khách vãng lai'}</span>
-                                            <span className="text-xs font-semibold text-emerald-600">● Live</span>
+                                            <span className="truncate">{chat.customerName || chat.customerEmail || 'Khách vãng lai'}</span>
+                                            <span className="text-xs font-semibold text-emerald-600 shrink-0 ml-2">● Live</span>
                                         </div>
                                     </div>
                                 );
@@ -262,7 +264,8 @@ export default function StaffChatPage() {
                                             </button>
                                         </div>
                                         <p className="text-xs text-slate-500 truncate mt-0.5">
-                                            ID Khách hàng: <span className="font-semibold text-slate-700">{selectedChat.customerId || 'Khách vãng lai'}</span>
+                                            Khách hàng: <span className="font-semibold text-slate-700">{selectedChat.customerName || 'Khách vãng lai'}</span>
+                                            {selectedChat.customerEmail && <span className="text-slate-400"> • {selectedChat.customerEmail}</span>}
                                         </p>
                                     </div>
                                 </div>
@@ -283,7 +286,7 @@ export default function StaffChatPage() {
                                     </div>
                                 ) : (
                                     chatHistory.map((msg, index) => {
-                                        const isAgent = msg.senderType === 'AGENT';
+                                        const isAgent = msg.senderType === 'STAFF' || msg.senderType === 'AGENT';
                                         const isAI = msg.senderType === 'AI';
 
                                         return (

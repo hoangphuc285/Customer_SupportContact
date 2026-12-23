@@ -47,6 +47,7 @@ public class PortalService {
     private final AuditLogRepository auditLogs;
     private final StaffRepository staffRepo;
     private final N8nWaitSessionService waitSessions;
+    private final TicketAiNoteRepository aiNotes;
 
     public PortalService(
             CustomerOrderRepository orders,
@@ -67,7 +68,8 @@ public class PortalService {
             ReportingService reportingService,
             AuditLogRepository auditLogs,
             StaffRepository staffRepo,
-            N8nWaitSessionService waitSessions) {
+            N8nWaitSessionService waitSessions,
+            TicketAiNoteRepository aiNotes) {
         this.orders = orders;
         this.orderItems = orderItems;
         this.tickets = tickets;
@@ -87,6 +89,118 @@ public class PortalService {
         this.auditLogs = auditLogs;
         this.staffRepo = staffRepo;
         this.waitSessions = waitSessions;
+        this.aiNotes = aiNotes;
+    }
+
+    private boolean isStaff(AccountPrincipal p) {
+        return p != null && p.getRole() != null && p.getRole() != AccountRole.CUSTOMER;
+    }
+
+    private String sanitizeHttpUrlOrEmpty(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String trimmed = raw.trim();
+        try {
+            java.net.URI uri = java.net.URI.create(trimmed);
+            String scheme = uri.getScheme();
+            if (scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))
+                    && uri.getHost() != null && !uri.getHost().isBlank()) {
+                return uri.toString();
+            }
+        } catch (IllegalArgumentException ignored) {}
+        throw new ApiException(HttpStatus.BAD_REQUEST, "URL không hợp lệ (chỉ chấp nhận http/https)");
+    }
+
+    public void assertCustomerOwnsTicket(AccountPrincipal p, Long ticketId) {
+        Ticket t = tickets.findById(ticketId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ticket #" + ticketId));
+        assertCustomerOwnsTicket(p, t);
+    }
+
+    public void assertCustomerOwnsTicket(AccountPrincipal p, String ticketIdOrCode) {
+        if (p == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        if (isStaff(p)) return;
+        Optional<Ticket> opt = tickets.findByTicketCode(ticketIdOrCode.trim());
+        if (opt.isEmpty()) {
+            try { opt = tickets.findById(Long.parseLong(ticketIdOrCode.trim())); } catch (NumberFormatException ignored) {}
+        }
+        Ticket t = opt.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ticket: " + ticketIdOrCode));
+        assertCustomerOwnsTicket(p, t);
+    }
+
+    private void assertCustomerOwnsTicket(AccountPrincipal p, Ticket t) {
+        if (p == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        if (isStaff(p)) {
+            assertCanViewTicket(t, p);
+            return;
+        }
+        if (p.getCustomerId() == null || t.getCustomer() == null || !p.getCustomerId().equals(t.getCustomer().getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập ticket này");
+        }
+    }
+
+    public void assertStaffCanViewTicket(AccountPrincipal p, Long ticketId) {
+        Ticket t = tickets.findById(ticketId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ticket #" + ticketId));
+        assertCanViewTicket(t, p);
+    }
+
+    private void assertCanViewTicket(Ticket t, AccountPrincipal p) {
+        if (!canViewTicket(t, p)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền thao tác trên ticket này");
+        }
+    }
+
+    private void assertCanAccessRefund(Refund r, AccountPrincipal p, boolean forCustomerAction) {
+        if (p == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        if (isStaff(p)) {
+            if (isUnrestricted(p)) return;
+            Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
+            boolean allowed = (s != null && p.getStaffId() != null && s.getId().equals(p.getStaffId()))
+                    || (s == null && "ACCOUNTING".equalsIgnoreCase(p.getDepartmentCode()));
+            if (!allowed) throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập yêu cầu hoàn tiền này");
+            return;
+        }
+        Long ownerId = r.getOrder() != null && r.getOrder().getCustomer() != null
+                ? r.getOrder().getCustomer().getId()
+                : (r.getTicket() != null && r.getTicket().getCustomer() != null ? r.getTicket().getCustomer().getId() : null);
+        if (p.getCustomerId() == null || ownerId == null || !p.getCustomerId().equals(ownerId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập yêu cầu hoàn tiền này");
+        }
+    }
+
+    private void assertCanAccessComplaint(Complaint c, AccountPrincipal p) {
+        if (p == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        if (isUnrestricted(p)) return;
+        Staff s = c.getStaff() != null ? c.getStaff() : (c.getTicket() != null ? c.getTicket().getAssignee() : null);
+        if (s != null && p.getStaffId() != null && s.getId().equals(p.getStaffId())) return;
+        Department d = c.getDepartment() != null ? c.getDepartment() : (c.getTicket() != null ? c.getTicket().getDepartment() : null);
+        if (s == null && p.getDepartmentId() != null && d != null && d.getId().equals(p.getDepartmentId())) return;
+        throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền xử lý khiếu nại này");
+    }
+
+    private void assertCanAccessWarranty(WarrantyCase wc, AccountPrincipal p) {
+        if (p == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        if (isUnrestricted(p)) return;
+        Staff s = wc.getStaff() != null ? wc.getStaff() : (wc.getTicket() != null ? wc.getTicket().getAssignee() : null);
+        if (s != null && p.getStaffId() != null && s.getId().equals(p.getStaffId())) return;
+        if (s == null && "TECH".equalsIgnoreCase(p.getDepartmentCode())) return;
+        throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền cập nhật phiếu bảo hành này");
+    }
+
+    private void assertRefundApprovalPermission(Refund r, AccountPrincipal p) {
+        assertCanAccessRefund(r, p, false);
+        AccountRole role = p.getRole();
+        if (r.isFraudFlag() || r.getApprovalLevel() == ApprovalLevel.MANAGER) {
+            if (role != AccountRole.MANAGER && role != AccountRole.ADMIN) {
+                throw new ApiException(HttpStatus.FORBIDDEN,
+                        "Yêu cầu hoàn tiền trên 5.000.000đ hoặc có cờ nghi gian lận cần MANAGER/ADMIN phê duyệt");
+            }
+        } else if (r.getApprovalLevel() == ApprovalLevel.TEAM_LEAD) {
+            if (role != AccountRole.TEAM_LEAD && role != AccountRole.MANAGER && role != AccountRole.ADMIN) {
+                throw new ApiException(HttpStatus.FORBIDDEN,
+                        "Yêu cầu hoàn tiền mức TEAM_LEAD cần TEAM_LEAD/MANAGER/ADMIN phê duyệt");
+            }
+        }
     }
 
     // ---- Khach hang: du lieu thuc tu SQL ----
@@ -97,12 +211,13 @@ public class PortalService {
         return orders.findByCustomerId(customerId).stream().map(this::toOrderDto).toList();
     }
 
-    public OrderDto getOrderByCode(String orderCode) {
+    public OrderDto getOrderByCode(String orderCode, AccountPrincipal p) {
+        if (p == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
         if (orderCode == null || orderCode.isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Thiếu mã đơn hàng");
         }
         String clean = orderCode.trim().replace("#", "");
-        return orders.findByOrderCode(clean)
+        CustomerOrder order = orders.findByOrderCode(clean)
                 .or(() -> {
                     if (clean.matches("(?i)DH\\d+")) {
                         return orders.findByOrderCode(clean.replaceFirst("(?i)DH", "DH-"));
@@ -111,8 +226,14 @@ public class PortalService {
                     }
                     return Optional.empty();
                 })
-                .map(this::toOrderDto)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng " + clean));
+        if (!isStaff(p)) {
+            if (p.getCustomerId() == null || order.getCustomer() == null
+                    || !p.getCustomerId().equals(order.getCustomer().getId())) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem đơn hàng này");
+            }
+        }
+        return toOrderDto(order);
     }
 
     public List<WarrantyDto> myWarranties(Long customerId) {
@@ -188,28 +309,34 @@ public class PortalService {
         return myTickets(customerId, null);
     }
 
-    public List<TicketDto> searchTickets(Long customerId, String email, String searchCode) {
+    public List<TicketDto> searchTickets(Long customerId, String email, String searchCode, AccountPrincipal p) {
         if (searchCode != null && !searchCode.isBlank()) {
             String clean = searchCode.trim();
-            // 1. Tìm chính xác theo mã vé (Ticket Code)
+            boolean allowAll = isStaff(p);
+            // 1. Tìm chính xác theo mã vé (lọc quyền sở hữu cho khách hàng)
             Optional<Ticket> exact = tickets.findByTicketCode(clean);
             if (exact.isEmpty() && !clean.startsWith("TK-") && !clean.startsWith("CHAT-")) {
                 exact = tickets.findByTicketCode("TK-" + clean);
             }
             if (exact.isPresent()) {
-                return List.of(toDto(exact.get()));
+                Ticket t = exact.get();
+                if (allowAll ? canViewTicket(t, p)
+                        : (customerId != null && t.getCustomer() != null && customerId.equals(t.getCustomer().getId()))) {
+                    return List.of(toDto(t));
+                }
+                return List.of();
             }
 
-            // 2. Tìm tương đối trong toàn bộ vé theo ticketCode hoặc subject
+            // 2. Tìm tương đối chỉ trong tập vé mà người dùng được phép xem
             String lower = clean.toLowerCase();
-            List<TicketDto> matches = tickets.findAllByOrderByCreatedAtDesc().stream()
+            List<Ticket> baseList = allowAll
+                    ? tickets.findAllByOrderByCreatedAtDesc().stream().filter(t -> canViewTicket(t, p)).toList()
+                    : (customerId != null ? tickets.findByCustomerIdOrderByCreatedAtDesc(customerId) : List.of());
+            return baseList.stream()
                     .filter(t -> (t.getTicketCode() != null && t.getTicketCode().toLowerCase().contains(lower)) ||
                                  (t.getSubject() != null && t.getSubject().toLowerCase().contains(lower)))
                     .map(this::toDto)
                     .toList();
-            if (!matches.isEmpty()) {
-                return matches;
-            }
         }
 
         // Mặc định trả về vé của người dùng
@@ -229,9 +356,10 @@ public class PortalService {
         return list.stream().map(this::toDto).toList();
     }
 
-    public List<MessageDto> myTicketMessages(Long customerId, Long ticketId) {
+    public List<MessageDto> myTicketMessages(AccountPrincipal p, Long ticketId) {
         Ticket t = tickets.findById(ticketId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Khong tim thay ticket"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ticket"));
+        assertCustomerOwnsTicket(p, t);
         return messages.findByTicketIdOrderByIdAsc(ticketId).stream()
                 .filter(m -> m.getSenderType() != SenderType.SYSTEM)
                 .map(m -> new MessageDto(m.getId(), m.getSenderType().name(), m.getContentOriginal(), m.getCreatedAt()))
@@ -242,55 +370,52 @@ public class PortalService {
 
     @Transactional
     public RefundDto createRefund(Map<String, Object> req, Long customerId) {
-        String orderCode = (String) req.get("orderCode");
-        BigDecimal amount = req.get("amount") != null ? new BigDecimal(req.get("amount").toString()) : BigDecimal.valueOf(500000);
-        String reason = (String) req.getOrDefault("reason", "Yêu cầu hoàn tiền");
-        String evidenceUrl = (String) req.getOrDefault("evidenceUrl", "");
-
-        CustomerOrder order = null;
-        if (orderCode != null && !orderCode.isBlank()) {
-            order = orders.findByOrderCode(orderCode)
-                    .or(() -> orders.findByOrderCode(orderCode.replaceFirst("(?i)DH", "DH-")))
-                    .or(() -> orders.findByOrderCode(orderCode.replaceFirst("(?i)DH-", "DH")))
-                    .orElse(null);
+        if (customerId == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập để gửi yêu cầu hoàn tiền");
         }
-        if (order == null) {
-            List<CustomerOrder> all = orders.findAll();
-            order = all.isEmpty() ? null : all.get(0);
+        Customer customer = customers.findById(customerId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ khách hàng"));
+
+        String rawOrderCode = req.get("orderCode") != null ? req.get("orderCode").toString().trim() : "";
+        if (rawOrderCode.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng cung cấp mã đơn hàng cần hoàn tiền");
         }
 
-        Customer customer = (customerId != null) ? customers.findById(customerId).orElse(null) : null;
-        if (customer == null && order != null && order.getCustomer() != null) {
-            customer = order.getCustomer();
+        CustomerOrder order = orders.findByOrderCode(rawOrderCode)
+                .or(() -> orders.findByOrderCode(rawOrderCode.replaceFirst("(?i)^DH(?=\\d)", "DH-")))
+                .or(() -> orders.findByOrderCode(rawOrderCode.replaceFirst("(?i)^DH-", "DH")))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng: " + rawOrderCode));
+
+        if (order.getCustomer() == null || !customerId.equals(order.getCustomer().getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Đơn hàng này không thuộc tài khoản của bạn");
         }
-        if (customer == null) {
-            customer = customers.findById(1L).orElseGet(() -> {
-                List<Customer> all = customers.findAll();
-                return all.isEmpty() ? null : all.get(0);
-            });
+        if (order.getStatus() != OrderStatus.DELIVERED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Chỉ đơn hàng đã giao (DELIVERED) mới đủ điều kiện gửi yêu cầu hoàn tiền (hiện tại: " + order.getStatus() + ")");
         }
 
-        if (order != null) {
-            // Đảm bảo đơn hàng thuộc về khách hàng yêu cầu & ở trạng thái DELIVERED hợp lệ để n8n L09 duyệt
-            order.setCustomer(customer);
-            order.setStatus(OrderStatus.DELIVERED);
-            if (order.getDeliveredAt() == null || order.getDeliveredAt().isBefore(Instant.now().minus(java.time.Duration.ofDays(6)))) {
-                order.setDeliveredAt(Instant.now().minus(java.time.Duration.ofDays(2)));
-            }
-            order = orders.save(order);
+        BigDecimal amount;
+        if (req.get("amount") == null || req.get("amount").toString().isBlank()) {
+            amount = order.getTotalAmount();
         } else {
-            // Nếu chưa có đơn hàng với mã này, tự động khởi tạo đơn hàng DELIVERED mẫu cho khách hàng
-            order = new CustomerOrder();
-            order.setOrderCode(orderCode != null && !orderCode.isBlank() ? orderCode : "ORD-" + (1000 + (int)(Math.random() * 8999)));
-            order.setCustomer(customer);
-            order.setStatus(OrderStatus.DELIVERED);
-            order.setTotalAmount(amount != null && amount.compareTo(BigDecimal.ZERO) > 0 ? amount : BigDecimal.valueOf(1250000));
-            order.setShippingFee(BigDecimal.valueOf(30000));
-            order.setPaymentMethod("BANK_TRANSFER");
-            order.setOrderedAt(Instant.now().minus(java.time.Duration.ofDays(5)));
-            order.setDeliveredAt(Instant.now().minus(java.time.Duration.ofDays(2)));
-            order = orders.save(order);
+            try {
+                amount = new BigDecimal(req.get("amount").toString().trim());
+            } catch (NumberFormatException ex) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Số tiền hoàn không hợp lệ");
+            }
         }
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Số tiền hoàn phải lớn hơn 0");
+        }
+        if (order.getTotalAmount() != null && amount.compareTo(order.getTotalAmount()) > 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Số tiền hoàn không được vượt quá tổng giá trị đơn hàng (" + order.getTotalAmount().toPlainString() + "đ)");
+        }
+
+        String reason = req.get("reason") != null && !req.get("reason").toString().isBlank()
+                ? req.get("reason").toString().trim()
+                : "Yêu cầu hoàn tiền";
+        String evidenceUrl = sanitizeHttpUrlOrEmpty(req.get("evidenceUrl") != null ? req.get("evidenceUrl").toString() : "");
 
         // Tự động phân công nhân viên Kế toán / Tài chính có tải hiện tại thấp nhất (Luồng L09)
         Department refundDept = departments.findByCode("ACCOUNTING")
@@ -312,11 +437,11 @@ public class PortalService {
             assignedStaff = staffRepo.findFirstByActiveTrueOrderByCurrentLoadAsc().orElse(null);
         }
 
-        // Tạo Ticket thực tế để lưu trữ và liên kết với Refund, cho phép khách hàng tra cứu tiến độ trên Cổng Hỗ Trợ
+        // Tạo Ticket thực tế để lưu trữ và liên kết với Refund
         Ticket ticket = new Ticket();
         ticket.setTicketCode("TK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         ticket.setCustomer(customer);
-        ticket.setSubject("Yêu cầu hoàn tiền đơn hàng #" + (order != null ? order.getOrderCode() : (orderCode != null ? orderCode : "DH1024")));
+        ticket.setSubject("Yêu cầu hoàn tiền đơn hàng #" + order.getOrderCode());
         ticket.setIntent(Intent.REFUND);
         ticket.setChannel(Channel.WEB);
         ticket.setStatus(TicketStatus.OPEN);
@@ -335,13 +460,13 @@ public class PortalService {
         msg.setTicket(savedTicket);
         msg.setSenderType(SenderType.CUSTOMER);
         msg.setChannel(Channel.WEB);
-        msg.setContentOriginal(reason + (evidenceUrl != null && !evidenceUrl.isBlank() ? " | Link bằng chứng: " + evidenceUrl : ""));
+        msg.setContentOriginal(reason + (!evidenceUrl.isBlank() ? " | Link bằng chứng: " + evidenceUrl : ""));
         msg.setContentTranslated(msg.getContentOriginal());
         msg.setLanguage("vi");
         msg.setApprovedByHuman(false);
         messages.save(msg);
 
-        ApprovalLevel level = ApprovalLevel.AUTO;
+        ApprovalLevel level;
         if (amount.compareTo(BigDecimal.valueOf(500000)) <= 0) {
             level = ApprovalLevel.AUTO;
         } else if (amount.compareTo(BigDecimal.valueOf(5000000)) <= 0) {
@@ -350,12 +475,9 @@ public class PortalService {
             level = ApprovalLevel.MANAGER;
         }
 
-        String dateStr = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
-        String refundCode = "REF-" + dateStr + "-" + (1000 + (int)(Math.random() * 8999));
-
-        if (evidenceUrl == null || evidenceUrl.isBlank()) {
-            evidenceUrl = "https://images.unsplash.com/photo-1505740420928-5e560c06d30e";
-        }
+        String dateStr = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+                .format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
+        String refundCode = "REF-" + dateStr + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
 
         Refund r = new Refund();
         r.setRefundCode(refundCode);
@@ -363,23 +485,14 @@ public class PortalService {
         r.setTicket(savedTicket);
         r.setAmount(amount);
         r.setReason(reason);
-        r.setEvidenceUrl(evidenceUrl);
-        r.setStatus(RefundStatus.PENDING_APPROVAL); // Luôn ở trạng thái Chờ nhân viên duyệt để xem xét và trao đổi
+        r.setEvidenceUrl(evidenceUrl.isBlank() ? null : evidenceUrl);
+        r.setStatus(RefundStatus.PENDING_APPROVAL);
         r.setApprovalLevel(level);
         if (assignedStaff != null) {
             r.setStaff(assignedStaff);
-            assignedStaff.setCurrentLoad(assignedStaff.getCurrentLoad() + 1);
-            staffRepo.save(assignedStaff);
+            staffRepo.incrementLoad(assignedStaff.getId());
         }
         Refund saved = refunds.save(r);
-
-        // Kích hoạt webhook n8n Luồng L09_Refund với đầy đủ tham số chuẩn hóa cho n8n
-        Long chatId = 7919420845L;
-        if (customer.getTelegramId() != null && !customer.getTelegramId().isBlank()) {
-            try {
-                chatId = Long.parseLong(customer.getTelegramId());
-            } catch (Exception ignored) {}
-        }
 
         Map<String, Object> n8nData = new HashMap<>();
         n8nData.put("refund_code", saved.getRefundCode());
@@ -388,18 +501,22 @@ public class PortalService {
         n8nData.put("ticket_code", savedTicket.getTicketCode());
         n8nData.put("order_code", order.getOrderCode());
         n8nData.put("customer_id", customer.getId());
-        n8nData.put("customer_name", customer.getFullName() != null ? customer.getFullName() : "Nguyễn Phúc Phi");
-        n8nData.put("customer_email", customer.getEmail() != null ? customer.getEmail() : "nguyenphucphi213@gmail.com");
-        n8nData.put("chat_id", chatId);
+        n8nData.put("customer_name", customer.getFullName() != null ? customer.getFullName() : "Khách hàng");
+        n8nData.put("customer_email", customer.getEmail() != null ? customer.getEmail() : "");
+        if (customer.getTelegramId() != null && !customer.getTelegramId().isBlank()) {
+            try {
+                n8nData.put("chat_id", Long.parseLong(customer.getTelegramId().trim()));
+            } catch (NumberFormatException ignored) {}
+        }
         n8nData.put("amount_requested", amount);
         n8nData.put("amount", amount);
-        n8nData.put("evidence_url", evidenceUrl != null ? evidenceUrl : "");
+        n8nData.put("evidence_url", evidenceUrl);
         n8nData.put("reason", reason);
         String promptContent = String.format("Tôi muốn yêu cầu hoàn tiền cho đơn hàng %s. Lý do: %s. Số tiền yêu cầu hoàn: %s VNĐ",
                 order.getOrderCode(), reason, amount.toPlainString());
         n8nData.put("content_original", promptContent);
         n8nData.put("message", promptContent);
-        n8nData.put("channel", (savedTicket.getChannel() != null ? savedTicket.getChannel().name() : "WEB").toUpperCase());
+        n8nData.put("channel", "WEB");
         if (assignedStaff != null) {
             n8nData.put("assigned_staff_id", assignedStaff.getId());
             n8nData.put("assigned_staff_name", assignedStaff.getFullName());
@@ -411,7 +528,7 @@ public class PortalService {
         return new RefundDto(
                 saved.getId(),
                 saved.getRefundCode(),
-                order != null ? order.getOrderCode() : orderCode,
+                order.getOrderCode(),
                 saved.getAmount(),
                 saved.getReason(),
                 saved.getStatus().name(),
@@ -427,25 +544,37 @@ public class PortalService {
     }
 
     @Transactional
-    public Map<String, Object> createWarrantyClaim(Map<String, Object> req, Long customerId) {
-        String serialNumber = (String) req.getOrDefault("serialNumber", "SN-XYZ-1024");
-        String issueDesc = (String) req.getOrDefault("issueDescription", "Lỗi thiết bị");
-        String serviceType = (String) req.getOrDefault("serviceType", "SEND_IN");
+    public Map<String, Object> createWarrantyClaim(Map<String, Object> req, Long customerId, AccountPrincipal p) {
+        String serialNumber = req.get("serialNumber") != null ? req.get("serialNumber").toString().trim() : "";
+        if (serialNumber.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng cung cấp số Serial thiết bị");
+        }
+        String issueDesc = req.get("issueDescription") != null && !req.get("issueDescription").toString().isBlank()
+                ? req.get("issueDescription").toString().trim()
+                : "Lỗi thiết bị";
+        String serviceType = req.get("serviceType") != null ? req.get("serviceType").toString().trim() : "SEND_IN";
 
-        Warranty war = warranties.findBySerialNumber(serialNumber).orElseGet(() -> {
-            List<Warranty> all = warranties.findAll();
-            return all.isEmpty() ? null : all.get(0);
-        });
+        Warranty war = warranties.findBySerialNumber(serialNumber)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thông tin bảo hành cho số Serial: " + serialNumber));
 
-        Customer customer = (customerId != null) ? customers.findById(customerId).orElse(null) : null;
-        if (customer == null && war != null && war.getCustomer() != null) {
-            customer = war.getCustomer();
+        if (!isStaff(p)) {
+            if (customerId == null || war.getCustomer() == null || !customerId.equals(war.getCustomer().getId())) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Số Serial này không thuộc tài khoản của bạn");
+            }
+        }
+        if (war.getStatus() == WarrantyStatus.VOID || war.getStatus() == WarrantyStatus.EXPIRED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thiết bị không còn hiệu lực bảo hành (trạng thái: " + war.getStatus() + ")");
+        }
+        if (war.getEndDate() != null && war.getEndDate().isBefore(LocalDate.now(java.time.ZoneOffset.UTC))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thiết bị đã hết hạn bảo hành từ ngày " + war.getEndDate());
+        }
+
+        Customer customer = war.getCustomer();
+        if (customer == null && customerId != null) {
+            customer = customers.findById(customerId).orElse(null);
         }
         if (customer == null) {
-            customer = customers.findById(2L).orElseGet(() -> {
-                List<Customer> all = customers.findAll();
-                return all.isEmpty() ? null : all.get(0);
-            });
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Không xác định được khách hàng sở hữu thiết bị");
         }
 
         // Tự động phân công kỹ thuật viên phòng TECH có tải thấp nhất (Luồng L10)
@@ -469,9 +598,8 @@ public class PortalService {
             assignedTech = staffRepo.findFirstByActiveTrueOrderByCurrentLoadAsc().orElse(null);
         }
 
-        String prodName = (war != null && war.getOrderItem() != null) ? war.getOrderItem().getProductName() : "Thiết bị chính hãng";
+        String prodName = (war.getOrderItem() != null) ? war.getOrderItem().getProductName() : "Thiết bị chính hãng";
 
-        // Khởi tạo Ticket tương ứng để khách hàng theo dõi liên lạc và tiến độ sửa chữa
         Ticket ticket = new Ticket();
         ticket.setTicketCode("TK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         ticket.setCustomer(customer);
@@ -489,7 +617,6 @@ public class PortalService {
         }
         Ticket savedTicket = tickets.save(ticket);
 
-        // Lưu tin nhắn khởi tạo
         Message msg = new Message();
         msg.setTicket(savedTicket);
         msg.setSenderType(SenderType.CUSTOMER);
@@ -501,7 +628,7 @@ public class PortalService {
         messages.save(msg);
 
         WarrantyCase wc = new WarrantyCase();
-        wc.setCaseCode("WR-" + System.currentTimeMillis() % 1000000);
+        wc.setCaseCode("WR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         wc.setWarranty(war);
         wc.setTicket(savedTicket);
         wc.setIssueDescription(issueDesc);
@@ -509,23 +636,22 @@ public class PortalService {
         wc.setServiceCenter("Trung tâm bảo hành LotusCare");
         if (assignedTech != null) {
             wc.setStaff(assignedTech);
-            assignedTech.setCurrentLoad(assignedTech.getCurrentLoad() + 1);
-            staffRepo.save(assignedTech);
+            staffRepo.incrementLoad(assignedTech.getId());
         }
         WarrantyCase saved = warrantyCases.save(wc);
 
-        // Kích hoạt webhook n8n Luồng L10_Warranty
         Map<String, Object> n8nData = new HashMap<>();
         n8nData.put("case_code", saved.getCaseCode());
         n8nData.put("ticket_id", savedTicket.getId());
         n8nData.put("ticket_code", savedTicket.getTicketCode());
         n8nData.put("serial_number", serialNumber);
-        n8nData.put("order_code", req.get("orderCode"));
+        n8nData.put("order_code", war.getOrderItem() != null && war.getOrderItem().getOrder() != null
+                ? war.getOrderItem().getOrder().getOrderCode() : req.get("orderCode"));
         n8nData.put("issue_desc", issueDesc);
         n8nData.put("service_type", serviceType);
-        n8nData.put("customer_id", customer != null ? customer.getId() : 2L);
-        n8nData.put("customer_name", customer != null ? customer.getFullName() : "Khách hàng");
-        n8nData.put("customer_email", customer != null ? customer.getEmail() : "khachhang@example.com");
+        n8nData.put("customer_id", customer.getId());
+        n8nData.put("customer_name", customer.getFullName() != null ? customer.getFullName() : "Khách hàng");
+        n8nData.put("customer_email", customer.getEmail() != null ? customer.getEmail() : "");
         if (assignedTech != null) {
             n8nData.put("assigned_staff_id", assignedTech.getId());
             n8nData.put("assigned_staff_name", assignedTech.getFullName());
@@ -806,9 +932,13 @@ public class PortalService {
     }
 
     @Transactional
-    public Map<String, Object> replyTicket(Long ticketId, String messageText) {
+    public Map<String, Object> replyTicket(Long ticketId, String messageText, AccountPrincipal p) {
         Ticket t = tickets.findById(ticketId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ticket: " + ticketId));
+        assertCustomerOwnsTicket(p, t);
+        if (t.getStatus() == TicketStatus.CLOSED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Ticket đã đóng, vui lòng tạo yêu cầu hỗ trợ mới");
+        }
 
         if (messageText == null || messageText.isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Nội dung phản hồi không được để trống");
@@ -864,11 +994,11 @@ public class PortalService {
     }
 
     // ---- Nhan vien ----
-    public List<TicketDto> openTickets() {
+    public List<TicketDto> openTickets(AccountPrincipal p) {
         return tickets.findByStatusInOrderByCreatedAtDesc(
                 List.of(TicketStatus.NEW, TicketStatus.OPEN, TicketStatus.PENDING_CUSTOMER,
                         TicketStatus.PENDING_APPROVAL, TicketStatus.ESCALATED))
-                .stream().map(this::toDto).toList();
+                .stream().filter(t -> canViewTicket(t, p)).map(this::toDto).toList();
     }
 
     public List<TicketDto> assignedTo(Long staffId) {
@@ -912,13 +1042,15 @@ public class PortalService {
                 t.getDueAt(),
                 t.isNeedHumanReview(),
                 t.isAiLocked(),
-                t.getRiskScore() != null ? t.getRiskScore() : 15,
+                t.getRiskScore() != null ? t.getRiskScore() : 0,
                 t.getSentiment() != null ? t.getSentiment().name() : "NEUTRAL",
                 t.getUrgency() != null ? t.getUrgency().name() : "MEDIUM",
                 t.getCustomer() != null ? t.getCustomer().getFullName() : "Khách hàng",
                 t.getCustomer() != null ? t.getCustomer().getEmail() : null,
                 t.isSlaBreached(),
-                t.getLastAlertLevel()
+                t.getLastAlertLevel(),
+                t.getDepartment() != null ? t.getDepartment().getCode() : null,
+                t.getDepartment() != null ? t.getDepartment().getName() : null
         );
     }
 
@@ -927,10 +1059,11 @@ public class PortalService {
     // ==========================================
 
     private boolean isUnrestricted(AccountPrincipal p) {
-        return p == null || p.getRole() == AccountRole.ADMIN || p.getRole() == AccountRole.MANAGER;
+        return p != null && (p.getRole() == AccountRole.ADMIN || p.getRole() == AccountRole.MANAGER);
     }
 
     private boolean canViewTicket(Ticket t, AccountPrincipal p) {
+        if (p == null) return false;
         if (isUnrestricted(p)) return true;
         Long myStaffId = p.getStaffId();
         Long myDeptId = p.getDepartmentId();
@@ -957,8 +1090,9 @@ public class PortalService {
         }).map(this::toDto).toList();
     }
 
-    public Map<String, Object> getStaffTicketDetail(Long id) {
+    public Map<String, Object> getStaffTicketDetail(Long id, AccountPrincipal p) {
         Ticket t = tickets.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ticket #" + id));
+        assertCanViewTicket(t, p);
         List<Message> msgs = messages.findByTicketIdOrderByIdAsc(id);
         List<Map<String, Object>> msgList = msgs.stream().map(m -> {
             Map<String, Object> map = new HashMap<>();
@@ -979,21 +1113,26 @@ public class PortalService {
     }
 
     @Transactional
-    public TicketDto toggleAiLock(Long id) {
+    public TicketDto toggleAiLock(Long id, AccountPrincipal p) {
         Ticket t = tickets.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ticket #" + id));
+        assertCanViewTicket(t, p);
         t.setAiLocked(!t.isAiLocked());
         return toDto(tickets.save(t));
     }
 
     @Transactional
-    public MessageDto staffReplyTicket(Long id, Map<String, Object> req) {
+    public MessageDto staffReplyTicket(Long id, Map<String, Object> req, AccountPrincipal p) {
         Ticket t = tickets.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ticket #" + id));
+        assertCanViewTicket(t, p);
         String text = req.get("message") != null ? req.get("message").toString().trim() : "";
         if (text.isBlank()) throw new ApiException(HttpStatus.BAD_REQUEST, "Nội dung trả lời không được trống");
 
         Message m = new Message();
         m.setTicket(t);
         m.setSenderType(SenderType.STAFF);
+        if (p != null && p.getStaffId() != null) {
+            staffRepo.findById(p.getStaffId()).ifPresent(m::setStaff);
+        }
         m.setContentOriginal(text);
         m.setContentTranslated(text);
         m.setChannel(t.getChannel());
@@ -1018,16 +1157,20 @@ public class PortalService {
 
     // GIẢI PHÁP 3: Xử lý giải quyết khiếu nại (L08) & đánh thức n8n
     @Transactional
-    public Map<String, Object> resolveComplaint(String code, Map<String, Object> body) {
+    public Map<String, Object> resolveComplaint(String code, Map<String, Object> body, AccountPrincipal p) {
         Optional<Complaint> compOpt = complaints.findByComplaintCode(code.trim());
         if (compOpt.isEmpty()) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy khiếu nại: " + code);
         }
         Complaint c = compOpt.get();
+        assertCanAccessComplaint(c, p);
+        if (c.getStatus() == ComplaintStatus.RESOLVED || c.getStatus() == ComplaintStatus.CLOSED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Khiếu nại đã ở trạng thái " + c.getStatus());
+        }
 
         String resolution = body.get("resolution") != null ? body.get("resolution").toString() : "Đã tiếp nhận và xử lý thỏa đáng";
-        String rootCause = body.get("rootCause") != null ? body.get("rootCause").toString() : "Nguyên nhân vận hành / vận chuyển";
-        String compensation = body.get("compensation") != null ? body.get("compensation").toString() : "Bồi hoàn voucher 50.000đ";
+        String rootCause = body.get("rootCause") != null ? body.get("rootCause").toString() : "";
+        String compensation = body.get("compensation") != null ? body.get("compensation").toString() : "";
 
         c.setStatus(ComplaintStatus.RESOLVED);
         c.setResolution(resolution);
@@ -1035,17 +1178,26 @@ public class PortalService {
         c.setResolvedAt(Instant.now());
         complaints.save(c);
 
+        Staff assigned = c.getStaff() != null ? c.getStaff() : (c.getTicket() != null ? c.getTicket().getAssignee() : null);
+        boolean wasUnresolved = c.getTicket() != null
+                && c.getTicket().getStatus() != TicketStatus.RESOLVED
+                && c.getTicket().getStatus() != TicketStatus.CLOSED;
+        if (assigned != null && (c.getTicket() == null || wasUnresolved)) {
+            staffRepo.decrementLoad(assigned.getId());
+        }
+
         if (c.getTicket() != null) {
             Ticket t = c.getTicket();
             t.setStatus(TicketStatus.RESOLVED);
             t.setResolvedAt(Instant.now());
             tickets.save(t);
 
-            // Tự động tạo tin nhắn phản hồi chính thức cho khách hàng trên Ticket
             Message m = new Message();
             m.setTicket(t);
             m.setSenderType(SenderType.STAFF);
+            m.setStaff(assigned);
             m.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+            m.setDeliveryStatus(DeliveryStatus.PENDING);
             m.setApprovedByHuman(true);
 
             StringBuilder sb = new StringBuilder();
@@ -1065,7 +1217,6 @@ public class PortalService {
             messages.save(m);
         }
 
-        // Kích hoạt đánh thức n8n Wait node nếu đang chờ (Webhook L08) - GIẢI PHÁP 3
         try {
             Map<String, Object> resumePayload = new HashMap<>();
             resumePayload.put("complaint_code", c.getComplaintCode());
@@ -1075,21 +1226,7 @@ public class PortalService {
             Long tId = c.getTicket() != null ? c.getTicket().getId() : null;
             waitSessions.resumeByStep("COMPLAINT_DEPT_REPLY", c.getComplaintCode(), tId, resumePayload);
         } catch (Exception ex) {
-            // log and continue
-        }
-
-        // Kích hoạt Luồng 13 (L13_Staff_Response) để Gemini biên tập và gửi Telegram/Email cho khách
-        try {
-            Map<String, Object> l13Payload = new HashMap<>();
-            l13Payload.put("ticket_id", c.getTicket() != null ? c.getTicket().getId() : 1);
-            l13Payload.put("staff_id", c.getStaff() != null ? c.getStaff().getId() : 4);
-            l13Payload.put("case_type", "COMPLAINT");
-            l13Payload.put("status", "RESOLVED");
-            l13Payload.put("response_note", resolution);
-            l13Payload.put("compensation", compensation);
-            n8nService.triggerStaffResponse(l13Payload);
-        } catch (Exception ex) {
-            // log and continue
+            log.warn("Lỗi đánh thức n8n giải quyết khiếu nại L08: {}", ex.getMessage());
         }
 
         return Map.of(
@@ -1102,24 +1239,29 @@ public class PortalService {
 
     // Phê duyệt hoàn tiền (L09) - Đánh thức n8n Wait Node và đồng bộ Ticket
     @Transactional
-    public Map<String, Object> approveRefund(Long id, Map<String, Object> body) {
+    public Map<String, Object> approveRefund(Long id, Map<String, Object> body, AccountPrincipal p) {
         Refund r = refunds.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hoàn tiền #" + id));
-        r.setStatus(RefundStatus.PAID);
-        r.setApprovedAt(Instant.now());
-        r.setPaidAt(Instant.now());
-        if (r.getPaymentRef() == null || r.getPaymentRef().isBlank()) {
-            r.setPaymentRef("PAY_REF_" + (System.currentTimeMillis() % 10000000) + "_STAFF");
+        assertRefundApprovalPermission(r, p);
+        if (r.getStatus() != RefundStatus.PENDING_APPROVAL && r.getStatus() != RefundStatus.PENDING_INFO) {
+            throw new ApiException(HttpStatus.CONFLICT, "Không thể duyệt yêu cầu hoàn tiền đang ở trạng thái " + r.getStatus());
         }
-        if (r.getOrder() != null) {
-            r.getOrder().setStatus(OrderStatus.REFUNDED);
-            orders.save(r.getOrder());
+
+        r.setStatus(RefundStatus.APPROVED);
+        r.setApprovedAt(Instant.now());
+        if (p != null && p.getStaffId() != null) {
+            staffRepo.findById(p.getStaffId()).ifPresent(r::setApprovedBy);
+        }
+        if (r.getPaymentRef() == null || r.getPaymentRef().isBlank()) {
+            r.setPaymentRef("PAY_REF_" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         }
         refunds.save(r);
 
         Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
-        if (s != null) {
-            s.setCurrentLoad(Math.max(0, s.getCurrentLoad() - 1));
-            staffRepo.save(s);
+        boolean wasUnresolved = r.getTicket() != null
+                && r.getTicket().getStatus() != TicketStatus.RESOLVED
+                && r.getTicket().getStatus() != TicketStatus.CLOSED;
+        if (s != null && (r.getTicket() == null || wasUnresolved)) {
+            staffRepo.decrementLoad(s.getId());
         }
 
         if (r.getTicket() != null) {
@@ -1133,7 +1275,8 @@ public class PortalService {
             msg.setSenderType(SenderType.STAFF);
             msg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
             msg.setStaff(s);
-            msg.setContentOriginal("Yêu cầu hoàn tiền " + r.getRefundCode() + " đã được KẾ TOÁN DUYỆT THÀNH CÔNG. Số tiền " + (r.getAmount() != null ? r.getAmount().toPlainString() : "500,000") + " VNĐ đang được xử lý hoàn tiền về tài khoản ngân hàng của quý khách.");
+            msg.setDeliveryStatus(DeliveryStatus.PENDING);
+            msg.setContentOriginal("Yêu cầu hoàn tiền " + r.getRefundCode() + " đã được PHÊ DUYỆT. Số tiền " + (r.getAmount() != null ? r.getAmount().toPlainString() : "0") + " VNĐ đang được chuyển xử lý chi trả về tài khoản của quý khách.");
             msg.setContentTranslated(msg.getContentOriginal());
             msg.setLanguage("vi");
             msg.setApprovedByHuman(true);
@@ -1145,10 +1288,9 @@ public class PortalService {
             resumePayload.put("refund_code", r.getRefundCode());
             resumePayload.put("status", "APPROVED");
             resumePayload.put("refund_id", id);
-            resumePayload.put("evidence_url", r.getEvidenceUrl() != null ? r.getEvidenceUrl() : "https://images.unsplash.com/photo-1505740420928-5e560c06d30e");
-            resumePayload.put("order_code", r.getOrder() != null ? r.getOrder().getOrderCode() : "ORD-1001");
+            resumePayload.put("evidence_url", r.getEvidenceUrl() != null ? r.getEvidenceUrl() : "");
+            resumePayload.put("order_code", r.getOrder() != null ? r.getOrder().getOrderCode() : "");
             Long tId = r.getTicket() != null ? r.getTicket().getId() : null;
-            // Đánh thức đúng Wait node đang chờ của đơn hoàn tiền này
             if (!waitSessions.resumeByStep("REFUND_APPROVAL", r.getRefundCode(), tId, resumePayload)) {
                 if (!waitSessions.resumeByStep("REFUND_EVIDENCE", r.getRefundCode(), tId, resumePayload)) {
                     waitSessions.resumeByStep("REFUND_ORDER_CODE", r.getRefundCode(), tId, resumePayload);
@@ -1158,19 +1300,29 @@ public class PortalService {
             log.warn("Lỗi đánh thức n8n duyệt hoàn tiền L09: {}", ex.getMessage());
         }
 
-        return Map.of("status", "PAID", "refundCode", r.getRefundCode(), "paymentRef", r.getPaymentRef());
+        return Map.of("status", "APPROVED", "refundCode", r.getRefundCode(), "paymentRef", r.getPaymentRef());
     }
 
     @Transactional
-    public Map<String, Object> rejectRefund(Long id, Map<String, Object> body) {
+    public Map<String, Object> rejectRefund(Long id, Map<String, Object> body, AccountPrincipal p) {
         Refund r = refunds.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hoàn tiền #" + id));
+        assertRefundApprovalPermission(r, p);
+        if (r.getStatus() != RefundStatus.PENDING_APPROVAL && r.getStatus() != RefundStatus.PENDING_INFO) {
+            throw new ApiException(HttpStatus.CONFLICT, "Không thể từ chối yêu cầu hoàn tiền đang ở trạng thái " + r.getStatus());
+        }
+
         r.setStatus(RefundStatus.REJECTED);
+        if (p != null && p.getStaffId() != null) {
+            staffRepo.findById(p.getStaffId()).ifPresent(r::setApprovedBy);
+        }
         refunds.save(r);
 
         Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
-        if (s != null) {
-            s.setCurrentLoad(Math.max(0, s.getCurrentLoad() - 1));
-            staffRepo.save(s);
+        boolean wasUnresolved = r.getTicket() != null
+                && r.getTicket().getStatus() != TicketStatus.RESOLVED
+                && r.getTicket().getStatus() != TicketStatus.CLOSED;
+        if (s != null && (r.getTicket() == null || wasUnresolved)) {
+            staffRepo.decrementLoad(s.getId());
         }
 
         if (r.getTicket() != null) {
@@ -1179,12 +1331,15 @@ public class PortalService {
             t.setResolvedAt(Instant.now());
             tickets.save(t);
 
-            String reason = body != null && body.get("reason") != null ? body.get("reason").toString() : "Hồ sơ không đáp ứng đủ tiêu chuẩn và chính sách hoàn tiền";
+            String reason = body != null && body.get("reason") != null && !body.get("reason").toString().isBlank()
+                    ? body.get("reason").toString().trim()
+                    : "Hồ sơ không đáp ứng đủ tiêu chuẩn và chính sách hoàn tiền";
             Message msg = new Message();
             msg.setTicket(t);
             msg.setSenderType(SenderType.STAFF);
             msg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
             msg.setStaff(s);
+            msg.setDeliveryStatus(DeliveryStatus.PENDING);
             msg.setContentOriginal("Yêu cầu hoàn tiền " + r.getRefundCode() + " đã bị TỪ CHỐI. Lý do chi tiết: " + reason);
             msg.setContentTranslated(msg.getContentOriginal());
             msg.setLanguage("vi");
@@ -1208,32 +1363,32 @@ public class PortalService {
 
     // Khách hàng bổ sung mã đơn hàng khi Luồng 9 rơi vào Wait Node (L09)
     @Transactional
-    public Map<String, Object> provideRefundOrderCode(String refundCode, Map<String, Object> body) {
-        String rawCode = (String) body.get("orderCode");
-        if (rawCode == null || rawCode.isBlank()) {
+    public Map<String, Object> provideRefundOrderCode(String refundCode, Map<String, Object> body, AccountPrincipal p) {
+        String rawCode = body.get("orderCode") != null ? body.get("orderCode").toString() : "";
+        if (rawCode.isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập mã đơn hàng hợp lệ");
         }
         final String orderCode = rawCode.trim().toUpperCase();
 
-        Optional<Refund> rOpt = refunds.findByRefundCode(refundCode);
-        if (rOpt.isPresent()) {
-            Refund r = rOpt.get();
-            CustomerOrder o = orders.findByOrderCode(orderCode)
-                    .or(() -> orders.findByOrderCode(orderCode.replace("-", "")))
-                    .orElse(null);
-            if (o != null) {
-                r.setOrder(o);
-                refunds.save(r);
-            }
+        Refund r = refunds.findByRefundCode(refundCode)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu hoàn tiền: " + refundCode));
+        assertCanAccessRefund(r, p, true);
+
+        CustomerOrder o = orders.findByOrderCode(orderCode)
+                .or(() -> orders.findByOrderCode(orderCode.replace("-", "")))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng: " + orderCode));
+        if (!isStaff(p) && (p.getCustomerId() == null || o.getCustomer() == null
+                || !p.getCustomerId().equals(o.getCustomer().getId()))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Đơn hàng này không thuộc tài khoản của bạn");
         }
+        r.setOrder(o);
+        refunds.save(r);
 
         try {
             Map<String, Object> resumePayload = new HashMap<>();
             resumePayload.put("order_code", orderCode);
             resumePayload.put("refund_code", refundCode);
-            Long tId = refunds.findByRefundCode(refundCode)
-                    .map(ref -> ref.getTicket() != null ? ref.getTicket().getId() : null)
-                    .orElse(null);
+            Long tId = r.getTicket() != null ? r.getTicket().getId() : null;
             waitSessions.resumeByStep("REFUND_ORDER_CODE", refundCode, tId, resumePayload);
         } catch (Exception ex) {
             log.warn("Lỗi đánh thức n8n Wait bổ sung mã đơn L09: {}", ex.getMessage());
@@ -1244,26 +1399,24 @@ public class PortalService {
 
     // Khách hàng tải lên ảnh/bằng chứng khi Luồng 9 rơi vào Wait Node (L09)
     @Transactional
-    public Map<String, Object> provideRefundEvidence(String refundCode, Map<String, Object> body) {
-        String evidenceUrl = (String) body.get("evidenceUrl");
-        if (evidenceUrl == null || evidenceUrl.isBlank()) {
+    public Map<String, Object> provideRefundEvidence(String refundCode, Map<String, Object> body, AccountPrincipal p) {
+        String rawUrl = body.get("evidenceUrl") != null ? body.get("evidenceUrl").toString() : "";
+        if (rawUrl.isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng cung cấp link hình ảnh/video bằng chứng");
         }
+        String evidenceUrl = sanitizeHttpUrlOrEmpty(rawUrl);
 
-        Optional<Refund> rOpt = refunds.findByRefundCode(refundCode);
-        if (rOpt.isPresent()) {
-            Refund r = rOpt.get();
-            r.setEvidenceUrl(evidenceUrl);
-            refunds.save(r);
-        }
+        Refund r = refunds.findByRefundCode(refundCode)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu hoàn tiền: " + refundCode));
+        assertCanAccessRefund(r, p, true);
+        r.setEvidenceUrl(evidenceUrl);
+        refunds.save(r);
 
         try {
             Map<String, Object> resumePayload = new HashMap<>();
             resumePayload.put("evidence_url", evidenceUrl);
             resumePayload.put("refund_code", refundCode);
-            Long tId = refunds.findByRefundCode(refundCode)
-                    .map(ref -> ref.getTicket() != null ? ref.getTicket().getId() : null)
-                    .orElse(null);
+            Long tId = r.getTicket() != null ? r.getTicket().getId() : null;
             waitSessions.resumeByStep("REFUND_EVIDENCE", refundCode, tId, resumePayload);
         } catch (Exception ex) {
             log.warn("Lỗi đánh thức n8n Wait bổ sung ảnh L09: {}", ex.getMessage());
@@ -1273,9 +1426,10 @@ public class PortalService {
     }
 
     // Xem chi tiết đơn hoàn tiền theo refundCode
-    public Map<String, Object> getRefundDetail(String refundCode) {
+    public Map<String, Object> getRefundDetail(String refundCode, AccountPrincipal p) {
         Refund r = refunds.findByRefundCode(refundCode)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu hoàn tiền #" + refundCode));
+        assertCanAccessRefund(r, p, true);
 
         Map<String, Object> res = new HashMap<>();
         res.put("id", r.getId());
@@ -1286,6 +1440,7 @@ public class PortalService {
         res.put("evidenceUrl", r.getEvidenceUrl());
         res.put("status", r.getStatus() != null ? r.getStatus().name() : "PENDING_INFO");
         res.put("approvalLevel", r.getApprovalLevel() != null ? r.getApprovalLevel().name() : "AUTO");
+        res.put("fraudFlag", r.isFraudFlag());
         res.put("paymentRef", r.getPaymentRef());
         res.put("ticketCode", r.getTicket() != null ? r.getTicket().getTicketCode() : null);
         res.put("ticketId", r.getTicket() != null ? r.getTicket().getId() : null);
@@ -1304,13 +1459,15 @@ public class PortalService {
                 List.of(RefundStatus.PENDING_APPROVAL, RefundStatus.PENDING_INFO)
         ).stream().filter(r -> {
             if (isUnrestricted(principal)) return true;
+            if (principal == null) return false;
             Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
             if (s != null) return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
-            return "ACCOUNTING".equalsIgnoreCase(principal.getDepartmentCode()) || principal.getRole() == AccountRole.TEAM_LEAD;
+            return "ACCOUNTING".equalsIgnoreCase(principal.getDepartmentCode());
         }).toList();
         List<Ticket> pendingTickets = tickets.findByNeedHumanReviewTrueOrderByCreatedAtDesc().stream()
                 .filter(t -> {
                     if (isUnrestricted(principal)) return true;
+                    if (principal == null) return false;
                     if ("ACCOUNTING".equalsIgnoreCase(principal.getDepartmentCode())) return false;
                     return canViewTicket(t, principal);
                 }).toList();
@@ -1329,20 +1486,70 @@ public class PortalService {
                 r.getCreatedAt()
         )).toList();
 
-        List<TicketDto> ticketDtos = pendingTickets.stream().map(this::toDto).toList();
+        List<Map<String, Object>> draftItems = pendingTickets.stream().map(t -> {
+            TicketDto dto = toDto(t);
+            Map<String, Object> item = new java.util.LinkedHashMap<>();
+            item.put("id", dto.id());
+            item.put("ticketCode", dto.ticketCode());
+            item.put("subject", dto.subject());
+            item.put("status", dto.status());
+            item.put("priority", dto.priority());
+            item.put("channel", dto.channel());
+            item.put("intent", dto.intent());
+            item.put("assignee", dto.assignee());
+            item.put("departmentCode", dto.departmentCode());
+            item.put("departmentName", dto.departmentName());
+            item.put("createdAt", dto.createdAt());
+            item.put("dueAt", dto.dueAt());
+            item.put("needHumanReview", dto.needHumanReview());
+            item.put("aiLocked", dto.aiLocked());
+            item.put("riskScore", dto.riskScore());
+            item.put("sentiment", dto.sentiment());
+            item.put("urgency", dto.urgency());
+            item.put("customerName", dto.customerName());
+            item.put("customerEmail", dto.customerEmail());
+            item.put("slaBreached", dto.slaBreached());
+            item.put("lastAlertLevel", dto.lastAlertLevel());
+
+            Optional<TicketAiNote> latestNote = aiNotes.findFirstByTicketIdOrderByCreatedAtDescIdDesc(t.getId());
+            String aiDraftText = latestNote.map(this::extractFirstDraftText).orElse(null);
+            item.put("aiDraft", aiDraftText);
+            item.put("aiNoteSummary", latestNote.map(TicketAiNote::getSummary).orElse(null));
+            return item;
+        }).toList();
 
         return Map.of(
                 "pendingRefunds", refundDtos,
-                "pendingAiDrafts", ticketDtos
+                "pendingAiDrafts", draftItems
         );
     }
 
-    // Phê duyệt/Sửa/Từ chối AI Draft (L05, L03)
+    private String extractFirstDraftText(TicketAiNote note) {
+        if (note == null || note.getDrafts() == null || note.getDrafts().isEmpty()) {
+            return null;
+        }
+        Object first = note.getDrafts().get(0);
+        if (first instanceof String s) {
+            return s.isBlank() ? null : s.trim();
+        }
+        if (first instanceof Map<?, ?> m) {
+            for (String key : List.of("body", "content", "reply", "text", "message")) {
+                Object val = m.get(key);
+                if (val != null && !val.toString().isBlank()) {
+                    return val.toString().trim();
+                }
+            }
+        }
+        return null;
+    }
+
+    // Phê duyệt/Sửa/Từ chối AI Draft (L05, L03, L19)
     @Transactional
-    public Map<String, Object> actionAiDraft(Long ticketId, Map<String, Object> req) {
+    public Map<String, Object> actionAiDraft(Long ticketId, Map<String, Object> req, AccountPrincipal p) {
         Ticket t = tickets.findById(ticketId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ticket #" + ticketId));
-        String action = (String) req.getOrDefault("action", "APPROVE");
-        String revisedContent = (String) req.get("revisedContent");
+        assertCanViewTicket(t, p);
+        String action = req.getOrDefault("action", "APPROVE").toString();
+        String revisedContent = req.get("revisedContent") != null ? req.get("revisedContent").toString().trim() : "";
 
         if ("REJECT".equalsIgnoreCase(action)) {
             t.setNeedHumanReview(false);
@@ -1351,21 +1558,43 @@ public class PortalService {
             return Map.of("status", "REJECTED", "ticketId", ticketId);
         }
 
+        String textToSend = !revisedContent.isBlank()
+                ? revisedContent
+                : aiNotes.findFirstByTicketIdOrderByCreatedAtDescIdDesc(ticketId)
+                        .map(this::extractFirstDraftText)
+                        .orElse("");
+        if (textToSend.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Chưa có bản nháp AI từ L19. Vui lòng nhập nội dung phản hồi trước khi duyệt & gửi.");
+        }
+
         t.setNeedHumanReview(false);
         tickets.save(t);
 
-        if (revisedContent != null && !revisedContent.isBlank()) {
-            Message m = new Message();
-            m.setTicket(t);
-            m.setSenderType(SenderType.STAFF);
-            m.setContentOriginal(revisedContent);
-            m.setContentTranslated(revisedContent);
-            m.setChannel(t.getChannel());
-            m.setApprovedByHuman(true);
-            messages.save(m);
+        Message m = new Message();
+        m.setTicket(t);
+        m.setSenderType(SenderType.STAFF);
+        if (p != null && p.getStaffId() != null) {
+            staffRepo.findById(p.getStaffId()).ifPresent(m::setStaff);
         }
+        m.setContentOriginal(textToSend);
+        m.setContentTranslated(textToSend);
+        m.setChannel(t.getChannel());
+        m.setDeliveryStatus(DeliveryStatus.PENDING);
+        m.setApprovedByHuman(true);
+        Message saved = messages.save(m);
 
-        return Map.of("status", "APPROVED", "ticketId", ticketId);
+        Map<String, Object> l15Payload = new HashMap<>();
+        l15Payload.put("message_id", saved.getId());
+        l15Payload.put("ticket_id", t.getId());
+        l15Payload.put("ticket_code", t.getTicketCode());
+        l15Payload.put("channel", saved.getChannel() != null ? saved.getChannel().name() : "WEB");
+        l15Payload.put("content", saved.getContentOriginal());
+        l15Payload.put("sender_type", "STAFF");
+        n8nService.triggerOutboundDispatch(l15Payload);
+
+        return Map.of("status", "EDIT".equalsIgnoreCase(action) ? "EDITED" : "APPROVED",
+                "ticketId", ticketId, "messageId", saved.getId());
     }
 
     // Quản lý khiếu nại (L08)
@@ -1377,6 +1606,7 @@ public class PortalService {
         return complaints.findAllByOrderByIdDesc().stream()
                 .filter(c -> {
                     if (isUnrestricted(principal)) return true;
+                    if (principal == null) return false;
                     Staff s = c.getStaff() != null ? c.getStaff() : (c.getTicket() != null ? c.getTicket().getAssignee() : null);
                     if (s != null) {
                         return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
@@ -1427,11 +1657,12 @@ public class PortalService {
         return refunds.findAllByOrderByIdDesc().stream()
                 .filter(r -> {
                     if (isUnrestricted(principal)) return true;
+                    if (principal == null) return false;
                     Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
                     if (s != null) {
                         return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
                     }
-                    return "ACCOUNTING".equalsIgnoreCase(principal.getDepartmentCode()) || principal.getRole() == AccountRole.TEAM_LEAD;
+                    return "ACCOUNTING".equalsIgnoreCase(principal.getDepartmentCode());
                 })
                 .map(r -> {
             Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
@@ -1463,6 +1694,7 @@ public class PortalService {
         return warrantyCases.findAllByOrderByCreatedAtDesc().stream()
                 .filter(w -> {
                     if (isUnrestricted(principal)) return true;
+                    if (principal == null) return false;
                     Staff s = w.getStaff() != null ? w.getStaff() : (w.getTicket() != null ? w.getTicket().getAssignee() : null);
                     if (s != null) {
                         return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
@@ -1538,35 +1770,45 @@ public class PortalService {
 
     // Nhân viên / Kỹ thuật cập nhật trạng thái phiếu bảo hành (L10)
     @Transactional
-    public Map<String, Object> updateWarrantyStatus(String caseCode, Map<String, Object> body, Long requestingStaffId) {
+    public Map<String, Object> updateWarrantyStatus(String caseCode, Map<String, Object> body, AccountPrincipal p) {
         WarrantyCase wc = warrantyCases.findByCaseCode(caseCode)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu bảo hành: " + caseCode));
+        assertCanAccessWarranty(wc, p);
 
-        String newStatusStr = (String) body.getOrDefault("status", "COMPLETED");
+        String newStatusStr = body.getOrDefault("status", "COMPLETED").toString();
         WarrantyCaseStatus newStatus = WarrantyCaseStatus.valueOf(newStatusStr.toUpperCase());
+        WarrantyCaseStatus oldStatus = wc.getStatus();
+        if (oldStatus == WarrantyCaseStatus.CLOSED || oldStatus == WarrantyCaseStatus.REJECTED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Phiếu bảo hành đã ở trạng thái kết thúc (" + oldStatus + ")");
+        }
         wc.setStatus(newStatus);
 
         if (body.get("serviceCenter") != null) {
             wc.setServiceCenter(body.get("serviceCenter").toString());
         }
-        if (body.get("repairFee") != null) {
-            wc.setRepairFee(new BigDecimal(body.get("repairFee").toString()));
+        if (body.get("repairFee") != null && !body.get("repairFee").toString().isBlank()) {
+            BigDecimal fee = new BigDecimal(body.get("repairFee").toString().trim());
+            if (fee.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Phí sửa chữa không được âm");
+            }
+            wc.setRepairFee(fee);
         }
 
+        Long requestingStaffId = p != null ? p.getStaffId() : null;
         Staff s = wc.getStaff() != null ? wc.getStaff() : (requestingStaffId != null ? staffRepo.findById(requestingStaffId).orElse(null) : null);
         if (wc.getStaff() == null && s != null) {
             wc.setStaff(s);
         }
 
-        if (newStatus == WarrantyCaseStatus.COMPLETED || newStatus == WarrantyCaseStatus.CLOSED) {
-            if (s != null) {
-                s.setCurrentLoad(Math.max(0, s.getCurrentLoad() - 1));
-                staffRepo.save(s);
-            }
+        boolean transitioningToDone = (newStatus == WarrantyCaseStatus.COMPLETED || newStatus == WarrantyCaseStatus.CLOSED)
+                && oldStatus != WarrantyCaseStatus.COMPLETED && oldStatus != WarrantyCaseStatus.CLOSED;
+        Ticket t = wc.getTicket();
+        boolean ticketWasUnresolved = t != null && t.getStatus() != TicketStatus.RESOLVED && t.getStatus() != TicketStatus.CLOSED;
+        if (transitioningToDone && s != null && (t == null || ticketWasUnresolved)) {
+            staffRepo.decrementLoad(s.getId());
         }
         warrantyCases.save(wc);
 
-        Ticket t = wc.getTicket();
         if (t != null) {
             if (newStatus == WarrantyCaseStatus.COMPLETED || newStatus == WarrantyCaseStatus.CLOSED) {
                 t.setStatus(TicketStatus.RESOLVED);
@@ -1590,6 +1832,7 @@ public class PortalService {
             msg.setSenderType(SenderType.STAFF);
             msg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
             msg.setStaff(s);
+            msg.setDeliveryStatus(DeliveryStatus.PENDING);
             msg.setContentOriginal("CẬP NHẬT TIẾN ĐỘ BẢO HÀNH [" + wc.getCaseCode() + "]: " + statusVi + ". " + note);
             msg.setContentTranslated(msg.getContentOriginal());
             msg.setLanguage("vi");
@@ -1597,8 +1840,7 @@ public class PortalService {
             messages.save(msg);
         }
 
-        // Đánh thức n8n Luồng L10 nếu hoàn tất
-        if (newStatus == WarrantyCaseStatus.COMPLETED || newStatus == WarrantyCaseStatus.CLOSED) {
+        if (transitioningToDone) {
             try {
                 Map<String, Object> resumeData = new HashMap<>();
                 resumeData.put("case_code", wc.getCaseCode());
@@ -1702,7 +1944,8 @@ public class PortalService {
 
     // Ghi nhận đánh giá CSAT từ cổng khách hàng (L12)
     @Transactional
-    public Map<String, Object> submitCustomerFeedback(String ticketIdOrCode, Map<String, Object> req) {
+    public Map<String, Object> submitCustomerFeedback(String ticketIdOrCode, Map<String, Object> req, AccountPrincipal p) {
+        assertCustomerOwnsTicket(p, ticketIdOrCode);
         return reportingService.submitCustomerCsat(ticketIdOrCode, req);
     }
 }

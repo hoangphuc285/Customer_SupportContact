@@ -149,13 +149,16 @@ public class IntakeService {
         if (!hasText(c.getFullName()) && hasText(req.name())) c.setFullName(req.name().trim());
         if (!hasText(c.getEmail()) && email != null) c.setEmail(email);
         if (!hasText(c.getPhone()) && hasText(req.phone())) c.setPhone(req.phone().trim());
-        switch (req.channel()) {
-            case TELEGRAM -> { if (!hasText(c.getTelegramId())) c.setTelegramId(senderId); }
-            case ZALO -> { if (!hasText(c.getZaloId())) c.setZaloId(senderId); }
-            case MESSENGER -> { if (!hasText(c.getMessengerId())) c.setMessengerId(senderId); }
-            default -> { }
+        // Chỉ gắn định danh kênh ngoài khi tạo mới khách hàng (tránh gắn nhầm vào hồ sơ cũ theo email/SĐT chưa xác minh)
+        if (created) {
+            switch (req.channel()) {
+                case TELEGRAM -> { if (!hasText(c.getTelegramId())) c.setTelegramId(senderId); }
+                case ZALO -> { if (!hasText(c.getZaloId())) c.setZaloId(senderId); }
+                case MESSENGER -> { if (!hasText(c.getMessengerId())) c.setMessengerId(senderId); }
+                default -> { }
+            }
+            if (hasText(req.language())) c.setPreferredLanguage(req.language().trim());
         }
-        if (created && hasText(req.language())) c.setPreferredLanguage(req.language().trim());
     }
 
     private Ticket buildTicket(Customer customer, IntakeRequest req) {
