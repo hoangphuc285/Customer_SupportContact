@@ -489,8 +489,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets \nSET \n  intent = '{{ $('Merge AI Results').item.json.output.intent }}',\n  sentiment = '{{ $('Merge AI Results').item.json.output.sentiment }}',\n  urgency = '{{ $json.urgency }}',\n  confidence = {{ $('Merge AI Results').item.json.output.confidence }},\n  need_human_review = {{ $json.confidence < 0.6 ? 1 : 0 }},\n  updated_at = NOW()\nWHERE id = {{ $('Merge AI Results').item.json.ticket_id }};",
-        "options": {}
+        "query": "UPDATE tickets SET intent = $1, sentiment = $2, urgency = $3, confidence = $4, need_human_review = $5, updated_at = NOW() WHERE id = $6;",
+        "options": {
+          "queryReplacement": "={{ [ $('Merge AI Results').item.json.output.intent, $('Merge AI Results').item.json.output.sentiment, $json.urgency, Number($('Merge AI Results').item.json.output.confidence || 0), $json.confidence < 0.6 ? 1 : 0, Number($('Merge AI Results').item.json.ticket_id || 0) ] }}"
+        }
       },
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.5,
@@ -698,8 +700,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id, sender_type, content_original, content_translated, created_at \nFROM messages \nWHERE ticket_id = {{ $json.ticket_id }} \nORDER BY created_at DESC \nLIMIT 5;",
-        "options": {}
+        "query": "SELECT id, sender_type, content_original, content_translated, created_at FROM messages WHERE ticket_id = $1 ORDER BY created_at DESC LIMIT 5;",
+        "options": {
+          "queryReplacement": "={{ [ Number($json.ticket_id || 0) ] }}"
+        }
       },
       "type": "n8n-nodes-base.mySql",
       "typeVersion": 2.5,

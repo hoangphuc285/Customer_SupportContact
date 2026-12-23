@@ -71,7 +71,7 @@ export default function SupportHeader() {
                     <div>
                         <div className="flex items-center gap-2">
                             <span className="font-extrabold text-slate-900 text-sm tracking-tight group-hover:text-indigo-600 transition-colors">
-                                Support Center
+                                LotusCare
                             </span>
                             <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -122,7 +122,7 @@ export default function SupportHeader() {
                                         {user.name}
                                     </div>
                                     <span className="text-[10px] text-indigo-600 font-semibold block">
-                                        {user.role === 'STAFF' ? '👨‍💼 Nhân viên' : '👤 Khách hàng'}
+                                        {user.role === 'STAFF' ? 'Nhân viên' : 'Khách hàng'}
                                     </span>
                                 </div>
                             </div>

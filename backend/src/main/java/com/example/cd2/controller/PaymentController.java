@@ -35,28 +35,42 @@ public class PaymentController {
     public ResponseEntity<Map<String, Object>> processRefundPayment(@RequestBody Map<String, Object> payload) {
         log.info("💳 [MOCK PAYMENT GATEWAY] Nhận yêu cầu hoàn tiền từ n8n: {}", payload);
 
-        String refundCode = payload.get("refund_code") != null ? payload.get("refund_code").toString() : "REF-UNKNOWN";
+        String refundCode = payload.get("refund_code") != null ? payload.get("refund_code").toString().trim() : null;
+        if (refundCode == null || refundCode.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Thiếu refund_code"));
+        }
         Object orderIdObj = payload.get("order_id");
         Object amount = payload.get("amount");
         String paymentMethod = payload.get("payment_method") != null ? payload.get("payment_method").toString() : "BANK_TRANSFER";
 
-        // Dọn dẹp bản ghi tạm PENDING_INFO nếu có trước đó để tránh trùng lặp bản ghi
-        if (orderIdObj != null) {
-            try {
-                Long orderId = Long.valueOf(orderIdObj.toString());
-                List<Refund> pendings = refundRepo.findByOrderIdAndStatus(orderId, RefundStatus.PENDING_INFO);
-                for (Refund p : pendings) {
-                    if (!p.getRefundCode().equals(refundCode)) {
-                        refundRepo.delete(p);
-                        log.info("🧹 Đã dọn dẹp bản ghi hoàn tiền PENDING_INFO cũ id={} code={}", p.getId(), p.getRefundCode());
-                    }
-                }
-            } catch (Exception ex) {
-                log.warn("Không thể dọn dẹp refund PENDING_INFO: {}", ex.getMessage());
-            }
+        Refund refund = refundRepo.findByRefundCode(refundCode)
+                .orElseThrow(() -> new com.example.cd2.exception.ApiException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu hoàn tiền: " + refundCode));
+        if (refund.getStatus() == RefundStatus.REJECTED || refund.getStatus() == RefundStatus.PENDING_INFO) {
+            throw new com.example.cd2.exception.ApiException(
+                    org.springframework.http.HttpStatus.CONFLICT, "Không thể chi trả cho yêu cầu đã " + refund.getStatus());
+        }
+
+        // Idempotent nếu đã chi trả trước đó (KHÔNG xóa bất kỳ bản ghi PENDING_INFO nào)
+        if (refund.getStatus() == RefundStatus.PAID && refund.getPaymentRef() != null) {
+            Map<String, Object> existing = new LinkedHashMap<>();
+            existing.put("success", true);
+            existing.put("status", "PAID");
+            existing.put("payment_ref", refund.getPaymentRef());
+            existing.put("refund_code", refund.getRefundCode());
+            existing.put("order_id", refund.getOrder() != null ? refund.getOrder().getId() : orderIdObj);
+            existing.put("amount", refund.getAmount());
+            existing.put("payment_method", paymentMethod);
+            existing.put("idempotent", true);
+            existing.put("processed_at", refund.getPaidAt() != null ? refund.getPaidAt().toString() : Instant.now().toString());
+            return ResponseEntity.ok(existing);
         }
 
         String paymentRef = "PAY_REF_" + (System.currentTimeMillis() % 10000000) + "_" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
+        refund.setPaymentRef(paymentRef);
+        refund.setStatus(RefundStatus.PAID);
+        refund.setPaidAt(Instant.now());
+        refundRepo.save(refund);
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("success", true);

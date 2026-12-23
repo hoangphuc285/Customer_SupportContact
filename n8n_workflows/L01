@@ -400,11 +400,33 @@
                 ],
                 "combinator": "and"
               }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "email-channel-rule-p0",
+                    "leftValue": "={{ $('Set Header').item.json.channel }}",
+                    "rightValue": "EMAIL",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
             }
           ]
         },
         "options": {
-          "fallbackOutput": "extra"
+          "fallbackOutput": "none"
         }
       },
       "type": "n8n-nodes-base.switch",
@@ -423,7 +445,20 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ recipient: { user_id: $('Set Header').first().json.sender_id }, message: { text: 'Cảm ơn bạn! Yêu cầu hỗ trợ đã được ghi nhận. Mã Ticket của bạn là #' + ($('HTTP Request1').first().json.ticketCode || '') + '.' } }) }}",
-        "options": {}
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $env.ZALO_OA_ACCESS_TOKEN || '' }}"
+            }
+          ]
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
@@ -432,7 +467,8 @@
         192
       ],
       "id": "2541866f-04fe-478f-a710-3c2fbfe9ff6e",
-      "name": "HTTP Request"
+      "name": "HTTP Request",
+      "disabled": true
     },
     {
       "parameters": {

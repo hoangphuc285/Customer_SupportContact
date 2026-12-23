@@ -52,11 +52,12 @@ export default function RegisterPage() {
         ? formData.password === formData.confirmPassword 
         : null;
 
-    // Nút điền mẫu nhanh để test ngay
+    // Nút điền mẫu chỉ dùng khi phát triển cục bộ
+    const isDev = process.env.NODE_ENV !== 'production';
     const fillSampleCustomer = () => {
         const rand = Math.floor(100 + Math.random() * 900);
         setFormData({
-            fullName: `Khách Hàng VIP ${rand}`,
+            fullName: `Khách hàng mẫu ${rand}`,
             email: `customer${rand}@example.com`,
             phone: `0905${rand}88`,
             password: 'Password@123',
@@ -124,7 +125,7 @@ export default function RegisterPage() {
                 setError(msg);
             }
         } catch (err) {
-            setError('Không thể kết nối đến máy chủ backend (http://localhost:8080).');
+            setError('Không thể kết nối đến máy chủ hỗ trợ. Vui lòng thử lại sau.');
         } finally {
             setLoading(false);
         }
@@ -147,25 +148,27 @@ export default function RegisterPage() {
                     {/* TOP HEADER */}
                     <div className="relative z-10 flex items-center justify-between pt-2">
                         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-[11px] font-semibold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-lime-400 animate-pulse"></span>
-                            <span>Create Account</span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-lime-400"></span>
+                            <span>LotusCare • Đăng ký</span>
                         </div>
 
-                        <button
-                            type="button"
-                            onClick={fillSampleCustomer}
-                            className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white/90 text-[11px] font-semibold transition cursor-pointer"
-                        >
-                            ⚡ Điền mẫu test
-                        </button>
+                        {isDev && (
+                            <button
+                                type="button"
+                                onClick={fillSampleCustomer}
+                                className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white/90 text-[11px] font-semibold transition cursor-pointer"
+                            >
+                                Điền dữ liệu mẫu
+                            </button>
+                        )}
                     </div>
 
-                    {/* FROSTED GLASS REGISTER CARD (ĐỒNG BỘ ẢNH MẪU) */}
+                    {/* FROSTED GLASS REGISTER CARD */}
                     <div className="relative z-10 w-full rounded-[30px] p-6 sm:p-7 bg-white/[0.08] backdrop-blur-xl border border-white/20 shadow-2xl space-y-3.5 my-auto">
                         
                         <div>
-                            <h2 className="text-xl font-black text-white tracking-tight">Hello!</h2>
-                            <p className="text-xs text-white/70 mt-0.5">Tạo tài khoản khách hàng để theo dõi ticket và bảo hành</p>
+                            <h2 className="text-xl font-black text-white tracking-tight">Tạo tài khoản mới</h2>
+                            <p className="text-xs text-white/70 mt-0.5">Đăng ký để theo dõi đơn hàng, yêu cầu hỗ trợ và bảo hành</p>
                         </div>
 
                         {error && (
@@ -275,7 +278,7 @@ export default function RegisterPage() {
                                 </div>
                             )}
 
-                            {/* SIGN UP BUTTON (XANH LÁ CÂY ĐẶC TRƯNG) */}
+                            {/* ĐĂNG KÝ BUTTON */}
                             <button
                                 type="submit"
                                 disabled={loading}
@@ -284,27 +287,27 @@ export default function RegisterPage() {
                                 {loading ? (
                                     <div className="flex items-center gap-2">
                                         <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                        <span>CREATING ACCOUNT...</span>
+                                        <span>Đang tạo tài khoản...</span>
                                     </div>
                                 ) : (
-                                    <span>SIGN UP</span>
+                                    <span>Đăng ký</span>
                                 )}
                             </button>
                         </form>
 
                         {/* SIGN IN REDIRECT */}
                         <div className="text-center text-xs text-white/70 pt-1">
-                            Already have an account?{' '}
+                            Đã có tài khoản?{' '}
                             <Link href="/login" className="text-lime-400 font-bold hover:underline cursor-pointer">
-                                Sign in
+                                Đăng nhập
                             </Link>
                         </div>
                     </div>
 
                     {/* BOTTOM INFO BAR */}
-                    <div className="relative z-10 text-center text-[11px] text-white/50 pt-2 flex items-center justify-center gap-2">
+                    <div className="relative z-10 text-center text-[11px] text-white/60 pt-2 flex items-center justify-center gap-2">
                         <ShieldCheck size={13} className="text-lime-400/80" />
-                        <span>ISO/IEC 27001 • Spring Security 6.x</span>
+                        <span>LotusCare • Bảo mật tài khoản với Spring Security</span>
                     </div>
                 </div>
             </div>

@@ -17,7 +17,10 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     List<Message> findByTicketIdOrderByIdAsc(Long ticketId);
     Optional<Message> findByChannelAndExternalId(Channel channel, String externalId);
 
-    @Query("SELECT m FROM Message m WHERE m.deliveryStatus IN :statuses AND m.deliveryAttempts < :maxAttempts ORDER BY m.createdAt ASC")
+    @Query("SELECT m FROM Message m WHERE m.senderType IN (com.example.cd2.enums.SenderType.STAFF, com.example.cd2.enums.SenderType.AI) " +
+           "AND m.deliveryStatus IN :statuses AND m.deliveryAttempts < :maxAttempts ORDER BY m.createdAt ASC")
     List<Message> findPendingDelivery(@Param("statuses") List<DeliveryStatus> statuses, @Param("maxAttempts") int maxAttempts);
+
+    List<Message> findTop100BySenderTypeInOrderByCreatedAtDesc(List<SenderType> senderTypes);
 }
 

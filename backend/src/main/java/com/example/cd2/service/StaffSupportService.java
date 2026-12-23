@@ -61,10 +61,17 @@ public class StaffSupportService {
     // 1. DASHBOARD STATS
     // ==========================================
     private boolean isUnrestricted(AccountPrincipal p) {
-        return p == null || p.getRole() == AccountRole.ADMIN || p.getRole() == AccountRole.MANAGER;
+        return p != null && (p.getRole() == AccountRole.ADMIN || p.getRole() == AccountRole.MANAGER);
+    }
+
+    private void assertCanViewTicket(Ticket t, AccountPrincipal p) {
+        if (!canViewTicket(t, p)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập ticket này");
+        }
     }
 
     private boolean canViewTicket(Ticket t, AccountPrincipal p) {
+        if (p == null) return false;
         if (isUnrestricted(p)) return true;
         Long myStaffId = p.getStaffId();
         Long myDeptId = p.getDepartmentId();
@@ -207,8 +214,19 @@ public class StaffSupportService {
     // 3. TICKET DETAIL + MESSAGES
     // ==========================================
     @Transactional(readOnly = true)
+    public Map<String, Object> getTicketDetail(Long id, AccountPrincipal principal) {
+        Ticket t = tickets.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy Ticket id=" + id));
+        assertCanViewTicket(t, principal);
+        return getTicketDetailInternal(t, id);
+    }
+
+    @Transactional(readOnly = true)
     public Map<String, Object> getTicketDetail(Long id) {
-        Ticket t = tickets.findById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy Ticket id=" + id));
+        Ticket t = tickets.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy Ticket id=" + id));
+        return getTicketDetailInternal(t, id);
+    }
+
+    private Map<String, Object> getTicketDetailInternal(Ticket t, Long id) {
         Map<String, Object> m = mapTicketToSummary(t);
 
         List<Message> msgList = messages.findByTicketIdOrderByIdAsc(id);
@@ -239,11 +257,15 @@ public class StaffSupportService {
     // 4. TICKET LOGS
     // ==========================================
     @Transactional(readOnly = true)
+    public List<Map<String, Object>> getTicketLogs(Long id, AccountPrincipal principal) {
+        Ticket t = tickets.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy Ticket id=" + id));
+        assertCanViewTicket(t, principal);
+        return getTicketLogs(id);
+    }
+
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> getTicketLogs(Long id) {
-        List<AuditLog> list = auditLogs.findByEntityIdOrderByCreatedAtDesc(id);
-        if (list.isEmpty()) {
-            list = auditLogs.findByEntityTypeIgnoreCaseAndEntityIdOrderByCreatedAtDesc("ticket", id);
-        }
+        List<AuditLog> list = auditLogs.findByEntityTypeIgnoreCaseAndEntityIdOrderByCreatedAtDesc("ticket", id);
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (AuditLog al : list) {
@@ -256,18 +278,6 @@ public class StaffSupportService {
             item.put("detail", al.getDetail());
             result.add(item);
         }
-
-        if (result.isEmpty()) {
-            Map<String, Object> initial = new LinkedHashMap<>();
-            initial.put("id", 100);
-            initial.put("action", "TIẾP NHẬN YÊU CẦU");
-            initial.put("actor", "AI Intake Agent");
-            initial.put("workflow", "L01_Intake");
-            initial.put("timestamp", Instant.now().minusSeconds(3600).toString());
-            initial.put("detail", Map.of("note", "Khởi tạo yêu cầu và phân loại tự động"));
-            result.add(initial);
-        }
-
         return result;
     }
 
@@ -430,11 +440,27 @@ public class StaffSupportService {
     // ==========================================
     // 7. ASSIGN TICKET
     // ==========================================
-    public Map<String, Object> assignTicket(Long id, Long staffId) {
-        Ticket t = tickets.findById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy Ticket id=" + id));
-        Staff s = staffRepo.findById(staffId).orElseThrow(() -> new RuntimeException("Không tìm thấy Staff id=" + staffId));
+    public Map<String, Object> assignTicket(Long id, Long staffId, AccountPrincipal principal) {
+        Ticket t = tickets.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy Ticket id=" + id));
+        assertCanViewTicket(t, principal);
+        if (t.getStatus() == TicketStatus.CLOSED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Không thể phân công lại ticket đã đóng");
+        }
+        Staff s = staffRepo.findById(staffId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy Staff id=" + staffId));
+        if (!s.isActive()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Nhân viên không hoạt động: " + s.getFullName());
+        }
+
+        Staff oldStaff = t.getAssignee();
+        if (oldStaff == null || !oldStaff.getId().equals(s.getId())) {
+            if (oldStaff != null) staffRepo.decrementLoad(oldStaff.getId());
+            staffRepo.incrementLoad(s.getId());
+        }
 
         t.setAssignee(s);
+        if (s.getDepartment() != null) {
+            t.setDepartment(s.getDepartment());
+        }
         if (t.getStatus() == TicketStatus.NEW) {
             t.setStatus(TicketStatus.OPEN);
         }
@@ -445,7 +471,7 @@ public class StaffSupportService {
         log.setEntityType("ticket");
         log.setEntityId(id);
         log.setAction("PHÂN CÔNG XỬ LÝ");
-        log.setActor("Hệ thống Điều phối");
+        log.setActor(principal != null && principal.getUsername() != null ? principal.getUsername() : "STAFF");
         log.setDetail(Map.of("assignedStaff", s.getFullName(), "staffEmail", s.getEmail()));
         auditLogs.save(log);
 
@@ -576,26 +602,47 @@ public class StaffSupportService {
         }).collect(Collectors.toList());
     }
 
-    public Map<String, Object> sendChatMessage(String convId, String senderTypeStr, String messageText) {
+    public Map<String, Object> sendChatMessage(String convId, String senderTypeStr, String messageText, AccountPrincipal principal) {
         Long ticketId = parseConvId(convId);
-        if (ticketId == null) throw new RuntimeException("Mã hội thoại không hợp lệ: " + convId);
+        if (ticketId == null) throw new ApiException(HttpStatus.BAD_REQUEST, "Mã hội thoại không hợp lệ: " + convId);
 
-        Ticket t = tickets.findById(ticketId).orElseThrow(() -> new RuntimeException("Ticket không tồn tại: " + ticketId));
-        SenderType senderType = "AGENT".equalsIgnoreCase(senderTypeStr) || "STAFF".equalsIgnoreCase(senderTypeStr)
-                ? SenderType.STAFF : SenderType.CUSTOMER;
+        Ticket t = tickets.findById(ticketId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Ticket không tồn tại: " + ticketId));
+        if (principal != null && !isUnrestricted(principal)) {
+            Long myStaffId = principal.getStaffId();
+            Long myDeptId = principal.getDepartmentId();
+            boolean allowed = false;
+            if (t.getAssignee() != null) {
+                allowed = myStaffId != null && t.getAssignee().getId().equals(myStaffId);
+            } else if (myDeptId != null && t.getDepartment() != null) {
+                allowed = t.getDepartment().getId().equals(myDeptId);
+            } else {
+                String dept = principal.getDepartmentCode() != null ? principal.getDepartmentCode().toUpperCase() : "";
+                allowed = "SUPPORT".equals(dept) || "SALES".equals(dept);
+            }
+            if (!allowed) throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền trả lời hội thoại này");
+        }
+        if (messageText == null || messageText.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Nội dung tin nhắn không được trống");
+        }
 
+        // Luôn ghi nhận là STAFF cho endpoint nội bộ (ngăn giả mạo senderType=CUSTOMER)
         Message m = new Message();
         m.setTicket(t);
-        m.setSenderType(senderType);
+        m.setSenderType(SenderType.STAFF);
+        if (principal != null && principal.getStaffId() != null) {
+            staffRepo.findById(principal.getStaffId()).ifPresent(m::setStaff);
+        }
         m.setChannel(t.getChannel());
-        m.setContentOriginal(messageText);
-        m.setContentTranslated(messageText);
+        m.setContentOriginal(messageText.trim());
+        m.setContentTranslated(messageText.trim());
+        m.setDeliveryStatus(DeliveryStatus.PENDING);
         messages.save(m);
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("id", m.getId());
         res.put("senderType", m.getSenderType().name());
         res.put("message", m.getContentOriginal());
+        res.put("contentOriginal", m.getContentOriginal());
         res.put("createdAt", m.getCreatedAt() != null ? m.getCreatedAt().toString() : Instant.now().toString());
         return res;
     }
@@ -797,20 +844,35 @@ public class StaffSupportService {
         }).collect(Collectors.toList());
     }
 
-    public Map<String, Object> completeWarrantyCase(Long id) {
+    public Map<String, Object> completeWarrantyCase(Long id, AccountPrincipal principal) {
         WarrantyCase wc = warrantyCases.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy case: " + id));
+        if (principal == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        }
+        Staff assigned = wc.getStaff() != null ? wc.getStaff() : (wc.getTicket() != null ? wc.getTicket().getAssignee() : null);
+        if (!isUnrestricted(principal)) {
+            boolean allowed = (assigned != null && principal.getStaffId() != null && assigned.getId().equals(principal.getStaffId()))
+                    || (assigned == null && "TECH".equalsIgnoreCase(principal.getDepartmentCode()));
+            if (!allowed) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền hoàn tất phiếu bảo hành này");
+            }
+        }
+        if (wc.getStatus() == WarrantyCaseStatus.COMPLETED || wc.getStatus() == WarrantyCaseStatus.CLOSED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Phiếu bảo hành đã ở trạng thái " + wc.getStatus());
+        }
+        if (wc.getStatus() == WarrantyCaseStatus.REJECTED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Không thể hoàn tất phiếu bảo hành đã bị từ chối");
+        }
+
         wc.setStatus(WarrantyCaseStatus.COMPLETED);
         warrantyCases.save(wc);
 
-        Staff s = wc.getStaff();
+        Staff s = assigned;
         Ticket t = wc.getTicket();
-        if (s == null && t != null) {
-            s = t.getAssignee();
-        }
-        if (s != null) {
-            s.setCurrentLoad(Math.max(0, s.getCurrentLoad() - 1));
-            staffRepo.save(s);
+        boolean wasUnresolved = t != null && t.getStatus() != TicketStatus.RESOLVED && t.getStatus() != TicketStatus.CLOSED;
+        if (s != null && (t == null || wasUnresolved)) {
+            staffRepo.decrementLoad(s.getId());
         }
 
         if (t != null) {
@@ -822,24 +884,11 @@ public class StaffSupportService {
             msg.setTicket(t);
             msg.setSenderType(SenderType.STAFF);
             msg.setStaff(s);
+            msg.setDeliveryStatus(DeliveryStatus.PENDING);
             msg.setContentOriginal("Kỹ thuật viên đã kiểm tra và hoàn tất sửa chữa thiết bị theo phiếu " + wc.getCaseCode() + ". Thiết bị sẵn sàng bàn giao.");
             msg.setContentTranslated(msg.getContentOriginal());
             msg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
             messages.save(msg);
-        }
-
-        // Kích hoạt Luồng 13 (L13_Staff_Response) để Gemini biên tập và gửi Telegram/Email cho khách
-        try {
-            Map<String, Object> l13Payload = new HashMap<>();
-            l13Payload.put("ticket_id", t != null ? t.getId() : 1);
-            l13Payload.put("staff_id", s != null ? s.getId() : 5);
-            l13Payload.put("case_type", "WARRANTY");
-            l13Payload.put("status", "RESOLVED");
-            l13Payload.put("response_note", "Kỹ thuật viên đã kiểm tra và hoàn tất sửa chữa thiết bị theo phiếu " + wc.getCaseCode() + ". Thiết bị sẵn sàng bàn giao.");
-            l13Payload.put("compensation", "");
-            n8nService.triggerStaffResponse(l13Payload);
-        } catch (Exception ex) {
-            // log and continue
         }
 
         // Đánh thức Luồng 10 (Wait - Theo dõi: Nhận máy -> Đang sửa -> Xong)
@@ -863,6 +912,10 @@ public class StaffSupportService {
     }
 
     public List<Map<String, Object>> getOutboundStatus() {
-        return outboundDispatcherService.getPendingMessages();
+        return outboundDispatcherService.getOutboundOverview();
+    }
+
+    public Map<String, Object> retryOutboundMessage(Long messageId) {
+        return outboundDispatcherService.retryMessage(messageId);
     }
 }

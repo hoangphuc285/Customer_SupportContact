@@ -40,8 +40,9 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
            "AND t.csatScore IS NULL AND t.csatRemindedAt IS NULL AND t.status <> com.example.cd2.enums.TicketStatus.CLOSED")
     List<Ticket> findCsatReminderDueTickets(@Param("cutoff") Instant cutoff);
 
-    // L16: ticket PENDING_CUSTOMER quá hạn cần cảnh báo hoặc tự đóng
+    // L16: ticket PENDING_CUSTOMER quá 48h chưa cảnh báo HOẶC đã cảnh báo quá 24h cần đóng (tổng 72h)
     @Query("SELECT t FROM Ticket t WHERE t.status = com.example.cd2.enums.TicketStatus.PENDING_CUSTOMER " +
-           "AND t.updatedAt <= :cutoff48h")
-    List<Ticket> findAutoCloseCandidates(@Param("cutoff48h") Instant cutoff48h);
+           "AND ((t.closeWarnedAt IS NULL AND t.updatedAt <= :cutoff48h) " +
+           "OR (t.closeWarnedAt IS NOT NULL AND t.closeWarnedAt <= :cutoffWarn24h))")
+    List<Ticket> findAutoCloseCandidates(@Param("cutoff48h") Instant cutoff48h, @Param("cutoffWarn24h") Instant cutoffWarn24h);
 }

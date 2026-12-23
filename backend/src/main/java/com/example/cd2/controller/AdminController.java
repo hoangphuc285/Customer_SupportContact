@@ -66,4 +66,30 @@ public class AdminController {
     public ResponseEntity<Map<String, Object>> toggleStatus(@PathVariable Long id) {
         return ResponseEntity.ok(adminService.toggleStaffStatus(id));
     }
+
+    // ==========================================
+    // 3. SLA RULES CRUD
+    // ==========================================
+    @GetMapping("/sla-rules")
+    public ResponseEntity<List<Map<String, Object>>> getSlaRules() {
+        return ResponseEntity.ok(adminService.getSlaRules());
+    }
+
+    @PostMapping("/sla-rules")
+    public ResponseEntity<Map<String, Object>> createSlaRule(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(adminService.createSlaRule(body));
+    }
+
+    @PutMapping("/sla-rules/{id}")
+    public ResponseEntity<Map<String, Object>> updateSlaRule(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(adminService.updateSlaRule(id, body));
+    }
+
+    @DeleteMapping("/sla-rules/{id}")
+    public ResponseEntity<Void> deleteSlaRule(@PathVariable Long id) {
+        adminService.deleteSlaRule(id);
+        return ResponseEntity.noContent().build();
+    }
 }

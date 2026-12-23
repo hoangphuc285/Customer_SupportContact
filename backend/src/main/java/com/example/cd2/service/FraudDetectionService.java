@@ -157,6 +157,9 @@ public class FraudDetectionService {
         FraudSignal s = fraudSignalRepo.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Khong tim thay fraud signal id=" + id));
         String normStatus = status != null ? status.trim().toUpperCase(Locale.ROOT) : "REVIEWED";
+        if (!Set.of("NEW", "REVIEWED", "CONFIRMED", "DISMISSED").contains(normStatus)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Trạng thái không hợp lệ: " + normStatus);
+        }
         s.setStatus(normStatus);
         fraudSignalRepo.save(s);
         return toDto(s);

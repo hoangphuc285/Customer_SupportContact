@@ -48,28 +48,71 @@ public class OutboundDispatcherService {
     public List<Map<String, Object>> getPendingMessages() {
         List<DeliveryStatus> statuses = List.of(DeliveryStatus.PENDING, DeliveryStatus.FAILED);
         List<Message> msgs = messageRepository.findPendingDelivery(statuses, 3);
+        return msgs.stream().map(this::toOutboundMap).collect(Collectors.toList());
+    }
 
-        return msgs.stream().map(m -> {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("id", m.getId());
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getOutboundOverview() {
+        List<Message> msgs = messageRepository.findTop100BySenderTypeInOrderByCreatedAtDesc(
+                List.of(SenderType.STAFF, SenderType.AI));
+        return msgs.stream().map(this::toOutboundMap).collect(Collectors.toList());
+    }
 
-            Ticket t = m.getTicket();
-            item.put("ticketId", t != null ? t.getId() : null);
-            item.put("ticketCode", t != null ? t.getTicketCode() : null);
-            item.put("channel", m.getChannel() != null ? m.getChannel().name() : null);
-            item.put("content", m.getContentOriginal());
-            item.put("senderType", m.getSenderType() != null ? m.getSenderType().name() : null);
-            item.put("deliveryStatus", m.getDeliveryStatus() != null ? m.getDeliveryStatus().name() : DeliveryStatus.PENDING.name());
-            item.put("deliveryAttempts", m.getDeliveryAttempts());
-            item.put("createdAt", m.getCreatedAt() != null ? m.getCreatedAt().toString() : null);
+    public Map<String, Object> retryMessage(Long messageId) {
+        Message msg = messageRepository.findById(messageId)
+                .orElseThrow(() -> new com.example.cd2.exception.ApiException(
+                        HttpStatus.NOT_FOUND, "Không tìm thấy Message id=" + messageId));
+        if (msg.getSenderType() != SenderType.STAFF && msg.getSenderType() != SenderType.AI) {
+            throw new com.example.cd2.exception.ApiException(
+                    HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ gửi lại tin nhắn đi từ STAFF/AI");
+        }
+        if (msg.getDeliveryStatus() == DeliveryStatus.SENT) {
+            throw new com.example.cd2.exception.ApiException(
+                    HttpStatus.CONFLICT, "Tin nhắn đã gửi thành công");
+        }
+        msg.setDeliveryStatus(DeliveryStatus.PENDING);
+        msg.setDeliveryAttempts(0);
+        msg.setDeliveryError(null);
+        messageRepository.save(msg);
 
-            Customer customer = t != null ? t.getCustomer() : null;
-            item.put("customerTelegramId", customer != null ? customer.getTelegramId() : null);
-            item.put("customerEmail", customer != null ? customer.getEmail() : null);
-            item.put("customerName", customer != null ? customer.getFullName() : null);
+        Ticket t = msg.getTicket();
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("messageId", msg.getId());
+        payload.put("ticketId", t != null ? t.getId() : null);
+        payload.put("ticketCode", t != null ? t.getTicketCode() : null);
+        payload.put("channel", msg.getChannel() != null ? msg.getChannel().name() : null);
+        payload.put("content", msg.getContentOriginal());
+        Customer customer = t != null ? t.getCustomer() : null;
+        payload.put("customerTelegramId", customer != null ? customer.getTelegramId() : null);
+        payload.put("customerEmail", customer != null ? customer.getEmail() : null);
+        payload.put("customerName", customer != null ? customer.getFullName() : null);
+        n8nService.triggerOutboundDispatch(payload);
 
-            return item;
-        }).collect(Collectors.toList());
+        return toOutboundMap(msg);
+    }
+
+    private Map<String, Object> toOutboundMap(Message m) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", m.getId());
+
+        Ticket t = m.getTicket();
+        item.put("ticketId", t != null ? t.getId() : null);
+        item.put("ticketCode", t != null ? t.getTicketCode() : null);
+        item.put("channel", m.getChannel() != null ? m.getChannel().name() : null);
+        item.put("content", m.getContentOriginal());
+        item.put("senderType", m.getSenderType() != null ? m.getSenderType().name() : null);
+        item.put("deliveryStatus", m.getDeliveryStatus() != null ? m.getDeliveryStatus().name() : DeliveryStatus.PENDING.name());
+        item.put("deliveryAttempts", m.getDeliveryAttempts());
+        item.put("deliveryError", m.getDeliveryError());
+        item.put("sentAt", m.getSentAt() != null ? m.getSentAt().toString() : null);
+        item.put("createdAt", m.getCreatedAt() != null ? m.getCreatedAt().toString() : null);
+
+        Customer customer = t != null ? t.getCustomer() : null;
+        item.put("customerTelegramId", customer != null ? customer.getTelegramId() : null);
+        item.put("customerEmail", customer != null ? customer.getEmail() : null);
+        item.put("customerName", customer != null ? customer.getFullName() : null);
+
+        return item;
     }
 
     /**

@@ -31,18 +31,62 @@ export default function StaffDashboardPage() {
     inProgressTickets: 0,
     resolvedTickets: 0,
   });
+  const [aiResolutionRate, setAiResolutionRate] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<string>("");
+  const [allowedQuickPaths, setAllowedQuickPaths] = useState<string[] | "ALL">("ALL");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("user_account") || localStorage.getItem("user_info");
+      if (!saved) return;
+      const u = JSON.parse(saved);
+      const r = String(u?.role || "").toUpperCase();
+      const rawDept = String(u?.departmentCode || "").toUpperCase();
+      const email = String(u?.email || "").toLowerCase();
+      const d = rawDept
+        || (r.includes("TECH") || email.includes("tech") ? "TECH"
+          : r.includes("LEGAL") || email.includes("legal") ? "LEGAL"
+          : email.includes("accounting") ? "ACCOUNTING"
+          : email.includes("delivery") ? "DELIVERY"
+          : email.includes("warehouse") ? "WAREHOUSE"
+          : email.includes("sales") ? "SALES"
+          : "SUPPORT");
+      if (r.includes("ADMIN") || r.includes("MANAGER")) {
+        setAllowedQuickPaths("ALL");
+      } else {
+        const set = new Set<string>(["/staff/tickets"]);
+        if (r.includes("TEAM_LEAD") && d === "SUPPORT") {
+          set.add("/staff/chat");
+          set.add("/staff/complaints");
+        } else if (d === "TECH" || r.includes("TECH")) {
+          set.add("/staff/warranty");
+        } else if (d === "ACCOUNTING") {
+          set.add("/staff/refunds");
+        } else if (d === "DELIVERY" || d === "WAREHOUSE" || d === "LEGAL" || r.includes("LEGAL")) {
+          set.add("/staff/complaints");
+        } else {
+          set.add("/staff/chat");
+        }
+        setAllowedQuickPaths(Array.from(set));
+      }
+    } catch {
+      setAllowedQuickPaths(["/staff/tickets"]);
+    }
+  }, []);
+
+  const canAccess = (path: string) =>
+    allowedQuickPaths === "ALL" || allowedQuickPaths.includes(path);
 
   const fetchStats = async () => {
     try {
       setLoading(true);
-      const res = await fetch(
-        `${API_BASE}/api/support/dashboard/stats`,
-        { headers: getAuthHeaders() },
-      );
-      if (res.ok) {
-        const data = await res.json();
+      const [resStats, resReports] = await Promise.all([
+        fetch(`${API_BASE}/api/support/dashboard/stats`, { headers: getAuthHeaders() }),
+        fetch(`${API_BASE}/api/staff/reports`, { headers: getAuthHeaders() }).catch(() => null),
+      ]);
+      if (resStats.ok) {
+        const data = await resStats.json();
         setStats({
           totalTickets: data.totalTickets ?? 0,
           openTickets: data.openTickets ?? 0,
@@ -56,6 +100,12 @@ export default function StaffDashboardPage() {
             second: "2-digit",
           }),
         );
+      }
+      if (resReports && resReports.ok) {
+        const rep = await resReports.json();
+        setAiResolutionRate(typeof rep.aiResolutionRate === "number" ? rep.aiResolutionRate : null);
+      } else {
+        setAiResolutionRate(null);
       }
     } catch (err) {
       console.error("Không thể tải thống kê thời gian thực:", err);
@@ -361,124 +411,141 @@ export default function StaffDashboardPage() {
                 <h3 className="font-bold text-slate-900 text-sm md:text-base">
                   Phân hệ Nghiệp vụ Chính
                 </h3>
-                <span className="text-[11px] text-blue-600 font-semibold">5 luồng cốt lõi</span>
+                <span className="text-[11px] text-blue-600 font-semibold">Theo quyền tài khoản</span>
               </div>
 
               <div className="space-y-2.5">
-                <Link
-                  href="/staff/complaints"
-                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center group-hover:scale-105 transition">
-                      <ShieldAlert size={18} />
-                    </div>
-                    <div>
-                      <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
-                        Xử lý Khiếu nại (L08)
+                {canAccess("/staff/complaints") && (
+                  <Link
+                    href="/staff/complaints"
+                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                        <ShieldAlert size={18} />
                       </div>
-                      <div className="text-[11px] text-slate-400">
-                        Phối hợp phòng ban & đánh thức n8n
+                      <div>
+                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
+                          Xử lý Khiếu nại (L08)
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Phối hợp phòng ban & đánh thức n8n
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <ChevronRight
-                    size={15}
-                    className="text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition"
-                  />
-                </Link>
+                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
+                  </Link>
+                )}
 
-                <Link
-                  href="/staff/refunds"
-                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center group-hover:scale-105 transition">
-                      <RotateCcw size={18} />
-                    </div>
-                    <div>
-                      <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
-                        Phê duyệt Hoàn tiền (L09)
+                {canAccess("/staff/refunds") && (
+                  <Link
+                    href="/staff/refunds"
+                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                        <RotateCcw size={18} />
                       </div>
-                      <div className="text-[11px] text-slate-400">
-                        Thẩm định & kích hoạt cổng chi trả
+                      <div>
+                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
+                          Phê duyệt Hoàn tiền (L09)
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Thẩm định & kích hoạt cổng chi trả
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <ChevronRight
-                    size={15}
-                    className="text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition"
-                  />
-                </Link>
+                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
+                  </Link>
+                )}
 
-                <Link
-                  href="/staff/warranty"
-                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center group-hover:scale-105 transition">
-                      <Shield size={18} />
-                    </div>
-                    <div>
-                      <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
-                        Tiếp nhận Bảo hành (L10)
+                {canAccess("/staff/warranty") && (
+                  <Link
+                    href="/staff/warranty"
+                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                        <Shield size={18} />
                       </div>
-                      <div className="text-[11px] text-slate-400">
-                        Tra cứu serial & phân bổ kỹ thuật
+                      <div>
+                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
+                          Tiếp nhận Bảo hành (L10)
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Tra cứu serial & cập nhật tiến độ sửa
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <ChevronRight
-                    size={15}
-                    className="text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition"
-                  />
-                </Link>
+                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
+                  </Link>
+                )}
 
-                <Link
-                  href="/staff/chat"
-                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center group-hover:scale-105 transition">
-                      <MessageSquare size={18} />
-                    </div>
-                    <div>
-                      <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
-                        Live Chat CSKH
+                {canAccess("/staff/chat") && (
+                  <Link
+                    href="/staff/chat"
+                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                        <MessageSquare size={18} />
                       </div>
-                      <div className="text-[11px] text-slate-400">
-                        Tư vấn trực tiếp theo phiên
+                      <div>
+                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
+                          Live Chat CSKH
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Tư vấn trực tiếp theo phiên
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <ChevronRight
-                    size={15}
-                    className="text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition"
-                  />
-                </Link>
+                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
+                  </Link>
+                )}
 
-                <Link
-                  href="/staff/knowledge"
-                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center group-hover:scale-105 transition">
-                      <BookOpen size={18} />
-                    </div>
-                    <div>
-                      <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
-                        Kho Tri Thức AI RAG (L04)
+                {canAccess("/staff/knowledge") && (
+                  <Link
+                    href="/staff/knowledge"
+                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                        <BookOpen size={18} />
                       </div>
-                      <div className="text-[11px] text-slate-400">
-                        Cơ sở dữ liệu Vector Qdrant
+                      <div>
+                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
+                          Kho Tri Thức AI RAG (L04)
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Cơ sở dữ liệu Vector Qdrant
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <ChevronRight
-                    size={15}
-                    className="text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition"
-                  />
-                </Link>
+                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
+                  </Link>
+                )}
+
+                {canAccess("/staff/tickets") && (
+                  <Link
+                    href="/staff/tickets"
+                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                        <Ticket size={18} />
+                      </div>
+                      <div>
+                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
+                          Hộp thư Ticket (L01, L02)
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Theo dõi và xử lý yêu cầu được giao
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -493,9 +560,8 @@ export default function StaffDashboardPage() {
                     Trợ lý AI & Điều phối n8n
                   </span>
                 </div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  Sẵn sàng
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-white/10 text-blue-100 border border-white/20">
+                  {aiResolutionRate !== null ? "Đã đồng bộ" : "Chưa có số liệu"}
                 </span>
               </div>
 
@@ -505,15 +571,19 @@ export default function StaffDashboardPage() {
 
               <div className="pt-3 border-t border-blue-700/60 flex items-center justify-between text-xs text-blue-200">
                 <span>
-                  Tỷ lệ tự động hoá:{" "}
-                  <strong className="text-white font-bold">~68%</strong>
+                  Tỷ lệ AI tự giải quyết:{" "}
+                  <strong className="text-white font-bold">
+                    {aiResolutionRate !== null ? `${aiResolutionRate}%` : "—"}
+                  </strong>
                 </span>
-                <Link
-                  href="/staff/knowledge"
-                  className="text-white hover:underline inline-flex items-center gap-1 font-semibold transition"
-                >
-                  Cấu hình RAG <ArrowUpRight size={14} />
-                </Link>
+                {canAccess("/staff/knowledge") && (
+                  <Link
+                    href="/staff/knowledge"
+                    className="text-white hover:underline inline-flex items-center gap-1 font-semibold transition"
+                  >
+                    Cấu hình RAG <ArrowUpRight size={14} />
+                  </Link>
+                )}
               </div>
             </div>
           </div>

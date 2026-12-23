@@ -34,6 +34,9 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
         return !uri.startsWith("/api/n8n/")
                 && !uri.startsWith("/api/payments/")
                 && !uri.startsWith("/api/staff/reports/tasks")
+                && !uri.startsWith("/api/sla/")
+                && !uri.startsWith("/api/staff/sla/")
+                && !uri.startsWith("/api/escalation/")
                 && !uri.startsWith("/api/notifications/events");
     }
 

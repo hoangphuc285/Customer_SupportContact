@@ -22,7 +22,12 @@ import {
     AlertTriangle,
     X,
     Zap,
-    Building2
+    Building2,
+    History,
+    UserPlus,
+    RefreshCw,
+    FileText,
+    ClipboardCopy
 } from 'lucide-react';
 
 export default function ProcessTicketDetailPage() {
@@ -49,6 +54,20 @@ export default function ProcessTicketDetailPage() {
     // Luồng L14: Tự động phân chia phòng ban & điều phối nhân sự
     const [routingL14, setRoutingL14] = useState(false);
 
+    // P1: L19 AI Assist, Phân công thủ công & Audit Log Timeline
+    const [aiNote, setAiNote] = useState<any>(null);
+    const [loadingAiNote, setLoadingAiNote] = useState(false);
+    const [generatingAiNote, setGeneratingAiNote] = useState(false);
+    const [aiNoteNotice, setAiNoteNotice] = useState<string | null>(null);
+
+    const [staffList, setStaffList] = useState<any[]>([]);
+    const [selectedStaffId, setSelectedStaffId] = useState('');
+    const [assigning, setAssigning] = useState(false);
+    const [assignNotice, setAssignNotice] = useState<string | null>(null);
+
+    const [auditLogs, setAuditLogs] = useState<any[]>([]);
+    const [loadingLogs, setLoadingLogs] = useState(false);
+
     const getAuthHeaders = (withJson = false): Record<string, string> => {
         const headers: Record<string, string> = {};
         if (withJson) headers['Content-Type'] = 'application/json';
@@ -62,7 +81,97 @@ export default function ProcessTicketDetailPage() {
     useEffect(() => {
         if (!ticketId) return;
         fetchDetail();
+        fetchAiNote();
+        fetchAuditLogs();
+        fetchStaffList();
     }, [ticketId]);
+
+    const fetchAiNote = async () => {
+        setLoadingAiNote(true);
+        try {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${ticketId}/ai-notes`, { headers: getAuthHeaders() });
+            if (res.ok) setAiNote(await res.json());
+        } catch (err) {
+            console.error('Lỗi tải L19 AI note:', err);
+        } finally {
+            setLoadingAiNote(false);
+        }
+    };
+
+    const handleGenerateAiNote = async () => {
+        setGeneratingAiNote(true);
+        setAiNoteNotice(null);
+        try {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${ticketId}/ai-notes/generate`, {
+                method: 'POST',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({ reason: 'MANUAL_ASSIST', forceRefresh: true }),
+            });
+            const json = await res.json().catch(() => null);
+            if (res.ok) {
+                setAiNoteNotice('Đã kích hoạt tóm tắt AI (L19). Đang cập nhật kết quả...');
+                setTimeout(() => fetchAiNote(), 2000);
+            } else {
+                setAiNoteNotice(json?.error || `Không thể tạo tóm tắt AI (HTTP ${res.status})`);
+            }
+        } catch {
+            setAiNoteNotice('Không thể kết nối máy chủ khi gọi tóm tắt AI.');
+        } finally {
+            setGeneratingAiNote(false);
+        }
+    };
+
+    const fetchAuditLogs = async () => {
+        setLoadingLogs(true);
+        try {
+            const res = await fetch(`${API_BASE}/api/tickets/${ticketId}/logs`, { headers: getAuthHeaders() });
+            if (res.ok) {
+                const json = await res.json();
+                setAuditLogs(Array.isArray(json) ? json : []);
+            }
+        } catch (err) {
+            console.error('Lỗi tải audit logs:', err);
+        } finally {
+            setLoadingLogs(false);
+        }
+    };
+
+    const fetchStaffList = async () => {
+        try {
+            const res = await fetch(`${API_BASE}/api/staff/list`, { headers: getAuthHeaders() });
+            if (res.ok) {
+                const json = await res.json();
+                setStaffList(Array.isArray(json) ? json : []);
+            }
+        } catch {
+            // optional helper
+        }
+    };
+
+    const handleManualAssign = async () => {
+        if (!selectedStaffId) return;
+        setAssigning(true);
+        setAssignNotice(null);
+        try {
+            const res = await fetch(`${API_BASE}/api/agent/tickets/${ticketId}/assign`, {
+                method: 'POST',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({ staffId: Number(selectedStaffId) }),
+            });
+            const json = await res.json().catch(() => null);
+            if (res.ok) {
+                setAssignNotice(json?.message || 'Đã chuyển giao ticket thành công.');
+                setSelectedStaffId('');
+                await Promise.all([fetchDetail(), fetchAuditLogs()]);
+            } else {
+                setAssignNotice(json?.error || `Không thể phân công (HTTP ${res.status})`);
+            }
+        } catch {
+            setAssignNotice('Lỗi kết nối khi phân công ticket.');
+        } finally {
+            setAssigning(false);
+        }
+    };
 
     const fetchDetail = async () => {
         setLoading(true);
@@ -116,12 +225,12 @@ export default function ProcessTicketDetailPage() {
         try {
             const savedInfo = localStorage.getItem('user_account') || localStorage.getItem('user_info');
             let staffName = 'Chuyên viên CSKH';
-            let staffId = 4;
+            let staffId: number | null = null;
             if (savedInfo) {
                 try {
                     const u = JSON.parse(savedInfo);
                     if (u.fullName || u.name) staffName = u.fullName || u.name;
-                    if (u.id) staffId = u.id;
+                    if (u.staffId) staffId = u.staffId;
                 } catch (e) {}
             }
 
@@ -186,12 +295,12 @@ export default function ProcessTicketDetailPage() {
         try {
             const savedInfo = localStorage.getItem('user_account') || localStorage.getItem('user_info');
             let staffName = 'Chuyên viên CSKH';
-            let staffId = 4;
+            let staffId: number | null = null;
             if (savedInfo) {
                 try {
                     const u = JSON.parse(savedInfo);
                     if (u.fullName || u.name) staffName = u.fullName || u.name;
-                    if (u.id) staffId = u.id;
+                    if (u.staffId) staffId = u.staffId;
                 } catch (e) {}
             }
 
@@ -380,7 +489,7 @@ export default function ProcessTicketDetailPage() {
                             <span className={`text-xl font-black ${
                                 (ticket.riskScore || 0) >= 70 ? 'text-rose-600' : (ticket.riskScore || 0) >= 40 ? 'text-amber-600' : 'text-emerald-600'
                             }`}>
-                                {ticket.riskScore || 15}/100
+                                {ticket.riskScore ?? 0}/100
                             </span>
                             {(ticket.riskScore || 0) >= 70 && (
                                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
@@ -497,6 +606,192 @@ export default function ProcessTicketDetailPage() {
                                 <span>Gửi</span>
                             </button>
                         </form>
+                    </div>
+                </div>
+
+                {/* P1: L19 AI ASSIST + MANUAL ASSIGN + AUDIT LOG TIMELINE */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    {/* L19 AI Assist (7 cols) */}
+                    <section className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                            <div>
+                                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                    <Sparkles className="w-4 h-4 text-blue-700" />
+                                    <span>Trợ lý tóm tắt & gợi ý phản hồi (L19)</span>
+                                </h2>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    Tự động tóm tắt hội thoại, bước tiếp theo và bản nháp trả lời nhanh.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleGenerateAiNote}
+                                disabled={generatingAiNote}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                            >
+                                <RefreshCw className={`w-3.5 h-3.5 ${generatingAiNote ? 'animate-spin' : ''}`} />
+                                <span>{generatingAiNote ? 'Đang tạo...' : 'Tạo tóm tắt AI'}</span>
+                            </button>
+                        </div>
+
+                        {aiNoteNotice && (
+                            <p className="text-xs font-medium text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+                                {aiNoteNotice}
+                            </p>
+                        )}
+
+                        {loadingAiNote ? (
+                            <div className="h-24 rounded-xl bg-slate-100 animate-pulse" />
+                        ) : aiNote?.exists ? (
+                            <div className="space-y-3 text-xs">
+                                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                                            <FileText className="w-3.5 h-3.5 text-blue-700" /> Tóm tắt hội thoại
+                                        </span>
+                                        {aiNote.sentimentTrend && (
+                                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
+                                                {aiNote.sentimentTrend}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p className="text-slate-700 whitespace-pre-line leading-relaxed">{aiNote.summary}</p>
+                                </div>
+
+                                {Array.isArray(aiNote.nextActions) && aiNote.nextActions.length > 0 && (
+                                    <div>
+                                        <h3 className="font-bold text-slate-800 mb-1.5">Hành động tiếp theo đề xuất</h3>
+                                        <ul className="space-y-1 list-disc list-inside text-slate-700">
+                                            {aiNote.nextActions.map((act: any, idx: number) => (
+                                                <li key={idx}>
+                                                    {typeof act === 'string' ? act : (act?.action || act?.title || act?.description || JSON.stringify(act))}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+
+                                {Array.isArray(aiNote.risks) && aiNote.risks.length > 0 && (
+                                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+                                        <h3 className="font-bold text-rose-800 flex items-center gap-1.5">
+                                            <AlertTriangle className="w-3.5 h-3.5" /> Rủi ro cần lưu ý
+                                        </h3>
+                                        <ul className="list-disc list-inside text-rose-700 space-y-0.5">
+                                            {aiNote.risks.map((rk: any, idx: number) => (
+                                                <li key={idx}>{typeof rk === 'string' ? rk : (rk?.detail || rk?.risk || JSON.stringify(rk))}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+
+                                {Array.isArray(aiNote.drafts) && aiNote.drafts.length > 0 && (
+                                    <div className="space-y-2">
+                                        <h3 className="font-bold text-slate-800">Bản nháp trả lời gợi ý</h3>
+                                        {aiNote.drafts.map((draft: any, idx: number) => {
+                                            const text = typeof draft === 'string'
+                                                ? draft
+                                                : (draft?.body || draft?.content || draft?.reply || draft?.text || draft?.message || '');
+                                            const label = typeof draft === 'object' && draft?.tone ? draft.tone : `Bản nháp ${idx + 1}`;
+                                            if (!text) return null;
+                                            return (
+                                                <div key={idx} className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <span className="font-bold text-blue-800">{label}</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setReplyText(text)}
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-blue-700 font-semibold hover:bg-blue-100 cursor-pointer"
+                                                        >
+                                                            <ClipboardCopy className="w-3 h-3" />
+                                                            <span>Chèn vào ô trả lời</span>
+                                                        </button>
+                                                    </div>
+                                                    <p className="text-slate-700 whitespace-pre-line leading-relaxed">{text}</p>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <p className="text-xs text-slate-500 py-4 text-center">
+                                Chưa có bản tóm tắt AI cho ticket này. Nhấn &ldquo;Tạo tóm tắt AI&rdquo; để kích hoạt L19.
+                            </p>
+                        )}
+                    </section>
+
+                    {/* Manual Assign + Audit Timeline (5 cols) */}
+                    <div className="lg:col-span-5 space-y-5">
+                        <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                <UserPlus className="w-4 h-4 text-blue-700" />
+                                <span>Chuyển giao / Phân công thủ công</span>
+                            </h2>
+                            <div className="flex gap-2">
+                                <label htmlFor="manual-assign-staff" className="sr-only">Chọn nhân viên phụ trách</label>
+                                <select
+                                    id="manual-assign-staff"
+                                    value={selectedStaffId}
+                                    onChange={(e) => setSelectedStaffId(e.target.value)}
+                                    className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-blue-600 cursor-pointer"
+                                >
+                                    <option value="">-- Chọn nhân viên --</option>
+                                    {staffList.map((st: any) => (
+                                        <option key={st.id} value={st.id}>
+                                            {st.fullName || st.name} ({st.departmentCode || st.role || 'STAFF'})
+                                        </option>
+                                    ))}
+                                </select>
+                                <button
+                                    type="button"
+                                    disabled={!selectedStaffId || assigning}
+                                    onClick={handleManualAssign}
+                                    className="px-3.5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                                >
+                                    {assigning ? 'Đang gán...' : 'Giao việc'}
+                                </button>
+                            </div>
+                            {assignNotice && (
+                                <p className="text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                                    {assignNotice}
+                                </p>
+                            )}
+                        </section>
+
+                        <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                            <div className="flex items-center justify-between">
+                                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                    <History className="w-4 h-4 text-blue-700" />
+                                    <span>Nhật ký xử lý (Audit Log)</span>
+                                </h2>
+                                <button
+                                    type="button"
+                                    onClick={fetchAuditLogs}
+                                    className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
+                                >
+                                    Tải lại
+                                </button>
+                            </div>
+                            {loadingLogs ? (
+                                <div className="h-20 rounded-lg bg-slate-100 animate-pulse" />
+                            ) : auditLogs.length === 0 ? (
+                                <p className="text-xs text-slate-500 py-3 text-center">Chưa có bản ghi nhật ký nào.</p>
+                            ) : (
+                                <ol className="space-y-2.5 max-h-64 overflow-y-auto pr-1 text-xs">
+                                    {auditLogs.map((log: any) => (
+                                        <li key={log.id} className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-0.5">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-bold text-slate-900">{log.action}</span>
+                                                <span className="text-[11px] text-slate-500 font-mono">{log.workflow || 'SYSTEM'}</span>
+                                            </div>
+                                            <p className="text-[11px] text-slate-600">
+                                                Bởi {log.actor || 'Hệ thống'} • {log.timestamp ? new Date(log.timestamp).toLocaleString('vi-VN') : ''}
+                                            </p>
+                                        </li>
+                                    ))}
+                                </ol>
+                            )}
+                        </section>
                     </div>
                 </div>
 

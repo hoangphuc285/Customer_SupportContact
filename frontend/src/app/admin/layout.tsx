@@ -232,19 +232,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         </span>
                     </div>
 
-                    {/* INFRASTRUCTURE PULSE PILLS */}
-                    <div className="hidden lg:flex items-center gap-2.5 text-[11px] font-semibold text-slate-600">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            <span>MySQL 8.4 • Kết nối</span>
-                        </div>
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                            <span>n8n Webhook • Sẵn sàng</span>
-                        </div>
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                            <span>Qdrant AI RAG • Online</span>
-                        </div>
+                    {/* INFRASTRUCTURE LABELS (honest static metadata, no fake live pings) */}
+                    <div className="hidden lg:flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                            LotusCare Admin Console
+                        </span>
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                            MySQL • n8n • Qdrant
+                        </span>
                     </div>
                 </header>
 

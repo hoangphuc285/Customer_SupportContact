@@ -90,7 +90,7 @@ const SEVERITIES = [
     {
         id: 'MINOR',
         label: 'Thông thường',
-        sla: 'SLA 24 giờ',
+        sla: 'Phản hồi ≤ 24h • Xử lý ≤ 72h',
         desc: 'Góp ý quy trình, khâu đóng gói hoặc trải nghiệm tra cứu.',
         badge: 'bg-blue-50 text-blue-700 border-blue-200',
     },

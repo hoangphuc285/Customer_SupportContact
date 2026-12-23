@@ -46,17 +46,21 @@ public class AuthService {
         this.jwt = jwt;
     }
 
-    /** Khach hang tu dang ky. Neu email da co trong customers (tao tu kenh email/n8n) thi gan vao ho so cu. */
+    /** Khach hang tu dang ky. Chan gan truc tiep vao ho so customer cu chua xac minh email (chong chiem tai khoan). */
     @Transactional
     public TokenResponse registerCustomer(RegisterRequest req) {
         String email = req.email().trim().toLowerCase();
         if (accounts.existsByEmailIgnoreCase(email)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Email da duoc dang ky");
+            throw new ApiException(HttpStatus.CONFLICT, "Email đã được đăng ký");
         }
-        Customer c = customers.findFirstByEmailOrderByIdAsc(email).orElseGet(Customer::new);
+        if (customers.findFirstByEmailOrderByIdAsc(email).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Email này đã tồn tại hồ sơ hỗ trợ. Vui lòng xác minh email qua bộ phận CSKH trước khi kích hoạt tài khoản.");
+        }
+        Customer c = new Customer();
         c.setEmail(email);
-        if (c.getFullName() == null) c.setFullName(req.fullName());
-        if (c.getPhone() == null) c.setPhone(req.phone());
+        c.setFullName(req.fullName());
+        c.setPhone(req.phone());
         c = customers.save(c);
 
         UserAccount a = new UserAccount();
@@ -137,6 +141,9 @@ public class AuthService {
         UserAccount a = rt.getAccount();
         if (!a.isEnabled()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Tai khoan da bi vo hieu hoa");
+        }
+        if (a.getLockedUntil() != null && a.getLockedUntil().isAfter(Instant.now())) {
+            throw new ApiException(HttpStatus.LOCKED, "Tai khoan dang bi tam khoa");
         }
         return issueTokens(a);
     }

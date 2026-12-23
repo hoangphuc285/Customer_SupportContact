@@ -149,15 +149,17 @@ export default function UserPortalChatPage() {
         setNeedHumanSupport(false);
 
         try {
-            await fetch(`${API_BASE}/api/chat/start`, {
+            const res = await fetch(`${API_BASE}/api/chat/start`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAuthHeaders(true),
                 body: JSON.stringify({
                     conversationId: newConvId,
-                    customerId: acc?.customerId ?? acc?.id ?? 1,
-                    email: acc?.email,
                 }),
             });
+            const startData = await res.json().catch(() => null);
+            if (startData?.chatToken) {
+                sessionStorage.setItem(`chat_token_${newConvId}`, startData.chatToken);
+            }
 
             // Cập nhật lại danh sách session
             setSessions(prev => [
@@ -180,7 +182,10 @@ export default function UserPortalChatPage() {
     const fetchChatHistory = async (convId: string) => {
         if (!convId) return;
         try {
-            const res = await fetch(`${API_BASE}/api/chat/history/${encodeURIComponent(convId)}`);
+            const headers = getAuthHeaders(false);
+            const chatToken = typeof window !== 'undefined' ? sessionStorage.getItem(`chat_token_${convId}`) : null;
+            if (chatToken) headers['X-Chat-Token'] = chatToken;
+            const res = await fetch(`${API_BASE}/api/chat/history/${encodeURIComponent(convId)}`, { headers });
             if (res.ok) {
                 const data = await res.json();
                 if (Array.isArray(data)) {
@@ -199,7 +204,10 @@ export default function UserPortalChatPage() {
 
         const interval = setInterval(() => {
             if (!pollingActiveRef.current && !loading) {
-                fetch(`${API_BASE}/api/chat/history/${encodeURIComponent(conversationId)}`)
+                const headers = getAuthHeaders(false);
+                const chatToken = typeof window !== 'undefined' ? sessionStorage.getItem(`chat_token_${conversationId}`) : null;
+                if (chatToken) headers['X-Chat-Token'] = chatToken;
+                fetch(`${API_BASE}/api/chat/history/${encodeURIComponent(conversationId)}`, { headers })
                     .then(res => res.ok ? res.json() : null)
                     .then(data => {
                         if (data && Array.isArray(data)) {
@@ -238,8 +246,11 @@ export default function UserPortalChatPage() {
             if (!pollingActiveRef.current) return;
 
             try {
+                const headers = getAuthHeaders(false);
+                const chatToken = typeof window !== 'undefined' ? sessionStorage.getItem(`chat_token_${convId}`) : null;
+                if (chatToken) headers['X-Chat-Token'] = chatToken;
                 const url = `${API_BASE}/api/chat/history/${encodeURIComponent(convId)}?afterId=${afterMsgId}`;
-                const res = await fetch(url, { headers: getAuthHeaders() });
+                const res = await fetch(url, { headers });
                 if (res.ok) {
                     const newMsgs: any[] = await res.json();
                     if (Array.isArray(newMsgs) && newMsgs.length > 0) {
@@ -299,22 +310,25 @@ export default function UserPortalChatPage() {
         setTimeout(() => scrollToBottom(true), 50);
 
         try {
-            // Gửi lên Backend Spring Boot: Lưu tin nhắn khách hàng & kích hoạt duy nhất n8n L01 Intake
+            // Gửi lên Backend Spring Boot với JWT / X-Chat-Token
+            const headers = getAuthHeaders(true);
+            const chatToken = typeof window !== 'undefined' ? sessionStorage.getItem(`chat_token_${conversationId}`) : null;
+            if (chatToken) headers['X-Chat-Token'] = chatToken;
             const res = await fetch(`${API_BASE}/api/chat/send`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({
                     conversationId,
-                    customerId: userAccount?.customerId ?? userAccount?.id ?? 1,
-                    email: userAccount?.email,
                     message: textToSend,
                 }),
             });
 
             if (res.ok) {
                 const data = await res.json();
+                if (data.chatToken) {
+                    sessionStorage.setItem(`chat_token_${conversationId}`, data.chatToken);
+                }
                 const custMsgId = data.customerMessageId || tempId;
-                // Bắt đầu quy trình Polling đợi n8n xử lý xong và ghi câu trả lời vào DB
                 pollForReply(conversationId, custMsgId);
             } else {
                 setLoading(false);
@@ -348,9 +362,12 @@ export default function UserPortalChatPage() {
         setLoading(true);
 
         try {
+            const headers = getAuthHeaders(true);
+            const chatToken = typeof window !== 'undefined' ? sessionStorage.getItem(`chat_token_${conversationId}`) : null;
+            if (chatToken) headers['X-Chat-Token'] = chatToken;
             const res = await fetch(`${API_BASE}/api/chat/escalate`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({ 
                     conversationId, 
                     reason: 'Khách hàng chủ động yêu cầu gặp Chuyên viên hỗ trợ qua Livechat' 
@@ -492,6 +509,9 @@ export default function UserPortalChatPage() {
                                         key={s.conversationId}
                                         type="button"
                                         onClick={() => {
+                                            pollingActiveRef.current = false;
+                                            if (pollingTimerRef.current) clearTimeout(pollingTimerRef.current);
+                                            setLoading(false);
                                             setConversationId(s.conversationId);
                                             fetchChatHistory(s.conversationId);
                                             isAutoScrollEnabled.current = true;
@@ -627,7 +647,7 @@ export default function UserPortalChatPage() {
                                 <div>
                                     <h4 className="text-sm font-extrabold text-slate-900">Xin chào! Bạn cần hỗ trợ vấn đề gì hôm nay?</h4>
                                     <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                                        Hãy gửi câu hỏi, mã đơn hàng hoặc số serial thiết bị cần kiểm tra. Tin nhắn sẽ được gửi đến Backend và tự động phân loại xử lý.
+                                        Hãy gửi câu hỏi, mã đơn hàng hoặc số serial thiết bị cần kiểm tra. Yêu cầu của bạn sẽ được tiếp nhận và phân loại hỗ trợ tự động.
                                     </p>
                                 </div>
 
@@ -698,7 +718,7 @@ export default function UserPortalChatPage() {
 
                     {/* GEMINI LIVE VOICE */}
                     <div className="px-4 py-2 bg-slate-100/60 border-t border-slate-200">
-                        <GeminiLiveVoice conversationId={conversationId} customerId={userAccount?.customerId ?? userAccount?.id ?? 1} />
+                        <GeminiLiveVoice conversationId={conversationId} customerId={userAccount?.customerId} />
                     </div>
 
                     {/* KHUNG NHẬP TIN NHẮN */}

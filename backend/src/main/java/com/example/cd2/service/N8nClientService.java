@@ -92,11 +92,12 @@ public class N8nClientService {
     }
 
     public void triggerStaffResponse(Map<String, Object> payload) {
-        sendAsync("/webhook/staff-response", payload != null ? payload : Map.of(), "L13_Staff_Response");
+        log.warn("Bo qua webhook cu /webhook/staff-response (khong ton tai trong bo n8n L00-L21). Chuyen sang L15_Outbound_Dispatcher.");
     }
 
     public boolean triggerStaffResponseSync(Map<String, Object> payload) {
-        return sendSync("/webhook/staff-response", payload != null ? payload : Map.of(), "L13_Staff_Response");
+        log.warn("Bo qua webhook cu /webhook/staff-response (khong ton tai trong bo n8n L00-L21).");
+        return false;
     }
 
     /**
@@ -143,7 +144,29 @@ public class N8nClientService {
         log.warn("Khong the danh thuc n8n Wait node vi thieu resume_url hop le (nhan duoc: {}). Hay su dung N8nWaitSessionService.", webhookIdOrUrl);
     }
 
+    private boolean isAllowedN8nUrl(String fullUrl) {
+        if (fullUrl == null || fullUrl.isBlank()) return false;
+        try {
+            URI baseUri = URI.create(n8nBaseUrl.replaceAll("/+$", ""));
+            URI targetUri = URI.create(fullUrl.trim());
+            String s = targetUri.getScheme();
+            if (s == null || (!s.equalsIgnoreCase("http") && !s.equalsIgnoreCase("https"))) return false;
+            int basePort = baseUri.getPort() != -1 ? baseUri.getPort() : ("https".equalsIgnoreCase(baseUri.getScheme()) ? 443 : 80);
+            int targetPort = targetUri.getPort() != -1 ? targetUri.getPort() : ("https".equalsIgnoreCase(s) ? 443 : 80);
+            return baseUri.getHost() != null && targetUri.getHost() != null
+                    && baseUri.getScheme().equalsIgnoreCase(s)
+                    && baseUri.getHost().equalsIgnoreCase(targetUri.getHost())
+                    && basePort == targetPort;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
     public int sendFullUrlSync(String fullUrl, Object payload, String workflowName) {
+        if (!isAllowedN8nUrl(fullUrl)) {
+            log.warn("Tu choi goi URL ngoai origin n8n [{}]: {}", workflowName, fullUrl);
+            return -1;
+        }
         try {
             String json = objectMapper.writeValueAsString(payload);
             HttpRequest req = HttpRequest.newBuilder()
@@ -167,6 +190,10 @@ public class N8nClientService {
     }
 
     public void sendFullUrlAsync(String fullUrl, Object payload, String workflowName) {
+        if (!isAllowedN8nUrl(fullUrl)) {
+            log.warn("Tu choi goi async URL ngoai origin n8n [{}]: {}", workflowName, fullUrl);
+            return;
+        }
         try {
             String json = objectMapper.writeValueAsString(payload);
             HttpRequest req = HttpRequest.newBuilder()

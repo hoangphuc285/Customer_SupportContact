@@ -2,21 +2,29 @@ package com.example.cd2.controller;
 
 import com.example.cd2.dto.MessageDto;
 import com.example.cd2.entity.*;
+import com.example.cd2.enums.AccountRole;
 import com.example.cd2.enums.Channel;
 import com.example.cd2.enums.Priority;
 import com.example.cd2.enums.SenderType;
 import com.example.cd2.enums.TicketStatus;
+import com.example.cd2.exception.ApiException;
 import com.example.cd2.repository.*;
+import com.example.cd2.security.AccountPrincipal;
 import com.example.cd2.service.EscalationService;
 import com.example.cd2.service.N8nClientService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/chat")
@@ -29,6 +37,7 @@ public class ChatController {
     private final WarrantyRepository warrantyRepo;
     private final N8nClientService n8nService;
     private final EscalationService escalationService;
+    private final String chatTokenSecret;
 
     public ChatController(TicketRepository ticketRepo,
                           MessageRepository messageRepo,
@@ -36,7 +45,8 @@ public class ChatController {
                           CustomerOrderRepository orderRepo,
                           WarrantyRepository warrantyRepo,
                           N8nClientService n8nService,
-                          EscalationService escalationService) {
+                          EscalationService escalationService,
+                          @Value("${app.chat.token-secret:${app.jwt.secret}}") String chatTokenSecret) {
         this.ticketRepo = ticketRepo;
         this.messageRepo = messageRepo;
         this.customerRepo = customerRepo;
@@ -44,37 +54,114 @@ public class ChatController {
         this.warrantyRepo = warrantyRepo;
         this.n8nService = n8nService;
         this.escalationService = escalationService;
+        this.chatTokenSecret = chatTokenSecret;
     }
 
-    private Customer resolveCustomer(Map<String, Object> body) {
-        Object emailObj = body.get("email");
-        if (emailObj != null && !emailObj.toString().isBlank()) {
-            String email = emailObj.toString().trim().toLowerCase();
-            Optional<Customer> byEmail = customerRepo.findFirstByEmailOrderByIdAsc(email);
-            if (byEmail.isPresent()) return byEmail.get();
+    private boolean isStaff(AccountPrincipal p) {
+        return p != null && p.getRole() != null && p.getRole() != AccountRole.CUSTOMER;
+    }
+
+    private boolean isUnrestrictedStaff(AccountPrincipal p) {
+        return p != null && (p.getRole() == AccountRole.ADMIN || p.getRole() == AccountRole.MANAGER);
+    }
+
+    private String signChatToken(String ticketCode) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(chatTokenSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] digest = mac.doFinal(("livechat:" + ticketCode).getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Không thể ký chat token", ex);
         }
-        if (body.get("customerId") != null) {
-            try {
-                Long custId = Long.valueOf(body.get("customerId").toString());
-                Optional<Customer> byId = customerRepo.findById(custId);
-                if (byId.isPresent()) return byId.get();
-            } catch (NumberFormatException ignored) {}
+    }
+
+    private boolean hasValidGuestToken(Ticket t, String providedToken) {
+        if (providedToken == null || providedToken.isBlank() || t.getTicketCode() == null) return false;
+        boolean isLivechatTicket = t.getChannel() == Channel.LIVECHAT
+                || t.getTicketCode().startsWith("CHAT-")
+                || t.getTicketCode().startsWith("WIDGET-");
+        if (!isLivechatTicket) return false;
+        byte[] expected = signChatToken(t.getTicketCode()).getBytes(StandardCharsets.UTF_8);
+        byte[] actual = providedToken.trim().getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(expected, actual);
+    }
+
+    private void assertCanAccessTicket(Ticket t, AccountPrincipal p, String chatToken) {
+        if (isUnrestrictedStaff(p)) return;
+        if (isStaff(p)) {
+            if (t.getAssignee() != null) {
+                if (p.getStaffId() != null && t.getAssignee().getId().equals(p.getStaffId())) return;
+            } else if (p.getDepartmentId() != null && t.getDepartment() != null
+                    && t.getDepartment().getId().equals(p.getDepartmentId())) {
+                return;
+            } else {
+                String dept = p.getDepartmentCode() != null ? p.getDepartmentCode().toUpperCase() : "";
+                if ("SUPPORT".equals(dept) || "SALES".equals(dept)) return;
+            }
+            throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập hội thoại này");
         }
-        return customerRepo.findFirstByEmailOrderByIdAsc("customer@example.com").orElseGet(() -> {
+        if (p != null && p.getCustomerId() != null) {
+            if (t.getCustomer() != null && p.getCustomerId().equals(t.getCustomer().getId())) return;
+            throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập hội thoại của khách hàng khác");
+        }
+        if (hasValidGuestToken(t, chatToken)) return;
+        throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập hoặc chat token hợp lệ");
+    }
+
+    private Customer resolveCustomerForNewTicket(AccountPrincipal p) {
+        if (p != null && p.getCustomerId() != null) {
+            return customerRepo.findById(p.getCustomerId())
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ khách hàng"));
+        }
+        return customerRepo.findFirstByEmailOrderByIdAsc("guest@livechat.local").orElseGet(() -> {
             Customer c = new Customer();
-            c.setFullName("Khách hàng mẫu");
-            c.setEmail("customer@example.com");
+            c.setFullName("Khách vãng lai");
+            c.setEmail("guest@livechat.local");
             return customerRepo.save(c);
         });
     }
 
+    private String sanitizeConvId(Object raw) {
+        if (raw == null || raw.toString().isBlank()) {
+            return "CHAT-" + System.currentTimeMillis();
+        }
+        String convId = raw.toString().trim();
+        if (convId.length() > 30) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Mã hội thoại quá dài");
+        }
+        return convId;
+    }
+
+    private String extractChatToken(String headerToken, String queryToken, Map<String, Object> body) {
+        if (headerToken != null && !headerToken.isBlank()) return headerToken.trim();
+        if (queryToken != null && !queryToken.isBlank()) return queryToken.trim();
+        if (body != null && body.get("chatToken") != null && !body.get("chatToken").toString().isBlank()) {
+            return body.get("chatToken").toString().trim();
+        }
+        return null;
+    }
+
     @PostMapping("/start")
     @Transactional
-    public ResponseEntity<Map<String, Object>> startSession(@RequestBody Map<String, Object> body) {
-        String convId = (String) body.getOrDefault("conversationId", "CHAT-" + System.currentTimeMillis());
-        Customer customer = resolveCustomer(body);
+    public ResponseEntity<Map<String, Object>> startSession(
+            @AuthenticationPrincipal AccountPrincipal p,
+            @RequestHeader(value = "X-Chat-Token", required = false) String headerToken,
+            @RequestBody(required = false) Map<String, Object> body) {
+        Map<String, Object> req = body != null ? body : Map.of();
+        String convId = sanitizeConvId(req.get("conversationId"));
+        String providedToken = extractChatToken(headerToken, null, req);
 
-        Ticket ticket = ticketRepo.findByTicketCode(convId).orElseGet(() -> {
+        Optional<Ticket> existing = ticketRepo.findByTicketCode(convId);
+        Ticket ticket;
+        if (existing.isPresent()) {
+            ticket = existing.get();
+            assertCanAccessTicket(ticket, p, providedToken);
+        } else {
+            if (p == null && !convId.startsWith("CHAT-") && !convId.startsWith("WIDGET-")) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Mã phiên chat khách vãng lai phải bắt đầu bằng CHAT- hoặc WIDGET-");
+            }
+            Customer customer = resolveCustomerForNewTicket(p);
             Ticket t = new Ticket();
             t.setTicketCode(convId);
             t.setSubject("Phiên Live Chat Hỗ Trợ: " + convId);
@@ -82,28 +169,39 @@ public class ChatController {
             t.setStatus(TicketStatus.OPEN);
             t.setPriority(Priority.P3);
             t.setChannel(Channel.LIVECHAT);
-            return ticketRepo.save(t);
-        });
+            ticket = ticketRepo.save(t);
+        }
 
-        return ResponseEntity.ok(Map.of(
-                "conversationId", convId,
-                "ticketId", ticket.getId(),
-                "status", "CONNECTED"
-        ));
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("conversationId", ticket.getTicketCode());
+        resp.put("ticketId", ticket.getId());
+        resp.put("status", "CONNECTED");
+        resp.put("chatToken", signChatToken(ticket.getTicketCode()));
+        return ResponseEntity.ok(resp);
     }
 
     @GetMapping("/sessions")
-    public List<Map<String, Object>> getSessions(@RequestParam(required = false) Long customerId,
-                                                 @RequestParam(required = false) String email) {
+    public List<Map<String, Object>> getSessions(
+            @AuthenticationPrincipal AccountPrincipal p,
+            @RequestParam(required = false) Long customerId,
+            @RequestParam(required = false) String email) {
+        if (p == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        }
         List<Ticket> list;
-        if (customerId != null) {
-            list = ticketRepo.findByCustomerIdOrderByCreatedAtDesc(customerId);
-        } else if (email != null && !email.isBlank()) {
-            list = ticketRepo.findAllByOrderByCreatedAtDesc().stream()
-                    .filter(t -> t.getCustomer() != null && email.equalsIgnoreCase(t.getCustomer().getEmail()))
-                    .toList();
+        if (isStaff(p)) {
+            if (customerId != null) {
+                list = ticketRepo.findByCustomerIdOrderByCreatedAtDesc(customerId);
+            } else if (email != null && !email.isBlank()) {
+                list = ticketRepo.findAllByOrderByCreatedAtDesc().stream()
+                        .filter(t -> t.getCustomer() != null && email.equalsIgnoreCase(t.getCustomer().getEmail()))
+                        .toList();
+            } else {
+                list = ticketRepo.findAllByOrderByCreatedAtDesc();
+            }
         } else {
-            list = ticketRepo.findAllByOrderByCreatedAtDesc();
+            if (p.getCustomerId() == null) return List.of();
+            list = ticketRepo.findByCustomerIdOrderByCreatedAtDesc(p.getCustomerId());
         }
 
         return list.stream()
@@ -122,15 +220,19 @@ public class ChatController {
     }
 
     @GetMapping("/history/{convId}")
-    public List<Map<String, Object>> getHistory(@PathVariable String convId,
-                                                @RequestParam(required = false) Long afterId) {
+    public List<Map<String, Object>> getHistory(
+            @PathVariable String convId,
+            @RequestParam(required = false) Long afterId,
+            @RequestParam(required = false) String chatToken,
+            @RequestHeader(value = "X-Chat-Token", required = false) String headerToken,
+            @AuthenticationPrincipal AccountPrincipal p) {
         if (convId == null || convId.isBlank()) return List.of();
 
-        // 1. Tìm theo ticketCode (dành cho User Chat: CHAT-..., TK-...)
-        Optional<Ticket> ticketOpt = ticketRepo.findByTicketCode(convId);
+        // 1. Tìm theo ticketCode (dành cho User Chat: CHAT-..., WIDGET-..., TK-...)
+        Optional<Ticket> ticketOpt = ticketRepo.findByTicketCode(convId.trim());
 
-        // 2. Nếu không tìm thấy, thử tìm theo Ticket ID (dành cho Staff Chat: CONV-1, 1...)
-        if (ticketOpt.isEmpty()) {
+        // 2. Chỉ cho phép Staff tra theo CONV-<id> hoặc numeric id
+        if (ticketOpt.isEmpty() && isStaff(p)) {
             String clean = convId.trim();
             if (clean.startsWith("CONV-")) {
                 clean = clean.substring(5);
@@ -143,7 +245,10 @@ public class ChatController {
 
         if (ticketOpt.isEmpty()) return List.of();
 
-        List<Message> msgs = messageRepo.findByTicketIdOrderByIdAsc(ticketOpt.get().getId());
+        Ticket ticket = ticketOpt.get();
+        assertCanAccessTicket(ticket, p, extractChatToken(headerToken, chatToken, null));
+
+        List<Message> msgs = messageRepo.findByTicketIdOrderByIdAsc(ticket.getId());
         if (afterId != null && afterId > 0) {
             msgs = msgs.stream().filter(m -> m.getId() != null && m.getId() > afterId).toList();
         }
@@ -162,12 +267,30 @@ public class ChatController {
 
     @PostMapping("/send")
     @Transactional
-    public ResponseEntity<Map<String, Object>> sendMessage(@RequestBody Map<String, Object> body) {
-        String convId = (String) body.getOrDefault("conversationId", "CHAT-" + System.currentTimeMillis());
-        String userText = (String) body.getOrDefault("message", "");
-        Customer customer = resolveCustomer(body);
+    public ResponseEntity<Map<String, Object>> sendMessage(
+            @AuthenticationPrincipal AccountPrincipal p,
+            @RequestHeader(value = "X-Chat-Token", required = false) String headerToken,
+            @RequestBody Map<String, Object> body) {
+        String convId = sanitizeConvId(body.get("conversationId"));
+        String userText = body.get("message") != null ? body.get("message").toString().trim() : "";
+        if (userText.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Nội dung tin nhắn không được để trống");
+        }
+        String providedToken = extractChatToken(headerToken, null, body);
+        String language = body.get("language") != null ? body.get("language").toString().trim() : "vi";
 
-        Ticket ticket = ticketRepo.findByTicketCode(convId).orElseGet(() -> {
+        Optional<Ticket> existing = ticketRepo.findByTicketCode(convId);
+        Ticket ticket;
+        Customer customer;
+        if (existing.isPresent()) {
+            ticket = existing.get();
+            assertCanAccessTicket(ticket, p, providedToken);
+            customer = ticket.getCustomer();
+        } else {
+            if (p == null && !convId.startsWith("CHAT-") && !convId.startsWith("WIDGET-")) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Mã phiên chat khách vãng lai phải bắt đầu bằng CHAT- hoặc WIDGET-");
+            }
+            customer = resolveCustomerForNewTicket(p);
             Ticket t = new Ticket();
             t.setTicketCode(convId);
             t.setSubject("Phiên Live Chat: " + convId);
@@ -175,8 +298,9 @@ public class ChatController {
             t.setStatus(TicketStatus.OPEN);
             t.setPriority(Priority.P3);
             t.setChannel(Channel.LIVECHAT);
-            return ticketRepo.save(t);
-        });
+            t.setLanguage(language);
+            ticket = ticketRepo.save(t);
+        }
 
         // 1. Lưu tin nhắn của khách hàng vào CSDL
         Message custMsg = new Message();
@@ -184,18 +308,20 @@ public class ChatController {
         custMsg.setSenderType(SenderType.CUSTOMER);
         custMsg.setContentOriginal(userText);
         custMsg.setContentTranslated(userText);
+        custMsg.setLanguage(language);
         custMsg.setChannel(Channel.LIVECHAT);
         custMsg = messageRepo.save(custMsg);
 
-        // 2. Kích hoạt webhook n8n L01_Intake (duy nhất luồng tiếp nhận L01, L01 sẽ gọi L02 để phân loại & gọi L05/L08/L09/L10)
+        // 2. Kích hoạt webhook n8n L01_Intake (duy nhất luồng tiếp nhận L01)
         Map<String, Object> intakePayload = new HashMap<>();
         intakePayload.put("channel", "WEB");
         Map<String, Object> senderMap = new HashMap<>();
-        senderMap.put("id", customer.getId() != null ? customer.getId().toString() : "1");
-        senderMap.put("name", customer.getFullName() != null ? customer.getFullName() : "Khách hàng");
+        senderMap.put("id", customer != null && customer.getId() != null ? customer.getId().toString() : "guest");
+        senderMap.put("name", customer != null && customer.getFullName() != null ? customer.getFullName() : "Khách hàng");
         intakePayload.put("sender", senderMap);
-        intakePayload.put("email", customer.getEmail() != null ? customer.getEmail() : "customer@example.com");
-        intakePayload.put("phone", customer.getPhone() != null ? customer.getPhone() : "");
+        intakePayload.put("email", customer != null && customer.getEmail() != null ? customer.getEmail() : "guest@livechat.local");
+        intakePayload.put("phone", customer != null && customer.getPhone() != null ? customer.getPhone() : "");
+        intakePayload.put("language", language);
         intakePayload.put("message", userText);
         intakePayload.put("text", userText);
         intakePayload.put("ticket_id", ticket.getId());
@@ -203,107 +329,49 @@ public class ChatController {
         intakePayload.put("message_id", custMsg.getId());
         n8nService.triggerIntakeOmnichannel(intakePayload);
 
-        // 3. Trả về kết quả tiếp nhận hàng đợi cho Frontend (Frontend sẽ hiển thị typing indicator và poll đợi câu trả lời từ n8n)
+        // 3. Trả về kết quả tiếp nhận hàng đợi + chatToken để client poll lịch sử an toàn
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("status", "QUEUED");
         res.put("conversationId", ticket.getTicketCode());
         res.put("ticketId", ticket.getId());
         res.put("ticketCode", ticket.getTicketCode());
         res.put("customerMessageId", custMsg.getId());
+        res.put("chatToken", signChatToken(ticket.getTicketCode()));
         res.put("message", "Đã tiếp nhận tin nhắn, hệ thống AI đang xử lý.");
         return ResponseEntity.ok(res);
     }
 
     @PostMapping("/escalate")
     @Transactional
-    public ResponseEntity<Map<String, Object>> escalate(@RequestBody Map<String, Object> body) {
-        String convId = (String) body.get("conversationId");
-        String reason = (String) body.getOrDefault("reason", "Khách hàng chủ động yêu cầu gặp nhân viên");
-
-        Optional<Ticket> ticketOpt = ticketRepo.findByTicketCode(convId);
-        if (ticketOpt.isPresent()) {
-            Ticket t = ticketOpt.get();
-            t.setStatus(TicketStatus.ESCALATED);
-            t.setNeedHumanReview(true);
-            t.setAiLocked(true);
-            ticketRepo.save(t);
-
-            escalationService.evaluateAndProcessEscalation(t.getId(), reason);
-
-            Map<String, Object> escPayload = new HashMap<>();
-            escPayload.put("ticket_id", t.getId());
-            escPayload.put("message_content", reason);
-            n8nService.triggerEscalation(escPayload);
+    public ResponseEntity<Map<String, Object>> escalate(
+            @AuthenticationPrincipal AccountPrincipal p,
+            @RequestHeader(value = "X-Chat-Token", required = false) String headerToken,
+            @RequestBody Map<String, Object> body) {
+        String convId = body.get("conversationId") != null ? body.get("conversationId").toString().trim() : null;
+        if (convId == null || convId.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thiếu conversationId");
         }
+        String reason = body.get("reason") != null ? body.get("reason").toString() : "Khách hàng chủ động yêu cầu gặp nhân viên";
+
+        Ticket t = ticketRepo.findByTicketCode(convId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy phiên chat: " + convId));
+        assertCanAccessTicket(t, p, extractChatToken(headerToken, null, body));
+
+        t.setStatus(TicketStatus.ESCALATED);
+        t.setNeedHumanReview(true);
+        t.setAiLocked(true);
+        ticketRepo.save(t);
+
+        escalationService.evaluateAndProcessEscalation(t.getId(), reason);
+
+        Map<String, Object> escPayload = new HashMap<>();
+        escPayload.put("ticket_id", t.getId());
+        escPayload.put("message_content", reason);
+        n8nService.triggerEscalation(escPayload);
 
         return ResponseEntity.ok(Map.of(
                 "status", "ESCALATED",
                 "message", "Đã kích hoạt luồng L06_Escalation và chuyển tới chuyên viên trực ca."
         ));
-    }
-
-    /**
-     * Logic trích xuất thực thể Information Extractor (L02, L09, L10) & tra cứu DB mô phỏng.
-     */
-    private String generateSmartReply(String text) {
-        String lower = text.toLowerCase();
-
-        // 1. Kiểm tra yêu cầu gặp nhân viên
-        if (lower.contains("nhân viên") || lower.contains("người thật") || lower.contains("chuyên viên")) {
-            return "Dạ vâng! Tôi đã kết nối yêu cầu của bạn đến Chuyên viên CSKH trực ca (Nguyễn Thùy Dung - Trưởng ca trực). Chuyên viên sẽ phản hồi trực tiếp với bạn ngay trong giây lát.";
-        }
-
-        // 2. Trích xuất mã đơn hàng dạng DH1024, DH-1001, ORD-...
-        Pattern orderPattern = Pattern.compile("(?i)(DH-?\\d{3,4}|ORD-\\d+)");
-        Matcher orderMatcher = orderPattern.matcher(text);
-        if (orderMatcher.find()) {
-            String rawCode = orderMatcher.group(1).toUpperCase();
-            String code = rawCode.startsWith("DH") && !rawCode.startsWith("DH-") ? rawCode : rawCode;
-            Optional<CustomerOrder> orderOpt = orderRepo.findByOrderCode(code);
-            if (orderOpt.isEmpty()) {
-                String alt = code.startsWith("DH-") ? code.replace("DH-", "DH") : code.replaceFirst("DH", "DH-");
-                orderOpt = orderRepo.findByOrderCode(alt);
-            }
-
-            if (orderOpt.isPresent()) {
-                CustomerOrder o = orderOpt.get();
-                if (lower.contains("hoàn tiền") || lower.contains("đổi trả")) {
-                    return "Tôi đã trích xuất được đơn hàng #" + o.getOrderCode() + " của bạn.\n" +
-                            "• Tình trạng: Đã giao hàng ngày 03/11/2026 (Trong hạn đổi trả 7 ngày).\n" +
-                            "• Thẩm định Luồng L09: Đơn hàng đủ điều kiện hoàn tiền. Bạn có thể bấm vào mục 'Đổi Trả (L09)' ở thanh menu để gửi yêu cầu xét duyệt tự động!";
-                }
-
-                return "Hệ thống AI đã nhận diện đơn hàng #" + o.getOrderCode() + " của bạn:\n" +
-                        "• Thiết bị: Tai nghe XYZ Bluetooth (Serial: SN-XYZ-1024)\n" +
-                        "• Tình trạng bảo hành: Còn hạn bảo hành đến tháng 03/2027 (Kích hoạt chính hãng)\n" +
-                        "• Vận chuyển: Giao thành công (Mã vận đơn: " + (o.getTrackingCode() != null ? o.getTrackingCode() : "GHN1024VN") + ")\n" +
-                        "Bạn muốn tôi hỗ trợ tạo phiếu bảo hành (L10) hay gửi yêu cầu đổi trả (L09) ạ?";
-            }
-        }
-
-        // 3. Trích xuất số Serial (SN-...)
-        Pattern serialPattern = Pattern.compile("(?i)(SN-[A-Z0-9-]+)");
-        Matcher serialMatcher = serialPattern.matcher(text);
-        if (serialMatcher.find()) {
-            String sn = serialMatcher.group(1).toUpperCase();
-            Optional<Warranty> warOpt = warrantyRepo.findBySerialNumber(sn);
-            if (warOpt.isPresent()) {
-                Warranty w = warOpt.get();
-                return "Hệ thống đã đối soát số Serial " + w.getSerialNumber() + " trong CSDL Bảo hành:\n" +
-                        "• Sản phẩm: " + (w.getOrderItem() != null ? w.getOrderItem().getProductName() : "Thiết bị điện tử") + "\n" +
-                        "• Tình trạng: " + w.getStatus().name() + " (Còn bảo hành đến " + w.getEndDate() + ")\n" +
-                        "Thiết bị đủ điều kiện tiếp nhận bảo hành miễn phí theo Luồng L10. Bạn có thể gửi máy qua bưu điện hoặc mang trực tiếp tới TTBH gần nhất!";
-            }
-        }
-
-        // 4. Các câu hỏi chính sách thông thường (RAG L05)
-        if (lower.contains("chính sách") || lower.contains("đổi trả") || lower.contains("bảo hành")) {
-            return "Theo chính sách bảo hành & đổi trả (Trích xuất từ CSDL Tri thức KB):\n" +
-                    "1. Đổi trả trong 7 ngày: Áp dụng với lỗi kỹ thuật từ nhà sản xuất, hoàn tiền nhanh qua tài khoản ngân hàng.\n" +
-                    "2. Bảo hành chính hãng: Cam kết thời gian thẩm định lỗi 3 - 5 ngày làm việc. Miễn cước gửi bưu điện VNPost toàn quốc.\n" +
-                    "Bạn vui lòng cho tôi xin Mã đơn hàng (#DH...) hoặc Số Serial để tôi tra cứu hạn cụ thể cho bạn nhé!";
-        }
-
-        return "Chào bạn! Tôi là Nova - Trợ lý CSKH LotusCare. Hệ thống không hỏi bạn chọn sản phẩm nào, bạn chỉ cần gửi cho tôi **Mã đơn hàng (#DH1024)**, **Số Serial** hoặc **Email** và mô tả sự cố, tôi sẽ trích xuất thông tin và hỗ trợ bạn ngay!";
     }
 }

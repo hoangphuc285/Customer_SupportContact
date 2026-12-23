@@ -42,10 +42,16 @@ n8n:
   chat-webhook-url: ${N8N_CHAT_WEBHOOK_URL:http://localhost:5678/webhook/chat}
 # --- CẤU HÌNH SECURITY JWT & DATA SEED CỦA FILE MỚI ---
 app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   jwt:
     secret: ${JWT_SECRET:change-this-secret-key-at-least-32-characters-long}
     access-ttl-seconds: 900
     refresh-ttl-days: 7
+  chat:
+    token-secret: ${CHAT_TOKEN_SECRET:${JWT_SECRET:change-this-secret-key-at-least-32-characters-long}}
+  csat:
+    token-secret: ${CSAT_TOKEN_SECRET:${JWT_SECRET:change-this-secret-key-at-least-32-characters-long}}
   seed:
     enabled: ${SEED_ENABLED:true}
     password: ${SEED_PASSWORD:ChangeMe@123}

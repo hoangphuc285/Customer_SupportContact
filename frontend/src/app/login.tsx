@@ -22,12 +22,15 @@ interface PresetAccount {
     badge: string;
 }
 
-const PRESET_ACCOUNTS: PresetAccount[] = [
-    { label: 'Khách hàng', role: 'CUSTOMER', email: 'customer@example.com', pass: 'ChangeMe@123', badge: 'bg-emerald-500/20 text-emerald-300' },
-    { label: 'CSKH (Agent)', role: 'AGENT', email: 'agent@support.local', pass: 'ChangeMe@123', badge: 'bg-lime-500/20 text-lime-300' },
-    { label: 'Admin', role: 'ADMIN', email: 'admin@support.local', pass: 'ChangeMe@123', badge: 'bg-purple-500/20 text-purple-300' },
-    { label: 'Kỹ thuật viên', role: 'TECHNICIAN', email: 'tech@support.local', pass: 'ChangeMe@123', badge: 'bg-amber-500/20 text-amber-300' },
-];
+const PRESET_ACCOUNTS: PresetAccount[] =
+    process.env.NODE_ENV !== 'production'
+        ? [
+              { label: 'Khách hàng', role: 'CUSTOMER', email: 'customer@example.com', pass: 'ChangeMe@123', badge: 'bg-emerald-500/20 text-emerald-300' },
+              { label: 'CSKH (Agent)', role: 'AGENT', email: 'agent@support.local', pass: 'ChangeMe@123', badge: 'bg-lime-500/20 text-lime-300' },
+              { label: 'Admin', role: 'ADMIN', email: 'admin@support.local', pass: 'ChangeMe@123', badge: 'bg-purple-500/20 text-purple-300' },
+              { label: 'Kỹ thuật viên', role: 'TECHNICIAN', email: 'tech@support.local', pass: 'ChangeMe@123', badge: 'bg-amber-500/20 text-amber-300' },
+          ]
+        : [];
 
 export default function LoginPage() {
     const router = useRouter();
@@ -75,8 +78,8 @@ export default function LoginPage() {
                 if (!userAccount.name && userAccount.fullName) {
                     userAccount.name = userAccount.fullName;
                 }
-                if (!userAccount.id && userAccount.accountId) {
-                    userAccount.id = userAccount.accountId;
+                if (!userAccount.id) {
+                    userAccount.id = userAccount.staffId ?? userAccount.customerId ?? userAccount.accountId;
                 }
                 const token = data.accessToken || data.token;
 
@@ -106,6 +109,7 @@ export default function LoginPage() {
                                 roleStr.includes('MANAGER') || 
                                 roleStr.includes('TEAM_LEAD') || 
                                 roleStr.includes('TECHNICIAN') || 
+                                roleStr.includes('LEGAL') || 
                                 roleStr === '1';
 
                 const isAdmin = roleStr === 'ADMIN' || roleStr === 'ROLE_ADMIN' || roleStr.includes('ADMIN');
@@ -123,7 +127,7 @@ export default function LoginPage() {
                 setError(message);
             }
         } catch (err) {
-            setError('Không thể kết nối đến máy chủ API (http://localhost:8080). Hãy đảm bảo backend đang chạy.');
+            setError(`Không thể kết nối đến máy chủ API (${API_BASE}). Hãy đảm bảo backend đang chạy.`);
         } finally {
             setLoading(false);
         }
@@ -148,8 +152,8 @@ export default function LoginPage() {
                         {/* ROLE SELECTOR PILL */}
                         <div className="flex items-center justify-between">
                             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-[11px] font-semibold">
-                                <span className="w-1.5 h-1.5 rounded-full bg-lime-400 animate-pulse"></span>
-                                <span>Support Center AI</span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-lime-400"></span>
+                                <span>LotusCare</span>
                             </div>
 
                             <div className="inline-flex p-1 rounded-full bg-black/30 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white">
@@ -174,23 +178,25 @@ export default function LoginPage() {
                             </div>
                         </div>
 
-                        {/* PRESETS QUICK CHIPS (DỮ LIỆU TỪ CODEBASE) */}
-                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-                            {PRESET_ACCOUNTS.map((preset) => (
-                                <button
-                                    key={preset.role}
-                                    type="button"
-                                    onClick={() => handleApplyPreset(preset)}
-                                    className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
-                                        activePreset === preset.role 
-                                            ? 'bg-white/25 border-lime-400 text-white shadow-xs' 
-                                            : 'bg-white/10 hover:bg-white/15 border-white/15 text-white/80'
-                                    }`}
-                                >
-                                    {preset.label}
-                                </button>
-                            ))}
-                        </div>
+                        {/* PRESETS QUICK CHIPS (CHỈ HIỂN THỊ KHI DEV) */}
+                        {PRESET_ACCOUNTS.length > 0 && (
+                            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+                                {PRESET_ACCOUNTS.map((preset) => (
+                                    <button
+                                        key={preset.role}
+                                        type="button"
+                                        onClick={() => handleApplyPreset(preset)}
+                                        className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                                            activePreset === preset.role 
+                                                ? 'bg-white/25 border-lime-400 text-white shadow-xs' 
+                                                : 'bg-white/10 hover:bg-white/15 border-white/15 text-white/80'
+                                        }`}
+                                    >
+                                        {preset.label}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                     </div>
 
                     {/* FROSTED GLASS LOGIN CARD (CHÍNH GIỮA THEO ĐÚNG HÌNH MẪU) */}
@@ -239,7 +245,7 @@ export default function LoginPage() {
                                 </button>
                             </div>
 
-                            {/* SIGN IN BUTTON (XANH LÁ CÂY ĐẶC TRƯNG NHƯ ẢNH MẪU) */}
+                            {/* ĐĂNG NHẬP BUTTON */}
                             <button
                                 type="submit"
                                 disabled={loading}
@@ -248,52 +254,37 @@ export default function LoginPage() {
                                 {loading ? (
                                     <div className="flex items-center gap-2">
                                         <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                        <span>SIGNING IN...</span>
+                                        <span>Đang đăng nhập...</span>
                                     </div>
                                 ) : (
-                                    <span>SIGN IN</span>
+                                    <span>Đăng nhập</span>
                                 )}
                             </button>
 
-                            {/* FORGOT PASSWORD */}
+                            {/* HỖ TRỢ QUÊN MẬT KHẨU */}
                             <div className="text-center pt-1">
                                 <Link 
-                                    href="/user/new" 
-                                    className="text-xs text-white/60 hover:text-white transition cursor-pointer"
+                                    href="/user/faq" 
+                                    className="text-xs text-white/70 hover:text-white transition cursor-pointer"
                                 >
-                                    Forgot password?
+                                    Cần hỗ trợ đăng nhập? Liên hệ CSKH
                                 </Link>
                             </div>
-
-                            {/* SIGN IN WITH GOOGLE (NÚT GOOGLE NHƯ ẢNH MẪU) */}
-                            <button
-                                type="button"
-                                onClick={() => handleApplyPreset(PRESET_ACCOUNTS[0])}
-                                className="w-full py-3 px-4 rounded-2xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/20 text-white font-bold text-xs flex items-center justify-center gap-2.5 transition cursor-pointer"
-                            >
-                                <svg className="w-4 h-4" viewBox="0 0 24 24">
-                                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-                                </svg>
-                                <span>SIGN IN WITH GOOGLE</span>
-                            </button>
                         </form>
 
                         {/* SIGN UP REDIRECT */}
                         <div className="text-center text-xs text-white/70 pt-2">
-                            Don&apos;t have an account?{' '}
+                            Chưa có tài khoản?{' '}
                             <Link href="/register" className="text-lime-400 font-bold hover:underline cursor-pointer">
-                                Sign up
+                                Đăng ký ngay
                             </Link>
                         </div>
                     </div>
 
                     {/* BOTTOM INFO BAR */}
-                    <div className="relative z-10 text-center text-[11px] text-white/50 pt-2 flex items-center justify-center gap-2">
+                    <div className="relative z-10 text-center text-[11px] text-white/60 pt-2 flex items-center justify-center gap-2">
                         <ShieldCheck size={13} className="text-lime-400/80" />
-                        <span>SLA Ready • AES-256 JWT Encryption</span>
+                        <span>LotusCare • Xác thực JWT an toàn</span>
                     </div>
                 </div>
             </div>

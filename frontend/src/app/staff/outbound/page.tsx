@@ -68,19 +68,19 @@ export default function OutboundMonitorPage() {
     const handleRetry = async (msg: OutboundMessage) => {
         setRetryingId(msg.id);
         try {
-            const res = await fetch(`${API_URL}/staff/tickets/${msg.ticketId}/reply`, {
+            const res = await fetch(`${API_URL}/staff/messages/${msg.id}/retry`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
-                body: JSON.stringify({
-                    message: msg.content,
-                    retryMessageId: msg.id
-                })
             });
             if (res.ok) {
                 await fetchMessages(true);
+            } else {
+                const err = await res.json().catch(() => null);
+                alert(err?.error || 'Không thể gửi lại tin nhắn.');
             }
         } catch (err) {
             console.error('Lỗi thử lại gửi tin:', err);
+            alert('Lỗi kết nối khi thử lại gửi tin nhắn.');
         } finally {
             setRetryingId(null);
         }

@@ -1,7 +1,7 @@
 "use client";
 import { API_BASE } from '@/utils/api';
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type ChatLine = {
     role: "Bạn" | "Gemini";
@@ -14,12 +14,13 @@ interface GeminiLiveVoiceProps {
 }
 
 const BACKEND_URL = API_BASE;
+const VOICE_ENABLED = process.env.NEXT_PUBLIC_ENABLE_GEMINI_VOICE === "true";
 
 const SUPPORT_TOOLS = [{
     functionDeclarations: [{
         name: "searchCustomerSupport",
         description:
-            "Tra cứu chính sách, FAQ và hướng dẫn hỗ trợ khách hàng trong kho tri thức VKU Support. Bắt buộc dùng trước khi trả lời câu hỏi về đổi trả, hoàn tiền, SLA, ticket hoặc quy trình hỗ trợ.",
+            "Tra cứu chính sách, FAQ và hướng dẫn hỗ trợ khách hàng trong kho tri thức LotusCare. Bắt buộc dùng trước khi trả lời câu hỏi về đổi trả, hoàn tiền, SLA, ticket hoặc quy trình hỗ trợ.",
         parameters: {
             type: "OBJECT",
             properties: {
@@ -82,10 +83,10 @@ function pcm24kToFloat32(base64: string): Float32Array {
     return samples;
 }
 
-export default function GeminiLiveVoice({ conversationId, customerId = 1 }: GeminiLiveVoiceProps) {
+export default function GeminiLiveVoice({ conversationId, customerId }: GeminiLiveVoiceProps) {
     const [connected, setConnected] = useState(false);
     const [connecting, setConnecting] = useState(false);
-    const [status, setStatus] = useState("Chưa kết nối");
+    const [status, setStatus] = useState("Tạm tắt — Backend chưa hỗ trợ token Voice");
     const [messages, setMessages] = useState<ChatLine[]>([]);
     const [error, setError] = useState("");
 
@@ -125,8 +126,19 @@ export default function GeminiLiveVoice({ conversationId, customerId = 1 }: Gemi
         setStatus("Đã ngắt kết nối");
     };
 
+    useEffect(() => {
+        return () => {
+            stop();
+        };
+    }, []);
+
     const start = async () => {
         if (connecting || connected) return;
+        if (!VOICE_ENABLED) {
+            setError("Tính năng gọi thoại Gemini Live đang tạm tắt vì Backend chưa kích hoạt /api/chat/gemini-token và /api/chat/voice-message.");
+            setStatus("Chưa khả dụng");
+            return;
+        }
 
         setError("");
         setConnecting(true);
@@ -239,7 +251,7 @@ export default function GeminiLiveVoice({ conversationId, customerId = 1 }: Gemi
                         const question = String(functionCall.args?.question || "").trim();
                         if (!question) continue;
 
-                        setStatus("Đang tra cứu tài liệu VKU Support...");
+                        setStatus("Đang tra cứu tài liệu LotusCare...");
                         try {
                             // Trong hàm socket.onmessage -> phần xử lý functionCalls (searchCustomerSupport)
                             const ragResponse = await fetch(`${BACKEND_URL}/api/chat/voice-message`, {
@@ -376,10 +388,10 @@ export default function GeminiLiveVoice({ conversationId, customerId = 1 }: Gemi
                 {!connected ? (
                     <button
                         onClick={start}
-                        disabled={connecting}
-                        className="rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-xs font-bold text-white transition disabled:opacity-50 cursor-pointer"
+                        disabled={connecting || !VOICE_ENABLED}
+                        className="rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-xs font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
-                        {connecting ? "Đang kết nối..." : "Bắt đầu hội thoại Voice"}
+                        {!VOICE_ENABLED ? "Tạm bảo trì" : connecting ? "Đang kết nối..." : "Bắt đầu hội thoại Voice"}
                     </button>
                 ) : (
                     <button

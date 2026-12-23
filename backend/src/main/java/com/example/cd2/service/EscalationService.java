@@ -3,15 +3,23 @@ package com.example.cd2.service;
 import com.example.cd2.entity.*;
 import com.example.cd2.enums.*;
 import com.example.cd2.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @Service
 public class EscalationService {
+
+    private static final Logger log = LoggerFactory.getLogger(EscalationService.class);
+    // Khớp từ "kiện" theo nghĩa pháp lý, tránh false-positive với "phụ kiện", "linh kiện", "kiện hàng", "điều kiện"
+    private static final Pattern LEGAL_SUIT_PATTERN = Pattern.compile(
+            "(?iu)(?<!phụ\\s)(?<!linh\\s)(?<!điều\\s)(?<!diện\\s)\\bkiện\\b(?!\\s*hàng)");
 
     @Autowired
     private TicketRepository ticketRepository;
@@ -36,19 +44,18 @@ public class EscalationService {
         // 1 & 2. Lấy thông tin Ticket và lịch sử hội thoại
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy Ticket với ID: " + ticketId));
-        
+
         List<Message> historyMessages = messageRepository.findByTicketIdOrderByCreatedAtAsc(ticketId);
-        
-        // Lấy customer thông qua đối tượng ticket.getCustomer()
         Customer customer = ticket.getCustomer();
 
         // 3. Quét từ khóa nguy hiểm
         int keywordScore = scanDangerousKeywords(newContent);
+        boolean hasLegalRisk = isLegalRisk(newContent);
 
         // 4. Sentiment Analysis
         int sentimentScore = analyzeSentiment(newContent);
 
-        // 5. Đếm số lần lặp
+        // 5. Đếm số lần lặp nội dung tương tự trong lịch sử
         int repetitionCount = countRepetitions(historyMessages, newContent);
 
         // 6. Kiểm tra VIP
@@ -58,41 +65,38 @@ public class EscalationService {
         // 7. Che dữ liệu nhạy cảm
         String maskedContent = maskSensitiveData(newContent);
 
-        // 8 & 9. Tính risk_score
-        int riskScore = Math.min(100, keywordScore + sentimentScore + (repetitionCount * 5) + vipBonus);
+        // 8 & 9. Tính risk_score (không hạ thấp điểm rủi ro lịch sử cao hơn)
+        int computedScore = Math.min(100, keywordScore + sentimentScore + (repetitionCount * 5) + vipBonus);
+        int previousScore = ticket.getRiskScore() != null ? ticket.getRiskScore() : 0;
+        int riskScore = Math.max(previousScore, computedScore);
         ticket.setRiskScore(riskScore);
 
         // 10. Switch mức độ rủi ro
         String riskLevelStr;
-        if (riskScore > 70) {
+        if (riskScore >= 70) {
             riskLevelStr = "HIGH";
             ticket.setStatus(TicketStatus.ESCALATED);
             ticket.setNeedHumanReview(true);
             ticket.setAiLocked(true);
 
-            Staff recipient = selectEscalationRecipient();
+            Staff recipient = selectEscalationRecipient(hasLegalRisk);
             String aiSummary = generateAiSummary(ticket, maskedContent);
 
             sendStaffNotification(recipient, ticket, aiSummary, riskScore);
             sendCustomerReassurance(customer);
 
-            // Lưu Escalation Event
-            try {
-                EscalationEvent event = new EscalationEvent();
-                event.setTicket(ticket);
-                event.setRiskScore(riskScore);
-                event.setRiskLevel(RiskLevel.HIGH);
-                event.setTriggerType("RISK");
-                event.setReason("Phát hiện rủi ro cao (Score: " + riskScore + ")");
-                event.setAiSummary(aiSummary);
-                if (recipient != null) {
-                    event.setNotifiedStaff(recipient);
-                }
-                event.setAcknowledged(false);
-                escalationEventRepository.save(event);
-            } catch (Exception e) {
-                System.err.println("Không thể lưu EscalationEvent: " + e.getMessage());
+            EscalationEvent event = new EscalationEvent();
+            event.setTicket(ticket);
+            event.setRiskScore(riskScore);
+            event.setRiskLevel(RiskLevel.HIGH);
+            event.setTriggerType(hasLegalRisk ? "LEGAL_RISK" : "RISK");
+            event.setReason("Phát hiện rủi ro cao (Score: " + riskScore + ")");
+            event.setAiSummary(aiSummary);
+            if (recipient != null) {
+                event.setNotifiedStaff(recipient);
             }
+            event.setAcknowledged(false);
+            escalationEventRepository.save(event);
 
         } else if (riskScore >= 40) {
             riskLevelStr = "MEDIUM";
@@ -104,30 +108,39 @@ public class EscalationService {
         ticketRepository.save(ticket);
 
         // 16. Ghi audit log
-        try {
-            AuditLog auditLog = new AuditLog();
-            auditLog.setWorkflow("L06_Escalation");
-            auditLog.setEntityType("Ticket");
-            auditLog.setEntityId(ticket.getId());
-            auditLog.setAction("ESCALATE_TICKET");
-            auditLog.setActor("SYSTEM");
-            auditLog.setDetail(Map.of(
-                    "riskScore", riskScore,
-                    "riskLevel", riskLevelStr
-            ));
-            auditLogRepository.save(auditLog);
-        } catch (Exception e) {
-            System.err.println("Không thể lưu AuditLog: " + e.getMessage());
-        }
+        AuditLog auditLog = new AuditLog();
+        auditLog.setWorkflow("L06_Escalation");
+        auditLog.setEntityType("ticket");
+        auditLog.setEntityId(ticket.getId());
+        auditLog.setAction("ESCALATE_TICKET");
+        auditLog.setActor("SYSTEM");
+        auditLog.setDetail(Map.of(
+                "riskScore", riskScore,
+                "computedScore", computedScore,
+                "riskLevel", riskLevelStr,
+                "legalRisk", hasLegalRisk
+        ));
+        auditLogRepository.save(auditLog);
 
         return "Đã xử lý luồng Escalation thành công. Mức độ rủi ro: " + riskLevelStr + " (Điểm: " + riskScore + ")";
     }
 
+    private boolean isLegalRisk(String content) {
+        if (content == null || content.isBlank()) return false;
+        String lower = content.toLowerCase();
+        return LEGAL_SUIT_PATTERN.matcher(lower).find()
+                || lower.contains("khởi kiện")
+                || lower.contains("luật sư")
+                || lower.contains("công an")
+                || lower.contains("tố cáo")
+                || lower.contains("báo chí");
+    }
+
     private int scanDangerousKeywords(String content) {
-        if (content == null) return 0;
+        if (content == null || content.isBlank()) return 0;
         String lower = content.toLowerCase();
         int score = 0;
-        if (lower.contains("kiện")) score += 30;
+        if (LEGAL_SUIT_PATTERN.matcher(lower).find() || lower.contains("khởi kiện") || lower.contains("luật sư")) score += 30;
         if (lower.contains("báo chí")) score += 35;
         if (lower.contains("công an")) score += 40;
         if (lower.contains("lừa đảo")) score += 35;
@@ -138,36 +151,47 @@ public class EscalationService {
     private int analyzeSentiment(String content) {
         if (content == null) return 0;
         String lower = content.toLowerCase();
-        if (lower.contains("tồi tệ") || lower.contains("khốn") || lower.contains("chó") || lower.contains("đồ ngu")) return 25;
+        if (lower.contains("tồi tệ") || lower.contains("khốn") || lower.contains("đồ ngu") || lower.contains("lừa đảo")) return 25;
         if (lower.contains("bực mình") || lower.contains("quá đáng")) return 15;
         return 5;
     }
 
     private int countRepetitions(List<Message> history, String newContent) {
-        if (history == null || history.isEmpty()) return 0;
-        return history.size() > 2 ? 1 : 0;
+        if (history == null || history.isEmpty() || newContent == null || newContent.isBlank()) return 0;
+        String target = newContent.trim().toLowerCase().replaceAll("\\s+", " ");
+        int matches = 0;
+        for (Message m : history) {
+            if (m.getSenderType() != SenderType.CUSTOMER || m.getContentOriginal() == null) continue;
+            String prev = m.getContentOriginal().trim().toLowerCase().replaceAll("\\s+", " ");
+            if (prev.equals(target) || (target.length() >= 15 && prev.contains(target))) {
+                matches++;
+            }
+        }
+        return matches;
     }
 
     private String maskSensitiveData(String content) {
         if (content == null) return "";
-        String masked = content.replaceAll("\\b\\d{12}\\b", "[REDACTED_CCCD]");
+        String masked = content.replaceAll("(?<!\\d)\\d{12}(?!\\d)", "[REDACTED_CCCD]");
+        masked = masked.replaceAll("(?<!\\d)\\d{9}(?!\\d)", "[REDACTED_CMND]");
         masked = masked.replaceAll("\\b\\d{4}[-\\s]?\\d{4}[-\\s]?\\d{4}[-\\s]?\\d{4}\\b", "[REDACTED_CARD]");
+        masked = masked.replaceAll("(?<!\\d)(0|\\+84)\\d{9,10}(?!\\d)", "[REDACTED_PHONE]");
+        masked = masked.replaceAll("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}", "[REDACTED_EMAIL]");
         return masked;
     }
 
-    private Staff selectEscalationRecipient() {
-        try {
-            List<Staff> teamLeads = staffRepository.findByRoleAndActiveTrueOrderByCurrentLoadAsc(StaffRole.TEAM_LEAD);
-            if (!teamLeads.isEmpty()) return teamLeads.get(0);
-        } catch (Exception ignored) {}
+    private Staff selectEscalationRecipient(boolean hasLegalRisk) {
+        if (hasLegalRisk) {
+            List<Staff> legalStaff = staffRepository.findByRoleAndActiveTrueOrderByCurrentLoadAsc(StaffRole.LEGAL);
+            if (!legalStaff.isEmpty()) return legalStaff.get(0);
+        }
+        List<Staff> teamLeads = staffRepository.findByRoleAndActiveTrueOrderByCurrentLoadAsc(StaffRole.TEAM_LEAD);
+        if (!teamLeads.isEmpty()) return teamLeads.get(0);
 
-        try {
-            List<Staff> agents = staffRepository.findByRoleAndActiveTrueOrderByCurrentLoadAsc(StaffRole.AGENT);
-            if (!agents.isEmpty()) return agents.get(0);
-        } catch (Exception ignored) {}
+        List<Staff> agents = staffRepository.findByRoleAndActiveTrueOrderByCurrentLoadAsc(StaffRole.AGENT);
+        if (!agents.isEmpty()) return agents.get(0);
 
-        List<Staff> allStaff = staffRepository.findAll();
-        return allStaff.isEmpty() ? null : allStaff.get(0);
+        return staffRepository.findFirstByActiveTrueOrderByCurrentLoadAsc().orElse(null);
     }
 
     private String generateAiSummary(Ticket ticket, String latestMsg) {
@@ -175,10 +199,11 @@ public class EscalationService {
     }
 
     private void sendStaffNotification(Staff staff, Ticket ticket, String summary, int riskScore) {
-        System.out.println("[NOTIFICATION] Gửi cảnh báo rủi ro cao tới nhân viên.");
+        log.info("[L06] Cảnh báo rủi ro cao (score={}) ticket={} tới nhân viên={}",
+                riskScore, ticket.getTicketCode(), staff != null ? staff.getEmail() : "N/A");
     }
 
     private void sendCustomerReassurance(Customer customer) {
-        System.out.println("[REASSURANCE] Gửi tin nhắn trấn an khách hàng.");
+        log.info("[L06] Đánh dấu gửi trấn an tới khách hàng={}", customer != null ? customer.getId() : "N/A");
     }
 }

@@ -3,12 +3,15 @@ package com.example.cd2.service;
 import com.example.cd2.dto.MeResponse;
 import com.example.cd2.dto.StaffCreateRequest;
 import com.example.cd2.entity.Department;
+import com.example.cd2.entity.SlaRule;
 import com.example.cd2.entity.Staff;
 import com.example.cd2.entity.UserAccount;
 import com.example.cd2.enums.AccountRole;
+import com.example.cd2.enums.Priority;
 import com.example.cd2.enums.StaffRole;
 import com.example.cd2.exception.ApiException;
 import com.example.cd2.repository.DepartmentRepository;
+import com.example.cd2.repository.SlaRuleRepository;
 import com.example.cd2.repository.StaffRepository;
 import com.example.cd2.repository.TicketRepository;
 import com.example.cd2.repository.UserAccountRepository;
@@ -29,6 +32,7 @@ public class AdminService {
     private final UserAccountRepository accounts;
     private final DepartmentRepository departments;
     private final TicketRepository tickets;
+    private final SlaRuleRepository slaRules;
     private final PasswordEncoder encoder;
     private final AuthService authService;
 
@@ -37,12 +41,14 @@ public class AdminService {
             UserAccountRepository accounts,
             DepartmentRepository departments,
             TicketRepository tickets,
+            SlaRuleRepository slaRules,
             PasswordEncoder encoder,
             AuthService authService) {
         this.staffRepo = staffRepo;
         this.accounts = accounts;
         this.departments = departments;
         this.tickets = tickets;
+        this.slaRules = slaRules;
         this.encoder = encoder;
         this.authService = authService;
     }
@@ -235,5 +241,78 @@ public class AdminService {
         res.put("departmentsCount", departments.count());
         res.put("totalTickets", tickets.count());
         return res;
+    }
+
+    // ==========================================
+    // 7. SLA RULES CRUD
+    // ==========================================
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getSlaRules() {
+        return slaRules.findAll().stream()
+                .sorted(Comparator.comparing(r -> r.getPriority().name() + ":" + r.getCategory()))
+                .map(this::toSlaRuleMap)
+                .toList();
+    }
+
+    public Map<String, Object> createSlaRule(Map<String, Object> body) {
+        Priority priority = Priority.valueOf(String.valueOf(body.getOrDefault("priority", "P3")).trim().toUpperCase(Locale.ROOT));
+        String category = String.valueOf(body.getOrDefault("category", "DEFAULT")).trim().toUpperCase(Locale.ROOT);
+        if (category.isEmpty()) category = "DEFAULT";
+        if (slaRules.findByPriorityAndCategory(priority, category).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Quy tắc SLA đã tồn tại cho " + priority + " / " + category);
+        }
+        int firstResp = parsePositiveMinutes(body.get("firstResponseMinutes"), "firstResponseMinutes");
+        int resolution = parsePositiveMinutes(body.get("resolutionMinutes"), "resolutionMinutes");
+        if (resolution < firstResp) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thời gian giải quyết phải >= thời gian phản hồi đầu");
+        }
+        SlaRule r = new SlaRule();
+        r.setPriority(priority);
+        r.setCategory(category);
+        r.setFirstResponseMinutes(firstResp);
+        r.setResolutionMinutes(resolution);
+        return toSlaRuleMap(slaRules.save(r));
+    }
+
+    public Map<String, Object> updateSlaRule(Long id, Map<String, Object> body) {
+        SlaRule r = slaRules.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy quy tắc SLA #" + id));
+        if (body.get("firstResponseMinutes") != null) {
+            r.setFirstResponseMinutes(parsePositiveMinutes(body.get("firstResponseMinutes"), "firstResponseMinutes"));
+        }
+        if (body.get("resolutionMinutes") != null) {
+            r.setResolutionMinutes(parsePositiveMinutes(body.get("resolutionMinutes"), "resolutionMinutes"));
+        }
+        if (r.getResolutionMinutes() < r.getFirstResponseMinutes()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thời gian giải quyết phải >= thời gian phản hồi đầu");
+        }
+        return toSlaRuleMap(slaRules.save(r));
+    }
+
+    public void deleteSlaRule(Long id) {
+        if (!slaRules.existsById(id)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy quy tắc SLA #" + id);
+        }
+        slaRules.deleteById(id);
+    }
+
+    private int parsePositiveMinutes(Object raw, String field) {
+        if (raw == null) throw new ApiException(HttpStatus.BAD_REQUEST, "Thiếu " + field);
+        int val = Integer.parseInt(raw.toString().trim());
+        if (val <= 0 || val > 43200) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, field + " phải từ 1 đến 43200 phút");
+        }
+        return val;
+    }
+
+    private Map<String, Object> toSlaRuleMap(SlaRule r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", r.getId());
+        m.put("priority", r.getPriority().name());
+        m.put("category", r.getCategory());
+        m.put("firstResponseMinutes", r.getFirstResponseMinutes());
+        m.put("resolutionMinutes", r.getResolutionMinutes());
+        m.put("updatedAt", r.getUpdatedAt() != null ? r.getUpdatedAt().toString() : null);
+        return m;
     }
 }
