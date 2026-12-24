@@ -143,11 +143,11 @@ public class FraudDetectionService {
     public List<Map<String, Object>> listSignals(Long customerId, Long refundId) {
         List<FraudSignal> list;
         if (refundId != null) {
-            list = fraudSignalRepo.findByRefundIdOrderByCreatedAtDescIdDesc(refundId);
+            list = fraudSignalRepo.findByRefundIdOrderByIdDesc(refundId);
         } else if (customerId != null) {
-            list = fraudSignalRepo.findByCustomerIdOrderByCreatedAtDescIdDesc(customerId);
+            list = fraudSignalRepo.findByCustomerIdOrderByIdDesc(customerId);
         } else {
-            list = fraudSignalRepo.findAllByOrderByCreatedAtDescIdDesc();
+            list = fraudSignalRepo.findAllByOrderByIdDesc();
         }
         return list.stream().map(this::toDto).toList();
     }

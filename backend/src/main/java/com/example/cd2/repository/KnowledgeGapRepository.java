@@ -16,4 +16,6 @@ public interface KnowledgeGapRepository extends JpaRepository<KnowledgeGap, Long
     List<KnowledgeGap> findTop200ByStatusOrderByCreatedAtAsc(GapStatus status);
 
     List<KnowledgeGap> findAllByOrderByCreatedAtDesc();
+
+    List<KnowledgeGap> findAllByOrderByIdDesc();
 }

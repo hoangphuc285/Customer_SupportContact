@@ -28,6 +28,14 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     List<Notification> findByEventTypeOrderByCreatedAtDesc(NotificationEventType eventType);
 
+    List<Notification> findAllByOrderByIdDesc();
+
+    List<Notification> findByStatusAndEventTypeOrderByIdDesc(NotificationStatus status, NotificationEventType eventType);
+
+    List<Notification> findByStatusOrderByIdDesc(NotificationStatus status);
+
+    List<Notification> findByEventTypeOrderByIdDesc(NotificationEventType eventType);
+
     long countByCustomerIdAndIsReadFalse(Long customerId);
 
     long countByStatus(NotificationStatus status);

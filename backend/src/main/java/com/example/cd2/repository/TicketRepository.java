@@ -28,7 +28,17 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     List<Ticket> findAllByOrderByCreatedAtDesc();
 
+    List<Ticket> findAllByOrderByIdDesc();
+
+    List<Ticket> findByAssigneeIdOrderByIdDesc(Long assigneeId);
+
+    List<Ticket> findByStatusInOrderByIdDesc(Collection<TicketStatus> statuses);
+
+    List<Ticket> findByCustomerIdOrderByIdDesc(Long customerId);
+
     List<Ticket> findByNeedHumanReviewTrueOrderByCreatedAtDesc();
+
+    List<Ticket> findByNeedHumanReviewTrueOrderByIdDesc();
 
     // L16: ticket đến hạn gửi khảo sát CSAT
     @Query("SELECT t FROM Ticket t WHERE t.csatDueAt IS NOT NULL AND t.csatDueAt <= :now " +

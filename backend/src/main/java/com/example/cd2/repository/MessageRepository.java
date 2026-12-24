@@ -22,5 +22,7 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     List<Message> findPendingDelivery(@Param("statuses") List<DeliveryStatus> statuses, @Param("maxAttempts") int maxAttempts);
 
     List<Message> findTop100BySenderTypeInOrderByCreatedAtDesc(List<SenderType> senderTypes);
+
+    List<Message> findTop100BySenderTypeInOrderByIdDesc(List<SenderType> senderTypes);
 }
 

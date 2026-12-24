@@ -995,14 +995,14 @@ public class PortalService {
 
     // ---- Nhan vien ----
     public List<TicketDto> openTickets(AccountPrincipal p) {
-        return tickets.findByStatusInOrderByCreatedAtDesc(
+        return tickets.findByStatusInOrderByIdDesc(
                 List.of(TicketStatus.NEW, TicketStatus.OPEN, TicketStatus.PENDING_CUSTOMER,
                         TicketStatus.PENDING_APPROVAL, TicketStatus.ESCALATED))
                 .stream().filter(t -> canViewTicket(t, p)).map(this::toDto).toList();
     }
 
     public List<TicketDto> assignedTo(Long staffId) {
-        return tickets.findByAssigneeIdOrderByCreatedAtDesc(staffId).stream().map(this::toDto).toList();
+        return tickets.findByAssigneeIdOrderByIdDesc(staffId).stream().map(this::toDto).toList();
     }
 
     private OrderDto toOrderDto(CustomerOrder o) {
@@ -1078,7 +1078,7 @@ public class PortalService {
     }
 
     public List<TicketDto> getAllStaffTickets(String channel, String intent, String priority, Boolean needHumanReview, AccountPrincipal principal) {
-        List<Ticket> list = tickets.findAllByOrderByCreatedAtDesc();
+        List<Ticket> list = tickets.findAllByOrderByIdDesc();
         return list.stream()
                 .filter(t -> canViewTicket(t, principal))
                 .filter(t -> {
@@ -1464,7 +1464,7 @@ public class PortalService {
             if (s != null) return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
             return "ACCOUNTING".equalsIgnoreCase(principal.getDepartmentCode());
         }).toList();
-        List<Ticket> pendingTickets = tickets.findByNeedHumanReviewTrueOrderByCreatedAtDesc().stream()
+        List<Ticket> pendingTickets = tickets.findByNeedHumanReviewTrueOrderByIdDesc().stream()
                 .filter(t -> {
                     if (isUnrestricted(principal)) return true;
                     if (principal == null) return false;
@@ -1691,7 +1691,7 @@ public class PortalService {
     }
 
     public List<Map<String, Object>> getAllStaffWarranties(AccountPrincipal principal) {
-        return warrantyCases.findAllByOrderByCreatedAtDesc().stream()
+        return warrantyCases.findAllByOrderByIdDesc().stream()
                 .filter(w -> {
                     if (isUnrestricted(principal)) return true;
                     if (principal == null) return false;
@@ -1860,7 +1860,7 @@ public class PortalService {
 
     // Quản lý KB (L04)
     public List<Map<String, Object>> getAllKbDocuments() {
-        return kbDocuments.findAllByOrderByUpdatedAtDesc().stream().map(d -> {
+        return kbDocuments.findAllByOrderByIdDesc().stream().map(d -> {
             Map<String, Object> m = new HashMap<>();
             m.put("id", d.getId());
             m.put("sourceKey", d.getSourceKey());

@@ -11,4 +11,8 @@ public interface FaqDraftRepository extends JpaRepository<FaqDraft, Long> {
     List<FaqDraft> findByStatusOrderByCreatedAtDesc(FaqDraftStatus status);
 
     List<FaqDraft> findAllByOrderByCreatedAtDesc();
+
+    List<FaqDraft> findByStatusOrderByIdDesc(FaqDraftStatus status);
+
+    List<FaqDraft> findAllByOrderByIdDesc();
 }

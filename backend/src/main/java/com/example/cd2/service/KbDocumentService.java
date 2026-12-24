@@ -73,8 +73,8 @@ public class KbDocumentService {
     @Transactional(readOnly = true)
     public List<KbDocumentResponse> list(KbStatus status) {
         List<KbDocument> list = status == null
-                ? docs.findAllByOrderByUpdatedAtDesc()
-                : docs.findByStatusOrderByUpdatedAtDesc(status);
+                ? docs.findAllByOrderByIdDesc()
+                : docs.findByStatusOrderByIdDesc(status);
         return list.stream().map(KbDocumentResponse::from).toList();
     }
 

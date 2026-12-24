@@ -53,7 +53,7 @@ public class OutboundDispatcherService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getOutboundOverview() {
-        List<Message> msgs = messageRepository.findTop100BySenderTypeInOrderByCreatedAtDesc(
+        List<Message> msgs = messageRepository.findTop100BySenderTypeInOrderByIdDesc(
                 List.of(SenderType.STAFF, SenderType.AI));
         return msgs.stream().map(this::toOutboundMap).collect(Collectors.toList());
     }

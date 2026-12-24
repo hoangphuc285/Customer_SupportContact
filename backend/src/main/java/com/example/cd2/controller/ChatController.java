@@ -191,13 +191,13 @@ public class ChatController {
         List<Ticket> list;
         if (isStaff(p)) {
             if (customerId != null) {
-                list = ticketRepo.findByCustomerIdOrderByCreatedAtDesc(customerId);
+                list = ticketRepo.findByCustomerIdOrderByIdDesc(customerId);
             } else if (email != null && !email.isBlank()) {
-                list = ticketRepo.findAllByOrderByCreatedAtDesc().stream()
+                list = ticketRepo.findAllByOrderByIdDesc().stream()
                         .filter(t -> t.getCustomer() != null && email.equalsIgnoreCase(t.getCustomer().getEmail()))
                         .toList();
             } else {
-                list = ticketRepo.findAllByOrderByCreatedAtDesc();
+                list = ticketRepo.findAllByOrderByIdDesc();
             }
         } else {
             if (p.getCustomerId() == null) return List.of();
