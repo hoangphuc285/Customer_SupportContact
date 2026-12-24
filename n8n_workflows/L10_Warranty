@@ -2,6 +2,278 @@
   "nodes": [
     {
       "parameters": {
+        "content": "### Chú thích màu (chung mọi luồng)\n🟦 **Xanh dương:** Tiếp nhận / Trigger  |  🟪 **Tím:** Tra cứu DB, xử lý & điều kiện  |  🟩 **Xanh lá:** AI / Gemini / RAG\n🟧 **Cam:** Chờ duyệt / Chờ khách / Giao nhân viên (`Wait`, `L14`)  |  🟨 **Vàng:** Gửi thông báo, hoàn tất & báo cáo  |  🟥 **Đỏ:** Lỗi, từ chối, gian lận & leo thang (`L00`, `L06`, `L20`)",
+        "height": 130,
+        "width": 780,
+        "color": 7
+      },
+      "id": "c4bfec39-743e-532e-bab1-b5f4d5cdc98b",
+      "name": "Sticky Note - Chú thích màu",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -3056,
+        -359
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Tiếp nhận & Kích hoạt",
+        "height": 946,
+        "width": 228,
+        "color": 5
+      },
+      "id": "60f2f6fe-b529-5eb7-8b8f-f59ce9aa746d",
+      "name": "Sticky Note - 1. Tiếp nhận & Kích hoạt",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -3056,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Xử lý, Tra cứu & Kiểm tra",
+        "height": 946,
+        "width": 200,
+        "color": 6
+      },
+      "id": "308b6751-0047-54e8-83cd-352722189d40",
+      "name": "Sticky Note - 2. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2816,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Xử lý AI / RAG",
+        "height": 946,
+        "width": 222,
+        "color": 4
+      },
+      "id": "ab761acb-c29e-5d57-9757-6aaeca9825b2",
+      "name": "Sticky Note - 3. Xử lý AI / RAG",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2616,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Xử lý, Tra cứu & Kiểm tra",
+        "height": 946,
+        "width": 224,
+        "color": 6
+      },
+      "id": "f4eb41e5-1e40-558a-a78d-ee725b1e2399",
+      "name": "Sticky Note - 4. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2370,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 5. Chờ xác nhận & Điều phối",
+        "height": 946,
+        "width": 424,
+        "color": 2
+      },
+      "id": "2b702a04-0303-526a-93fb-74e197ab01e1",
+      "name": "Sticky Note - 5. Chờ xác nhận & Điều phối",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2122,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 6. Xử lý, Tra cứu & Kiểm tra",
+        "height": 946,
+        "width": 1312,
+        "color": 6
+      },
+      "id": "7a63301a-2ad0-5475-a024-85c8ed5ee14c",
+      "name": "Sticky Note - 6. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1674,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 7. Xử lý AI / RAG",
+        "height": 946,
+        "width": 246,
+        "color": 4
+      },
+      "id": "09dc6972-7840-5a7b-932d-1426f9a5247b",
+      "name": "Sticky Note - 7. Xử lý AI / RAG",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -338,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 8. Xử lý, Tra cứu & Kiểm tra",
+        "height": 946,
+        "width": 542,
+        "color": 6
+      },
+      "id": "eab6de5e-adce-5b80-95d7-54fc27eae8ef",
+      "name": "Sticky Note - 8. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 9. Cảnh báo, Gian lận & Xử lý lỗi",
+        "height": 946,
+        "width": 238,
+        "color": 3
+      },
+      "id": "468e6389-160e-5c93-9c34-26a1bd842180",
+      "name": "Sticky Note - 9. Cảnh báo, Gian lận & Xử lý lỗi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        566,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 10. Thông báo & Hoàn tất",
+        "height": 946,
+        "width": 262,
+        "color": 1
+      },
+      "id": "8e498dcf-9a6a-5738-a002-f23b8e9ae408",
+      "name": "Sticky Note - 10. Thông báo & Hoàn tất",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1008,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 11. Xử lý, Tra cứu & Kiểm tra",
+        "height": 946,
+        "width": 216,
+        "color": 6
+      },
+      "id": "4212b9a5-d79a-5ae6-b720-66082bc948ae",
+      "name": "Sticky Note - 11. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1294,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 12. Thông báo & Hoàn tất",
+        "height": 946,
+        "width": 216,
+        "color": 1
+      },
+      "id": "873fcf79-7bae-5708-980b-ceacbf0eae7f",
+      "name": "Sticky Note - 12. Thông báo & Hoàn tất",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1534,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 13. Chờ xác nhận & Điều phối",
+        "height": 946,
+        "width": 456,
+        "color": 2
+      },
+      "id": "8e7318e9-3ea2-5471-84db-ff21e181bdb6",
+      "name": "Sticky Note - 13. Chờ xác nhận & Điều phối",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1774,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 14. Thông báo & Hoàn tất",
+        "height": 946,
+        "width": 456,
+        "color": 1
+      },
+      "id": "2b15099d-9b51-59c1-8d78-4eca78f894f1",
+      "name": "Sticky Note - 14. Thông báo & Hoàn tất",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2254,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 15. Xử lý, Tra cứu & Kiểm tra",
+        "height": 946,
+        "width": 246,
+        "color": 6
+      },
+      "id": "a4e56fb8-226f-59cb-85e8-3b2e970c51c6",
+      "name": "Sticky Note - 15. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2734,
+        -204
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 16. Thông báo & Hoàn tất",
+        "height": 946,
+        "width": 676,
+        "color": 1
+      },
+      "id": "625f7a43-73be-5c3b-b765-1c55bb8474e9",
+      "name": "Sticky Note - 16. Thông báo & Hoàn tất",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3024,
+        -204
+      ]
+    },
+    {
+      "parameters": {
         "workflowInputs": {
           "values": [
             {
@@ -45,7 +317,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nconst data = item.body || item;\nconst content = data.content_original || data.message || data.text || data.issue_description ;\nreturn [{\n  json: {\n    ticket_id: data.ticket_id || data.id ,\n    customer_id: data.customer_id ,\n    serial_number: data.serial_number || data.serial || \"\",\n    content_original: content,\n    message: content,\n  }\n}];"
+        "jsCode": "const item = $input.first().json;\nconst data = item.body || item;\nconst content = data.content_original || data.message || data.text || data.issue_description || data.issue_desc || \"\";\nreturn [{\n  json: {\n    ticket_id: data.ticket_id || data.id,\n    customer_id: data.customer_id,\n    serial_number: data.serial_number || data.serial || \"\",\n    order_code: data.order_code || \"\",\n    case_code: data.case_code || \"\",\n    preferred_resolution: data.preferred_resolution || data.service_type || \"\",\n    content_original: content,\n    message: content,\n  }\n}];"
       },
       "id": "cadf6e98-fd71-40d6-bbd0-2b395c9247c7",
       "name": "Code - Chuẩn hóa đầu vào Warranty",
@@ -81,7 +353,7 @@
     },
     {
       "parameters": {
-        "text": "={{ $json.content_original || $json.body?.content_original || $json.message || 'Sản phẩm bàn phím cơ serial SN-KB-998877 bị liệt phím' }}",
+        "text": "={{ $json.content_original || $json.body?.content_original || $json.message || $json.body?.issue_desc || 'Khách hàng yêu cầu bảo hành thiết bị' }}",
         "attributes": {
           "attributes": [
             {
@@ -197,7 +469,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT w.id AS warranty_id, w.serial_number, w.start_date, w.end_date, w.status AS warranty_status, w.customer_id AS warranty_customer_id, oi.id AS order_item_id, oi.product_name, oi.warranty_months, o.id AS order_id, o.order_code, o.customer_id AS order_customer_id, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id \nFROM warranties w \nJOIN order_items oi ON w.order_item_id = oi.id \nJOIN orders o ON oi.order_id = o.id \nJOIN customers c ON w.customer_id = c.id \nWHERE w.serial_number = '{{ $json.body?.serial_number || $json.serial_number || $(\"Information Extractor\").first()?.json?.output?.serial_number || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.serial_number || \"\" }}' \n   OR o.order_code = '{{ $json.body?.order_code || $json.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || \"\" }}' \n   OR o.order_code = REPLACE('{{ $json.body?.order_code || $json.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || \"\" }}', '-', '') \nLIMIT 1;",
+        "query": "SELECT w.id AS warranty_id, w.serial_number, w.start_date, w.end_date, w.status AS warranty_status, w.customer_id AS warranty_customer_id, oi.id AS order_item_id, oi.product_name, oi.warranty_months, o.id AS order_id, o.order_code, o.customer_id AS order_customer_id, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id \nFROM warranties w \nJOIN order_items oi ON w.order_item_id = oi.id \nJOIN orders o ON oi.order_id = o.id \nJOIN customers c ON w.customer_id = c.id \nWHERE w.serial_number = '{{ $json.body?.serial_number || $json.serial_number || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.serial_number || $(\"Information Extractor\").first()?.json?.output?.serial_number || \"__NONE__\" }}' \n   OR o.order_code = '{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}' \n   OR o.order_code = REPLACE('{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}', '-', '') \nLIMIT 1;",
         "options": {}
       },
       "id": "797c1d0a-ea2f-4cc1-8ff6-042443633439",
@@ -803,7 +1075,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT w.id AS warranty_id, w.serial_number, w.start_date, w.end_date, w.status AS warranty_status, w.customer_id AS warranty_customer_id, oi.id AS order_item_id, oi.product_name, oi.warranty_months, o.id AS order_id, o.order_code, o.customer_id AS order_customer_id, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id \nFROM warranties w \nJOIN order_items oi ON w.order_item_id = oi.id \nJOIN orders o ON oi.order_id = o.id \nJOIN customers c ON w.customer_id = c.id \nWHERE w.serial_number = '{{ $json.body?.serial_number || $json.serial_number || $(\"Information Extractor\").first()?.json?.output?.serial_number || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.serial_number || \"\" }}' \n   OR o.order_code = '{{ $json.body?.order_code || $json.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || \"\" }}' \n   OR o.order_code = REPLACE('{{ $json.body?.order_code || $json.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || \"\" }}', '-', '') \nLIMIT 1;",
+        "query": "SELECT w.id AS warranty_id, w.serial_number, w.start_date, w.end_date, w.status AS warranty_status, w.customer_id AS warranty_customer_id, oi.id AS order_item_id, oi.product_name, oi.warranty_months, o.id AS order_id, o.order_code, o.customer_id AS order_customer_id, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id \nFROM warranties w \nJOIN order_items oi ON w.order_item_id = oi.id \nJOIN orders o ON oi.order_id = o.id \nJOIN customers c ON w.customer_id = c.id \nWHERE w.serial_number = '{{ $json.body?.serial_number || $json.serial_number || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.serial_number || $(\"Information Extractor\").first()?.json?.output?.serial_number || \"__NONE__\" }}' \n   OR o.order_code = '{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}' \n   OR o.order_code = REPLACE('{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}', '-', '') \nLIMIT 1;",
         "options": {}
       },
       "id": "462884b1-db2d-4629-8b28-40340678d95d",

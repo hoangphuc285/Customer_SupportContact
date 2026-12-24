@@ -2,6 +2,310 @@
   "nodes": [
     {
       "parameters": {
+        "content": "### Chú thích màu (chung mọi luồng)\n🟦 **Xanh dương:** Tiếp nhận / Trigger  |  🟪 **Tím:** Tra cứu DB, xử lý & điều kiện  |  🟩 **Xanh lá:** AI / Gemini / RAG\n🟧 **Cam:** Chờ duyệt / Chờ khách / Giao nhân viên (`Wait`, `L14`)  |  🟨 **Vàng:** Gửi thông báo, hoàn tất & báo cáo  |  🟥 **Đỏ:** Lỗi, từ chối, gian lận & leo thang (`L00`, `L06`, `L20`)",
+        "height": 130,
+        "width": 780,
+        "color": 7
+      },
+      "id": "b37a024b-c580-5109-bbb6-bb92fca6d0c0",
+      "name": "Sticky Note - Chú thích màu",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1952,
+        -1899
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Tiếp nhận & Kích hoạt",
+        "height": 1430,
+        "width": 254,
+        "color": 5
+      },
+      "id": "ba70090c-d85b-59a8-990d-70cd41baeb08",
+      "name": "Sticky Note - 1. Tiếp nhận & Kích hoạt",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1952,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Xử lý, Tra cứu & Kiểm tra",
+        "height": 1430,
+        "width": 200,
+        "color": 6
+      },
+      "id": "d18278c2-91be-5388-98e5-3f04b0ef9c51",
+      "name": "Sticky Note - 2. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2230,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Xử lý AI / RAG",
+        "height": 1430,
+        "width": 214,
+        "color": 4
+      },
+      "id": "08095f21-d53b-56a9-8636-cd3bd3653013",
+      "name": "Sticky Note - 3. Xử lý AI / RAG",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2440,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Xử lý, Tra cứu & Kiểm tra",
+        "height": 1430,
+        "width": 214,
+        "color": 6
+      },
+      "id": "85b34dc1-3f92-5e92-9301-f817d20bb4a7",
+      "name": "Sticky Note - 4. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2678,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 5. Chờ xác nhận & Điều phối",
+        "height": 1430,
+        "width": 412,
+        "color": 2
+      },
+      "id": "faf6f350-d421-5f66-a9ef-06ee139de918",
+      "name": "Sticky Note - 5. Chờ xác nhận & Điều phối",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2904,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 6. Xử lý, Tra cứu & Kiểm tra",
+        "height": 1430,
+        "width": 1210,
+        "color": 6
+      },
+      "id": "6658308d-32d7-5d49-843c-8e16168ba361",
+      "name": "Sticky Note - 6. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3328,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 7. Chờ xác nhận & Điều phối",
+        "height": 1430,
+        "width": 200,
+        "color": 2
+      },
+      "id": "ed35a313-5547-565b-bd54-b13adf3eac72",
+      "name": "Sticky Note - 7. Chờ xác nhận & Điều phối",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4550,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 8. Xử lý AI / RAG",
+        "height": 1430,
+        "width": 232,
+        "color": 4
+      },
+      "id": "00146e43-7940-5a05-bdd0-1066056d17b1",
+      "name": "Sticky Note - 8. Xử lý AI / RAG",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4766,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 9. Chờ xác nhận & Điều phối",
+        "height": 1430,
+        "width": 240,
+        "color": 2
+      },
+      "id": "1adf36ce-7cee-596c-a8c8-432cc5565b9f",
+      "name": "Sticky Note - 9. Chờ xác nhận & Điều phối",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5022,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 10. Cảnh báo, Gian lận & Xử lý lỗi",
+        "height": 1430,
+        "width": 526,
+        "color": 3
+      },
+      "id": "efd99591-f4d4-50b2-87ee-ac8e45792a0d",
+      "name": "Sticky Note - 10. Cảnh báo, Gian lận & Xử lý lỗi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5286,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 11. Xử lý, Tra cứu & Kiểm tra",
+        "height": 1430,
+        "width": 246,
+        "color": 6
+      },
+      "id": "c32c367a-6721-5652-9e26-d09d1ec3a311",
+      "name": "Sticky Note - 11. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5952,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 12. Chờ xác nhận & Điều phối",
+        "height": 1430,
+        "width": 462,
+        "color": 2
+      },
+      "id": "3104d925-5deb-5f9c-be29-b0e29fd59ca3",
+      "name": "Sticky Note - 12. Chờ xác nhận & Điều phối",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        6222,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 13. Xử lý, Tra cứu & Kiểm tra",
+        "height": 1430,
+        "width": 222,
+        "color": 6
+      },
+      "id": "409e6a0e-ca17-5326-a92b-39c39ef6a52f",
+      "name": "Sticky Note - 13. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        6696,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 14. Cảnh báo, Gian lận & Xử lý lỗi",
+        "height": 1430,
+        "width": 216,
+        "color": 3
+      },
+      "id": "87be8287-9f1f-5e75-8c11-cd3a4c392071",
+      "name": "Sticky Note - 14. Cảnh báo, Gian lận & Xử lý lỗi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        6942,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 15. Xử lý, Tra cứu & Kiểm tra",
+        "height": 1430,
+        "width": 456,
+        "color": 6
+      },
+      "id": "2f949d44-9f66-517c-b164-935306f3b1f2",
+      "name": "Sticky Note - 15. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        7182,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 16. Thông báo & Hoàn tất",
+        "height": 1430,
+        "width": 216,
+        "color": 1
+      },
+      "id": "38bf879b-1317-5d8d-ac94-3fbf61067350",
+      "name": "Sticky Note - 16. Thông báo & Hoàn tất",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        7662,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 17. Xử lý, Tra cứu & Kiểm tra",
+        "height": 1430,
+        "width": 216,
+        "color": 6
+      },
+      "id": "ba2de44d-5641-5255-8c5c-2e016e7b4560",
+      "name": "Sticky Note - 17. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        7902,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 18. Thông báo & Hoàn tất",
+        "height": 1430,
+        "width": 246,
+        "color": 1
+      },
+      "id": "d8d6b6e0-2334-5520-afc9-cbf5e19bfa1c",
+      "name": "Sticky Note - 18. Thông báo & Hoàn tất",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        8142,
+        -1744
+      ]
+    },
+    {
+      "parameters": {
         "operation": "executeQuery",
         "query": "INSERT INTO messages (\n  ticket_id, \n  sender_type, \n  channel, \n  content_original, \n  content_translated, \n  language, \n  approved_by_human, \n  created_at, \n  updated_at\n) \nVALUES (\n  {{ $('Code - Xác định cấp phê duyệt').first().json.ticket_id || 0 }},\n  'AI',\n  'WEB',\n  {{ \n    JSON.stringify(\n      `🎉 Chúc mừng Quý khách! Yêu cầu hoàn tiền mã ${$('Code - Xác định cấp phê duyệt').first().json.refund_code || ''} cho đơn hàng ${$('Code - Xác định cấp phê duyệt').first().json.order_code || ''} với số tiền ${Number($('Code - Xác định cấp phê duyệt').first().json.final_refund_amount || 0).toLocaleString('vi-VN')} VNĐ đã được xử lý THÀNH CÔNG.\\n\\nTiền sẽ hoàn về tài khoản gốc trong vòng 24-48 giờ làm việc.`\n    ) \n  }},\n  {{ \n    JSON.stringify(\n      `🎉 Chúc mừng Quý khách! Yêu cầu hoàn tiền mã ${$('Code - Xác định cấp phê duyệt').first().json.refund_code || ''} cho đơn hàng ${$('Code - Xác định cấp phê duyệt').first().json.order_code || ''} với số tiền ${Number($('Code - Xác định cấp phê duyệt').first().json.final_refund_amount || 0).toLocaleString('vi-VN')} VNĐ đã được xử lý THÀNH CÔNG.\\n\\nTiền sẽ hoàn về tài khoản gốc trong vòng 24-48 giờ làm việc.`\n    ) \n  }},\n  'vi',\n  0,\n  NOW(6),\n  NOW(6)\n);",
         "options": {}
