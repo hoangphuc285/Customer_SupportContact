@@ -79,8 +79,8 @@ class ReportingServiceTest {
     @Test
     void getStaffReports_computesRealMetricsWithoutHardcodedDefaults() {
         when(ticketRepo.findAll()).thenReturn(List.of(closedAiTicket, gapTicket));
-        when(knowledgeGapRepo.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
-        when(auditLogRepo.findTop10ByWorkflowOrderByCreatedAtDesc("L12_Reporting")).thenReturn(List.of());
+        when(knowledgeGapRepo.findAllByOrderByIdDesc()).thenReturn(List.of());
+        when(auditLogRepo.findTop10ByWorkflowOrderByIdDesc("L12_Reporting")).thenReturn(List.of());
 
         Map<String, Object> report = reportingService.getStaffReports();
 
@@ -97,8 +97,8 @@ class ReportingServiceTest {
     void triggerReporting_usesN8nWhenReachable() {
         when(n8nService.triggerReportingSync(any())).thenReturn(true);
         when(ticketRepo.findAll()).thenReturn(List.of());
-        when(knowledgeGapRepo.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
-        when(auditLogRepo.findTop10ByWorkflowOrderByCreatedAtDesc("L12_Reporting")).thenReturn(List.of());
+        when(knowledgeGapRepo.findAllByOrderByIdDesc()).thenReturn(List.of());
+        when(auditLogRepo.findTop10ByWorkflowOrderByIdDesc("L12_Reporting")).thenReturn(List.of());
 
         Map<String, Object> res = reportingService.triggerReporting(Map.of("actor", "MANAGER"));
 
@@ -113,8 +113,8 @@ class ReportingServiceTest {
         when(n8nService.triggerReportingSync(any())).thenReturn(false);
         when(ticketRepo.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(closedAiTicket, gapTicket));
         when(ticketRepo.findAll()).thenReturn(List.of(closedAiTicket, gapTicket));
-        when(knowledgeGapRepo.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
-        when(auditLogRepo.findTop10ByWorkflowOrderByCreatedAtDesc("L12_Reporting")).thenReturn(List.of());
+        when(knowledgeGapRepo.findAllByOrderByIdDesc()).thenReturn(List.of());
+        when(auditLogRepo.findTop10ByWorkflowOrderByIdDesc("L12_Reporting")).thenReturn(List.of());
 
         Message custMsg = new Message();
         custMsg.setSenderType(SenderType.CUSTOMER);
