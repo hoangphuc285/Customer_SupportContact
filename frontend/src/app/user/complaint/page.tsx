@@ -27,6 +27,7 @@ import {
 import { API_BASE, getAuthHeaders } from '@/utils/api';
 import OrderPicker from '@/components/user/OrderPicker';
 import StatusBadge from '@/components/user/StatusBadge';
+import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import {
     COMPLAINT_STATUS_LABEL,
     SEVERITY_LABEL,
@@ -92,7 +93,7 @@ const SEVERITIES = [
         label: 'Thông thường',
         sla: 'Phản hồi ≤ 24h • Xử lý ≤ 72h',
         desc: 'Góp ý quy trình, khâu đóng gói hoặc trải nghiệm tra cứu.',
-        badge: 'bg-blue-50 text-blue-700 border-blue-200',
+        badge: 'bg-[#F4F3FF] text-[#4C30DC] border-[#DDD6FE]',
     },
 ];
 
@@ -212,39 +213,26 @@ function ComplaintFormContent() {
     const selectedDeptObj = DEPARTMENTS.find((d) => d.code === departmentCode) || DEPARTMENTS[0];
 
     return (
-        <div className="max-w-6xl mx-auto space-y-6 pb-16">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div className="flex items-start gap-3">
+        <div className="pb-14">
+            <EditorialPageHeader
+                crumb="Khiếu nại"
+                badge="Khiếu nại ưu tiên"
+                badgeIcon={AlertTriangle}
+                title="Gửi khiếu nại &"
+                accentTitle="phản ánh dịch vụ."
+                description="Ban Pháp chế và Trưởng bộ phận trực tiếp giám sát, xác minh minh bạch theo cam kết thời gian SLA."
+                actions={
                     <Link
-                        href="/user"
-                        className="mt-1 p-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
-                        aria-label="Quay lại trang chủ"
+                        href="/user/orders?tab=complaints"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F6F7F9] text-[#0F1115] text-[13px] font-medium transition-colors"
                     >
-                        <ArrowLeft size={16} />
+                        <Clock size={14} aria-hidden="true" />
+                        <span>Lịch sử khiếu nại</span>
                     </Link>
-                    <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                                <AlertTriangle size={11} aria-hidden="true" />
-                                Khiếu nại ưu tiên
-                            </span>
-                            <span className="text-xs text-slate-500">Ban Pháp chế & Trưởng bộ phận giám sát</span>
-                        </div>
-                        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                            Gửi khiếu nại & phản ánh dịch vụ
-                        </h1>
-                    </div>
-                </div>
+                }
+            />
 
-                <Link
-                    href="/user/orders?tab=complaints"
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-rose-300 text-slate-700 hover:text-rose-700 text-xs font-semibold transition-colors whitespace-nowrap self-start sm:self-center cursor-pointer"
-                >
-                    <Clock size={14} aria-hidden="true" />
-                    <span>Xem lịch sử khiếu nại</span>
-                </Link>
-            </div>
+            <div className="px-6 sm:px-10 lg:px-14 pt-8 space-y-6">
 
             {complaintResult ? (
                 /* Confirmation Screen */
@@ -260,17 +248,17 @@ function ComplaintFormContent() {
                                 label={COMPLAINT_STATUS_LABEL[complaintResult.status] || 'Đang thụ lý'}
                             />
                         </div>
-                        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+                        <h2 className="text-2xl font-bold text-[#0F1115] tracking-tight">
                             Đã ghi nhận khiếu nại của bạn
                         </h2>
-                        <p className="text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+                        <p className="text-sm text-[#5C606C] max-w-lg mx-auto leading-relaxed">
                             Hồ sơ đã được chuyển tới bộ phận phụ trách với mức ưu tiên tương ứng. Chúng tôi cam kết xác minh minh bạch và phản hồi đúng thời hạn SLA.
                         </p>
                     </div>
 
-                    <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-3 text-sm">
-                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
-                            <span className="text-slate-600 text-xs font-medium">Mã khiếu nại</span>
+                    <div className="p-5 rounded-2xl bg-[#FCFCFD] border border-[#EAECEF] text-left space-y-3 text-sm">
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EAECEF]">
+                            <span className="text-[#5C606C] text-xs font-medium">Mã khiếu nại</span>
                             <div className="flex items-center gap-2">
                                 <span className="font-mono font-bold text-rose-700 text-base">
                                     {complaintResult.complaintCode}
@@ -278,7 +266,7 @@ function ComplaintFormContent() {
                                 <button
                                     type="button"
                                     onClick={() => copyToClipboard(complaintResult.complaintCode)}
-                                    className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer"
+                                    className="p-1.5 rounded-lg bg-white border border-[#EAECEF] hover:bg-slate-100 text-[#5C606C] transition-colors cursor-pointer"
                                     aria-label="Sao chép mã khiếu nại"
                                 >
                                     {copied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
@@ -287,7 +275,7 @@ function ComplaintFormContent() {
                         </div>
 
                         <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span className="text-slate-600">Mức độ nghiêm trọng</span>
+                            <span className="text-[#5C606C]">Mức độ nghiêm trọng</span>
                             <StatusBadge
                                 status={complaintResult.severity || severity}
                                 label={SEVERITY_LABEL[complaintResult.severity || severity] || severity}
@@ -295,16 +283,16 @@ function ComplaintFormContent() {
                         </div>
 
                         <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span className="text-slate-600">Hạn chót giải quyết (SLA)</span>
-                            <span className="font-mono font-semibold text-slate-900">
+                            <span className="text-[#5C606C]">Hạn chót giải quyết (SLA)</span>
+                            <span className="font-mono font-semibold text-[#0F1115]">
                                 {complaintResult.dueAt ? formatDateVi(complaintResult.dueAt, true) : selectedSeverityObj.sla}
                             </span>
                         </div>
 
                         {complaintResult.ticketCode && (
                             <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                                <span className="text-slate-600">Mã vé liên kết</span>
-                                <span className="font-mono font-semibold text-blue-700">{complaintResult.ticketCode}</span>
+                                <span className="text-[#5C606C]">Mã vé liên kết</span>
+                                <span className="font-mono font-semibold text-[#4C30DC]">{complaintResult.ticketCode}</span>
                             </div>
                         )}
                     </div>
@@ -319,7 +307,7 @@ function ComplaintFormContent() {
                         </Link>
                         <Link
                             href={`/user/tickets?q=${encodeURIComponent(complaintResult.ticketCode || complaintResult.complaintCode)}`}
-                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-white border border-[#EAECEF] hover:bg-[#FCFCFD] text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
                         >
                             Theo dõi vé hỗ trợ
                         </Link>
@@ -335,12 +323,12 @@ function ComplaintFormContent() {
             ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     {/* Main Form */}
-                    <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
-                        <div className="px-6 py-5 border-b border-slate-100 bg-slate-50/60">
-                            <h2 className="text-base font-bold text-slate-900">
+                    <div className="lg:col-span-8 bg-white rounded-2xl border border-[#EAECEF] shadow-sm overflow-hidden">
+                        <div className="px-6 py-5 border-b border-[#F0F1F3] bg-[#FCFCFD]">
+                            <h2 className="text-base font-bold text-[#0F1115]">
                                 Nội dung phản ánh & yêu cầu giải quyết
                             </h2>
-                            <p className="text-xs text-slate-600 mt-0.5">
+                            <p className="text-xs text-[#5C606C] mt-0.5">
                                 LotusCare tiếp nhận mọi góp ý và cam kết xử lý công tâm, bảo mật thông tin người phản ánh.
                             </p>
                         </div>
@@ -376,7 +364,7 @@ function ComplaintFormContent() {
                             />
 
                             {/* Section 1: Type */}
-                            <div className="space-y-3 pt-2 border-t border-slate-100">
+                            <div className="space-y-3 pt-2 border-t border-[#F0F1F3]">
                                 <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                                     <AlertTriangle size={15} className="text-rose-600" aria-hidden="true" />
                                     <span>1. Nhóm sự cố khiếu nại</span>
@@ -396,21 +384,21 @@ function ComplaintFormContent() {
                                                 className={`p-3.5 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 ${
                                                     isSelected
                                                         ? 'bg-rose-50/70 border-rose-600 ring-2 ring-rose-500/15'
-                                                        : 'bg-white border-slate-200 hover:border-rose-300'
+                                                        : 'bg-white border-[#EAECEF] hover:border-rose-300'
                                                 }`}
                                             >
                                                 <div className="space-y-1.5">
                                                     <div className="flex items-center gap-2">
                                                         <div
                                                             className={`p-1.5 rounded-lg shrink-0 ${
-                                                                isSelected ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'
+                                                                isSelected ? 'bg-rose-600 text-white' : 'bg-slate-100 text-[#5C606C]'
                                                             }`}
                                                         >
                                                             <Icon size={15} aria-hidden="true" />
                                                         </div>
-                                                        <span className="text-xs font-bold text-slate-900 leading-snug">{ct.label}</span>
+                                                        <span className="text-xs font-bold text-[#0F1115] leading-snug">{ct.label}</span>
                                                     </div>
-                                                    <p className="text-[11px] text-slate-600 leading-relaxed">{ct.desc}</p>
+                                                    <p className="text-[11px] text-[#5C606C] leading-relaxed">{ct.desc}</p>
                                                 </div>
                                                 <span className={`text-[11px] font-semibold ${isSelected ? 'text-rose-700' : 'text-slate-500'}`}>
                                                     {isSelected ? 'Đã chọn' : 'Chọn nhóm'}
@@ -422,7 +410,7 @@ function ComplaintFormContent() {
                             </div>
 
                             {/* Section 2: Severity */}
-                            <div className="space-y-3 pt-5 border-t border-slate-100">
+                            <div className="space-y-3 pt-5 border-t border-[#F0F1F3]">
                                 <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                                     <Clock size={15} className="text-rose-600" aria-hidden="true" />
                                     <span>2. Mức độ nghiêm trọng & cam kết SLA</span>
@@ -441,16 +429,16 @@ function ComplaintFormContent() {
                                                 className={`p-3.5 rounded-xl border text-left transition-all duration-200 cursor-pointer space-y-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 ${
                                                     isSelected
                                                         ? 'bg-rose-50/70 border-rose-600 ring-2 ring-rose-500/15'
-                                                        : 'bg-white border-slate-200 hover:border-rose-300'
+                                                        : 'bg-white border-[#EAECEF] hover:border-rose-300'
                                                 }`}
                                             >
                                                 <div className="flex items-center justify-between gap-2 flex-wrap">
                                                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${sev.badge}`}>
                                                         {sev.label}
                                                     </span>
-                                                    <span className="text-[11px] font-mono font-semibold text-slate-600">{sev.sla}</span>
+                                                    <span className="text-[11px] font-mono font-semibold text-[#5C606C]">{sev.sla}</span>
                                                 </div>
-                                                <p className="text-xs text-slate-600 leading-relaxed">{sev.desc}</p>
+                                                <p className="text-xs text-[#5C606C] leading-relaxed">{sev.desc}</p>
                                             </button>
                                         );
                                     })}
@@ -458,7 +446,7 @@ function ComplaintFormContent() {
                             </div>
 
                             {/* Section 3: Department & Reference */}
-                            <div className="space-y-4 pt-5 border-t border-slate-100">
+                            <div className="space-y-4 pt-5 border-t border-[#F0F1F3]">
                                 <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                                     <Building2 size={15} className="text-rose-600" aria-hidden="true" />
                                     <span>3. Bộ phận tiếp nhận & mã tham chiếu</span>
@@ -473,7 +461,7 @@ function ComplaintFormContent() {
                                             id="complaint-dept"
                                             value={departmentCode}
                                             onChange={(e) => setDepartmentCode(e.target.value)}
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors cursor-pointer"
+                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors cursor-pointer"
                                         >
                                             {DEPARTMENTS.map((d) => (
                                                 <option key={d.code} value={d.code}>
@@ -493,14 +481,14 @@ function ComplaintFormContent() {
                                             value={relatedCode}
                                             onChange={(e) => setRelatedCode(e.target.value)}
                                             placeholder="Ví dụ: DH-1001, TK-85D1932A"
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors"
+                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-mono font-semibold text-[#0F1115] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors"
                                         />
                                     </div>
                                 </div>
                             </div>
 
                             {/* Section 4: Details */}
-                            <div className="space-y-4 pt-5 border-t border-slate-100">
+                            <div className="space-y-4 pt-5 border-t border-[#F0F1F3]">
                                 <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                                     <FileText size={15} className="text-rose-600" aria-hidden="true" />
                                     <span>4. Nội dung sự cố & thông tin liên hệ</span>
@@ -517,7 +505,7 @@ function ComplaintFormContent() {
                                         value={description}
                                         onChange={(e) => setDescription(e.target.value)}
                                         placeholder="Nêu rõ thời gian xảy ra, sự việc cụ thể và phương án bạn mong muốn LotusCare giải quyết..."
-                                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors resize-y"
+                                        className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors resize-y"
                                     />
                                 </div>
 
@@ -533,7 +521,7 @@ function ComplaintFormContent() {
                                             value={customerPhone}
                                             onChange={(e) => setCustomerPhone(e.target.value)}
                                             placeholder="Ví dụ: 0912345678"
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors"
+                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-mono font-semibold text-[#0F1115] placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors"
                                         />
                                     </div>
 
@@ -547,15 +535,15 @@ function ComplaintFormContent() {
                                             value={evidenceUrl}
                                             onChange={(e) => setEvidenceUrl(e.target.value)}
                                             placeholder="Dán link ảnh chụp màn hình, hóa đơn..."
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors"
+                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors"
                                         />
                                     </div>
                                 </div>
                             </div>
 
                             {/* Submit */}
-                            <div className="pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <p className="text-xs text-slate-600 flex items-center gap-2">
+                            <div className="pt-5 border-t border-[#F0F1F3] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <p className="text-xs text-[#5C606C] flex items-center gap-2">
                                     <ShieldCheck size={16} className="text-rose-600 shrink-0" aria-hidden="true" />
                                     <span>Thông tin khiếu nại được bảo mật với nhân viên bị phản ánh.</span>
                                 </p>
@@ -583,8 +571,8 @@ function ComplaintFormContent() {
 
                     {/* Sticky SLA Sidebar */}
                     <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
-                        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
-                            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <div className="bg-white rounded-2xl border border-[#EAECEF] shadow-sm p-5 space-y-4">
+                            <h2 className="text-sm font-bold text-[#0F1115] flex items-center gap-2">
                                 <Scale size={16} className="text-rose-600" aria-hidden="true" />
                                 <span>Tóm tắt hồ sơ khiếu nại</span>
                             </h2>
@@ -592,7 +580,7 @@ function ComplaintFormContent() {
                             <dl className="space-y-2.5 text-xs">
                                 <div className="flex items-center justify-between gap-2">
                                     <dt className="text-slate-500">Nhóm sự cố</dt>
-                                    <dd className="font-semibold text-slate-900">{selectedTypeObj.label}</dd>
+                                    <dd className="font-semibold text-[#0F1115]">{selectedTypeObj.label}</dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
                                     <dt className="text-slate-500">Mức độ</dt>
@@ -610,19 +598,19 @@ function ComplaintFormContent() {
                                     <dt className="text-slate-500">Bộ phận tiếp nhận</dt>
                                     <dd className="font-semibold text-slate-800 text-right">{selectedDeptObj.name}</dd>
                                 </div>
-                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F0F1F3]">
                                     <dt className="text-slate-500">Mã liên quan</dt>
-                                    <dd className="font-mono font-bold text-slate-900">{relatedCode.trim().toUpperCase() || '—'}</dd>
+                                    <dd className="font-mono font-bold text-[#0F1115]">{relatedCode.trim().toUpperCase() || '—'}</dd>
                                 </div>
                             </dl>
                         </div>
 
-                        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-3">
-                            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                                <Info size={16} className="text-blue-600" aria-hidden="true" />
+                        <div className="bg-white rounded-2xl border border-[#EAECEF] shadow-sm p-5 space-y-3">
+                            <h3 className="text-sm font-bold text-[#0F1115] flex items-center gap-2">
+                                <Info size={16} className="text-[#5B3DF5]" aria-hidden="true" />
                                 <span>Cam kết bảo vệ khách hàng</span>
                             </h3>
-                            <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+                            <ul className="space-y-2.5 text-xs text-[#5C606C] leading-relaxed">
                                 <li className="flex items-start gap-2">
                                     <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
                                     <span>Xác minh độc lập bởi Trưởng bộ phận và Ban Pháp chế.</span>
@@ -633,13 +621,14 @@ function ComplaintFormContent() {
                                 </li>
                                 <li className="flex items-start gap-2">
                                     <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
-                                    <span>Đường dây nóng khẩn cấp: <strong className="text-slate-900">1900 6868</strong>.</span>
+                                    <span>Đường dây nóng khẩn cấp: <strong className="text-[#0F1115]">1900 6868</strong>.</span>
                                 </li>
                             </ul>
                         </div>
                     </aside>
                 </div>
             )}
+            </div>
         </div>
     );
 }
@@ -649,7 +638,7 @@ export default function UserComplaintPage() {
         <Suspense
             fallback={
                 <div className="max-w-6xl mx-auto py-10">
-                    <div className="h-96 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+                    <div className="h-96 rounded-2xl bg-white border border-[#EAECEF] animate-pulse" />
                 </div>
             }
         >

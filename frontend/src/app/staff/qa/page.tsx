@@ -1,29 +1,36 @@
 'use client';
-import { API_BASE } from '@/utils/api';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { API_BASE } from '@/utils/api';
 import {
     Award,
     Search,
-    CheckCircle2,
-    AlertTriangle,
     RotateCcw,
-    ShieldAlert,
     Sparkles,
     GraduationCap,
     ExternalLink,
     UserCheck,
-    Clock
+    Clock,
+    AlertTriangle,
+    ShieldAlert,
 } from 'lucide-react';
-import Link from 'next/link';
+import {
+    PageHeader,
+    UnderlineTabs,
+    KpiMetric,
+    StatusBadge,
+    NoticeBanner,
+    wsBtn,
+} from '@/components/workspace/ui';
 
 const RUBRIC_LABELS: Record<string, string> = {
     greeting: 'Chào hỏi',
     understanding: 'Hiểu vấn đề',
     policy_accuracy: 'Đúng chính sách',
     tone: 'Thái độ',
-    resolution: 'Giải quyết'
+    resolution: 'Giải quyết',
 };
 
 const normalizeScore100 = (val: unknown): number => {
@@ -60,9 +67,8 @@ export default function StaffQaPage() {
             const headers = getAuthHeaders();
             const [resScores, resOverview] = await Promise.all([
                 fetch(`${API_BASE}/api/staff/qa`, { headers }),
-                fetch(`${API_BASE}/api/staff/qa/overview`, { headers })
+                fetch(`${API_BASE}/api/staff/qa/overview`, { headers }),
             ]);
-
             if (resScores.ok) {
                 const data = await resScores.json();
                 setRecords(Array.isArray(data) ? data : []);
@@ -70,12 +76,8 @@ export default function StaffQaPage() {
                 const err = await resScores.json().catch(() => null);
                 setErrorMsg(err?.error || err?.message || `Không thể tải dữ liệu QA (HTTP ${resScores.status})`);
             }
-
-            if (resOverview.ok) {
-                setOverview(await resOverview.json());
-            }
-        } catch (err: any) {
-            console.error('Lỗi tải đánh giá QA:', err);
+            if (resOverview.ok) setOverview(await resOverview.json());
+        } catch {
             setErrorMsg('Không thể kết nối máy chủ Backend để tải dữ liệu QA L11.');
         } finally {
             setLoading(false);
@@ -90,27 +92,22 @@ export default function StaffQaPage() {
             const res = await fetch(`${API_BASE}/api/staff/qa/trigger`, {
                 method: 'POST',
                 headers: getAuthHeaders(true),
-                body: JSON.stringify({ actor: 'STAFF_PORTAL' })
+                body: JSON.stringify({ actor: 'STAFF_PORTAL' }),
             });
             const data = await res.json().catch(() => null);
             if (res.ok && data?.success) {
-                setNotice(`✅ ${data.message || 'Đã kích hoạt chấm điểm QA L11 thành công!'}`);
-                if (data.overview) {
-                    setOverview(data.overview);
-                }
+                setNotice(data.message || 'Đã kích hoạt chấm điểm QA L11 thành công.');
+                if (data.overview) setOverview(data.overview);
                 await fetchQaData();
-                if (data.mode === 'N8N_WORKFLOW') {
-                    setTimeout(() => { fetchQaData(); }, 3500);
-                }
+                if (data.mode === 'N8N_WORKFLOW') setTimeout(() => fetchQaData(), 3500);
             } else {
                 setErrorMsg(data?.error || data?.message || `Lỗi kích hoạt QA (HTTP ${res.status})`);
             }
         } catch (e: any) {
-            console.error(e);
             setErrorMsg('Không thể kết nối tới Backend QA: ' + (e?.message || 'Unknown error'));
         } finally {
             setEvaluating(false);
-            setTimeout(() => setNotice(null), 8000);
+            setTimeout(() => setNotice(null), 7000);
         }
     };
 
@@ -118,214 +115,145 @@ export default function StaffQaPage() {
         fetchQaData();
     }, []);
 
-    const filtered = records.filter((r) => {
-        if (gradeFilter !== 'ALL' && r.grade !== gradeFilter) return false;
-        if (!searchTerm.trim()) return true;
-        const q = searchTerm.toLowerCase();
-        return (
-            (r.ticketCode && r.ticketCode.toLowerCase().includes(q)) ||
-            (r.ticketSubject && r.ticketSubject.toLowerCase().includes(q)) ||
-            (r.staffName && r.staffName.toLowerCase().includes(q)) ||
-            (r.summary && r.summary.toLowerCase().includes(q)) ||
-            (r.violations && r.violations.toLowerCase().includes(q)) ||
-            (r.coachingTip && r.coachingTip.toLowerCase().includes(q))
-        );
-    });
+    const filtered = useMemo(() => {
+        return records.filter((r) => {
+            if (gradeFilter !== 'ALL' && r.grade !== gradeFilter) return false;
+            if (!searchTerm.trim()) return true;
+            const q = searchTerm.toLowerCase();
+            return (
+                (r.ticketCode && r.ticketCode.toLowerCase().includes(q)) ||
+                (r.ticketSubject && r.ticketSubject.toLowerCase().includes(q)) ||
+                (r.staffName && r.staffName.toLowerCase().includes(q)) ||
+                (r.summary && r.summary.toLowerCase().includes(q)) ||
+                (r.violations && r.violations.toLowerCase().includes(q)) ||
+                (r.coachingTip && r.coachingTip.toLowerCase().includes(q))
+            );
+        });
+    }, [records, gradeFilter, searchTerm]);
 
     const getGradeBadge = (grade: string) => {
-        switch (grade) {
-            case 'PASS':
-                return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">ĐẠT (PASS)</span>;
-            case 'NEEDS_IMPROVEMENT':
-                return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40">CẦN CẢI THIỆN</span>;
-            default:
-                return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40">KHÔNG ĐẠT (FAIL)</span>;
-        }
+        if (grade === 'PASS') return <StatusBadge dot tone="success">Đạt (PASS)</StatusBadge>;
+        if (grade === 'NEEDS_IMPROVEMENT') return <StatusBadge dot tone="warning">Cần cải thiện</StatusBadge>;
+        return <StatusBadge dot tone="danger">Không đạt</StatusBadge>;
     };
 
     return (
         <ProtectedRoute>
-            <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto text-slate-100">
-                {/* HEADER */}
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                                Luồng L11 (Auto QA Assessment)
-                            </span>
-                            <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight">
-                                Giám định & Đánh giá Chất lượng Hội thoại (QA)
-                            </h1>
-                        </div>
-                        <p className="text-sm text-slate-400 mt-1">
-                            Chấm điểm tự động từng hội thoại (0–100), nhận diện vi phạm quy trình & gợi ý huấn luyện chuyên viên
-                        </p>
-                    </div>
-
-                    <div className="flex items-center gap-2.5">
-                        <button
-                            onClick={handleTriggerQa}
-                            disabled={evaluating}
-                            className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm cursor-pointer"
-                        >
-                            <Sparkles size={15} className={evaluating ? 'animate-spin' : ''} />
-                            {evaluating ? 'Đang chấm điểm...' : 'Kích hoạt QA (L11)'}
-                        </button>
-                        <button
-                            onClick={fetchQaData}
-                            className="flex items-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-sm font-semibold text-slate-200 transition-colors shadow-sm cursor-pointer"
-                        >
-                            <RotateCcw size={15} className={loading ? 'animate-spin' : ''} />
-                            Làm mới
-                        </button>
-                    </div>
-                </div>
-
-                {/* NOTICES */}
-                {notice && (
-                    <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-2">
-                        <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-                        <span>{notice}</span>
-                    </div>
-                )}
-
-                {errorMsg && (
-                    <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-2">
-                        <AlertTriangle size={16} className="text-rose-400 shrink-0" />
-                        <span>{errorMsg}</span>
-                    </div>
-                )}
-
-                {/* OVERVIEW STATS */}
-                {overview && (
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                        <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
-                            <span className="text-[11px] font-semibold text-slate-400 block">Đã chấm QA</span>
-                            <span className="text-xl font-black text-white font-mono">{overview.totalEvaluated ?? 0}</span>
-                        </div>
-                        <div className="p-3.5 rounded-xl bg-slate-950 border border-indigo-500/30">
-                            <span className="text-[11px] font-semibold text-indigo-400 block">Điểm TB</span>
-                            <span className="text-xl font-black text-indigo-300 font-mono">{overview.avgScore ?? 0}/100</span>
-                        </div>
-                        <div className="p-3.5 rounded-xl bg-slate-950 border border-emerald-500/30">
-                            <span className="text-[11px] font-semibold text-emerald-400 block">Tỷ lệ Đạt (PASS)</span>
-                            <span className="text-xl font-black text-emerald-400 font-mono">{overview.passRate ?? 0}%</span>
-                        </div>
-                        <div className="p-3.5 rounded-xl bg-slate-950 border border-rose-500/30">
-                            <span className="text-[11px] font-semibold text-rose-400 block">Vi phạm nghiêm trọng</span>
-                            <span className="text-xl font-black text-rose-400 font-mono">{overview.criticalViolationCount ?? 0}</span>
-                        </div>
-                        <div className="p-3.5 rounded-xl bg-slate-950 border border-amber-500/30">
-                            <span className="text-[11px] font-semibold text-amber-400 block">Chờ chấm QA</span>
-                            <span className="text-xl font-black text-amber-300 font-mono">{overview.pendingTicketsCount ?? 0}</span>
-                        </div>
-                    </div>
-                )}
-
-                {/* SEARCH & FILTER */}
-                <div className="p-4 bg-slate-950 border border-slate-800 rounded-2xl flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-                    <div className="relative flex-1">
-                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
-                        <input
-                            type="text"
-                            placeholder="Tìm kiếm theo mã ticket, nhân viên, vi phạm hoặc gợi ý huấn luyện..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                        />
-                    </div>
-
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                        {[
-                            { key: 'ALL', label: 'Tất cả' },
-                            { key: 'PASS', label: 'Đạt (PASS)' },
-                            { key: 'NEEDS_IMPROVEMENT', label: 'Cần cải thiện' },
-                            { key: 'FAIL', label: 'Không đạt' },
-                        ].map((tab) => (
-                            <button
-                                key={tab.key}
-                                onClick={() => setGradeFilter(tab.key as any)}
-                                className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                                    gradeFilter === tab.key
-                                        ? 'bg-indigo-600 text-white border-indigo-500'
-                                        : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
-                                }`}
-                            >
-                                {tab.label}
+            <div className="max-w-[1380px] mx-auto px-5 sm:px-8 py-6 sm:py-7 space-y-6">
+                <PageHeader
+                    icon={Award}
+                    title="Đánh giá chất lượng QA"
+                    subtitle="Chấm điểm tự động hội thoại (0–100), nhận diện vi phạm quy trình & gợi ý huấn luyện (L11)."
+                    actions={
+                        <>
+                            <button type="button" onClick={fetchQaData} disabled={loading} className={wsBtn.secondary}>
+                                <RotateCcw size={14} className={loading ? 'animate-spin text-[#2563EB]' : ''} />
+                                <span>Làm mới</span>
                             </button>
-                        ))}
+                            <button type="button" onClick={handleTriggerQa} disabled={evaluating} className={wsBtn.primary}>
+                                <Sparkles size={14} className={evaluating ? 'animate-spin' : ''} />
+                                <span>{evaluating ? 'Đang chấm...' : 'Kích hoạt QA (L11)'}</span>
+                            </button>
+                        </>
+                    }
+                />
+
+                <UnderlineTabs
+                    tabs={[
+                        { id: 'ALL', label: 'Tất cả', badge: records.length },
+                        { id: 'PASS', label: 'Đạt (PASS)', badge: records.filter((r) => r.grade === 'PASS').length },
+                        { id: 'NEEDS_IMPROVEMENT', label: 'Cần cải thiện', badge: records.filter((r) => r.grade === 'NEEDS_IMPROVEMENT').length },
+                        { id: 'FAIL', label: 'Không đạt', badge: records.filter((r) => r.grade === 'FAIL').length },
+                    ]}
+                    activeTab={gradeFilter}
+                    onChange={setGradeFilter}
+                />
+
+                {notice && <NoticeBanner tone="success" message={notice} onClose={() => setNotice(null)} />}
+                {errorMsg && <NoticeBanner tone="error" message={errorMsg} onClose={() => setErrorMsg(null)} />}
+
+                {overview && (
+                    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+                        <KpiMetric label="Đã chấm QA" value={overview.totalEvaluated ?? 0} />
+                        <KpiMetric label="Điểm trung bình" value={`${overview.avgScore ?? 0}/100`} />
+                        <KpiMetric label="Tỷ lệ Đạt (PASS)" value={`${overview.passRate ?? 0}%`} deltaTone="positive" />
+                        <KpiMetric label="Vi phạm nghiêm trọng" value={overview.criticalViolationCount ?? 0} deltaTone="negative" />
+                        <KpiMetric label="Chờ chấm QA" value={overview.pendingTicketsCount ?? 0} className="col-span-2 lg:col-span-1" />
                     </div>
+                )}
+
+                {/* Search bar */}
+                <div className="relative max-w-md">
+                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+                    <input
+                        type="text"
+                        placeholder="Tìm mã ticket, nhân viên, vi phạm, gợi ý huấn luyện..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 bg-white border border-[#E5E7EB] rounded-lg text-[13px] text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15"
+                    />
                 </div>
 
-                {/* QA SCORES LIST */}
+                {/* QA Records */}
                 {loading ? (
-                    <div className="p-12 text-center text-slate-400">
-                        <RotateCcw className="animate-spin inline-block mb-3" size={24} />
-                        <p>Đang tải dữ liệu đánh giá QA L11...</p>
+                    <div className="py-16 text-center bg-white border border-[#E5E7EB] rounded-xl space-y-2">
+                        <RotateCcw size={20} className="animate-spin text-[#2563EB] mx-auto" />
+                        <p className="text-[13px] text-[#6B7280]">Đang tải dữ liệu đánh giá QA L11...</p>
                     </div>
                 ) : filtered.length === 0 ? (
-                    <div className="p-12 text-center bg-slate-950 border border-slate-800 rounded-2xl text-slate-400 space-y-2">
-                        <Award className="inline-block opacity-30" size={36} />
-                        <p className="font-medium text-slate-300">Chưa có bản ghi QA nào phù hợp</p>
-                        <p className="text-xs text-slate-500">
-                            Hãy bấm &ldquo;Kích hoạt QA (L11)&rdquo; để chấm điểm các ticket đã đóng/giải quyết.
+                    <div className="py-16 text-center bg-white border border-[#E5E7EB] rounded-xl space-y-1.5">
+                        <Award size={28} className="mx-auto text-[#D1D5DB]" />
+                        <p className="text-[14px] font-medium text-[#111827]">Chưa có bản ghi QA phù hợp</p>
+                        <p className="text-[12.5px] text-[#6B7280]">
+                            Nhấn &ldquo;Kích hoạt QA (L11)&rdquo; để chấm điểm các ticket đã giải quyết.
                         </p>
                     </div>
                 ) : (
-                    <div className="space-y-4">
+                    <div className="space-y-3.5">
                         {filtered.map((r) => {
                             const scoreDisplay = normalizeScore100(r.totalScore);
-                            const rubricEntries = r.scores && typeof r.scores === 'object'
-                                ? Object.entries(r.scores)
-                                : [];
-
+                            const rubricEntries = r.scores && typeof r.scores === 'object' ? Object.entries(r.scores) : [];
                             return (
-                                <div
-                                    key={r.id}
-                                    className="p-5 bg-slate-950 border border-slate-800 rounded-2xl shadow-xl space-y-4"
-                                >
-                                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
-                                        <div className="flex items-center gap-3">
-                                            <div className="flex flex-col items-center justify-center w-14 h-14 rounded-xl bg-slate-900 border border-slate-800">
-                                                <span className="text-lg font-black text-indigo-400 leading-none">{scoreDisplay}</span>
-                                                <span className="text-[10px] text-slate-500 mt-0.5">/100</span>
+                                <div key={r.id} className="bg-white border border-[#E5E7EB] rounded-xl p-5 space-y-4">
+                                    <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-[#F3F4F6]">
+                                        <div className="flex items-start gap-3.5">
+                                            <div className="w-14 h-14 rounded-lg bg-[#FCFCFD] border border-[#E5E7EB] flex flex-col items-center justify-center shrink-0">
+                                                <span className="text-[18px] font-semibold text-[#111827] leading-none tabular-nums">
+                                                    {scoreDisplay}
+                                                </span>
+                                                <span className="text-[10.5px] text-[#6B7280] mt-0.5">/100</span>
                                             </div>
                                             <div>
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="font-mono text-sm font-bold text-white">
+                                                    <span className="font-mono text-[13.5px] font-semibold text-[#111827]">
                                                         #{r.ticketCode}
                                                     </span>
                                                     {getGradeBadge(r.grade)}
                                                     {r.criticalViolation && (
-                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">
-                                                            <ShieldAlert size={12} /> Vi phạm nghiêm trọng
-                                                        </span>
+                                                        <StatusBadge tone="danger">
+                                                            <ShieldAlert size={11} /> Vi phạm nghiêm trọng
+                                                        </StatusBadge>
                                                     )}
                                                 </div>
-                                                <p className="text-xs text-slate-400 mt-1">
+                                                <p className="text-[13px] text-[#4B5563] mt-1">
                                                     {r.summary || 'Đánh giá tự động từ LLM QA L11'}
                                                 </p>
-                                                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 mt-1">
+                                                <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#6B7280] mt-1">
                                                     <span className="inline-flex items-center gap-1">
-                                                        <UserCheck size={12} className="text-slate-400" />
-                                                        {r.staffName || 'AI / Hệ thống'}
+                                                        <UserCheck size={12} /> {r.staffName || 'AI / Hệ thống'}
                                                     </span>
                                                     {r.createdAt && (
-                                                        <span className="inline-flex items-center gap-1">
-                                                            <Clock size={12} className="text-slate-400" />
-                                                            {new Date(r.createdAt).toLocaleString('vi-VN')}
+                                                        <span className="inline-flex items-center gap-1 tabular-nums">
+                                                            <Clock size={12} /> {new Date(r.createdAt).toLocaleString('vi-VN')}
                                                         </span>
                                                     )}
                                                 </div>
                                             </div>
                                         </div>
-
                                         {r.ticketId && (
-                                            <Link
-                                                href={`/staff/tickets/${r.ticketId}`}
-                                                className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-400 hover:underline"
-                                            >
-                                                Mở ticket <ExternalLink size={12} />
+                                            <Link href={`/staff/tickets/${r.ticketId}`} className={wsBtn.secondary}>
+                                                <span>Mở ticket</span>
+                                                <ExternalLink size={12} />
                                             </Link>
                                         )}
                                     </div>
@@ -335,35 +263,32 @@ export default function StaffQaPage() {
                                             {rubricEntries.map(([k, v]) => (
                                                 <span
                                                     key={k}
-                                                    className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300 font-medium"
+                                                    className="px-2.5 py-1 rounded-md bg-[#F9FAFB] border border-[#E5E7EB] text-[12px] text-[#4B5563]"
                                                 >
                                                     {RUBRIC_LABELS[k] || k}:{' '}
-                                                    <strong className="text-indigo-300 font-mono">{normalizeScore100(v)}</strong>
+                                                    <strong className="text-[#111827] tabular-nums">{normalizeScore100(v)}</strong>
                                                 </span>
                                             ))}
                                         </div>
                                     )}
 
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                                        {/* VIOLATIONS CHECKLIST */}
-                                        <div className="p-3.5 bg-slate-900 border border-slate-800/80 rounded-xl space-y-2">
-                                            <div className="font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                                                <AlertTriangle size={14} className={r.criticalViolation ? 'text-rose-400' : 'text-amber-400'} />
-                                                Danh sách vi phạm / Check:
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-[12.5px]">
+                                        <div className="p-3.5 rounded-lg bg-[#FCFCFD] border border-[#F0F1F3] space-y-1">
+                                            <div className="font-semibold text-[#111827] flex items-center gap-1.5">
+                                                <AlertTriangle size={13} className={r.criticalViolation ? 'text-[#DC2626]' : 'text-[#D97706]'} />
+                                                <span>Kiểm tra vi phạm</span>
                                             </div>
-                                            <p className={`leading-relaxed ${r.criticalViolation ? 'text-rose-300 font-medium' : 'text-slate-300'}`}>
+                                            <p className={r.criticalViolation ? 'text-[#B91C1C]' : 'text-[#4B5563]'}>
                                                 {r.violations || 'Không phát hiện vi phạm quy trình.'}
                                             </p>
                                         </div>
-
-                                        {/* COACHING TIPS */}
-                                        <div className="p-3.5 bg-slate-900 border border-slate-800/80 rounded-xl space-y-2">
-                                            <div className="font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                                                <GraduationCap size={14} />
-                                                Gợi ý huấn luyện (Coaching Tips):
+                                        <div className="p-3.5 rounded-lg bg-[#FCFCFD] border border-[#F0F1F3] space-y-1">
+                                            <div className="font-semibold text-[#111827] flex items-center gap-1.5">
+                                                <GraduationCap size={13} className="text-[#2563EB]" />
+                                                <span>Gợi ý huấn luyện</span>
                                             </div>
-                                            <p className="text-slate-300 leading-relaxed italic">
-                                                &ldquo;{r.coachingTip || 'Duy trì văn phong chuẩn mực và tích cực lắng nghe nhu cầu khách hàng.'}&rdquo;
+                                            <p className="text-[#4B5563]">
+                                                {r.coachingTip || 'Duy trì văn phong chuẩn mực và tích cực lắng nghe nhu cầu khách hàng.'}
                                             </p>
                                         </div>
                                     </div>

@@ -5,6 +5,7 @@ import GeminiLiveVoice from "@/components/GeminiLiveVoice";
 import SupportMascot from "@/components/SupportMascot";
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import { useRouter } from 'next/navigation';
 import {
     Send,
@@ -419,62 +420,52 @@ export default function UserPortalChatPage() {
     if (!userAccount) return null;
 
     return (
-        <div className="space-y-4 page-enter">
-            {/* THANH ĐIỀU HƯỚNG TRÊN CÙNG */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
-                <div className="flex items-center gap-3">
-                    <Link
-                        href="/user"
-                        className="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 transition"
-                    >
-                        <ArrowLeft size={16} />
-                    </Link>
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                            <MessageSquare className="text-emerald-600" size={24} />
-                            <span>Live Support & Trợ Lý AI 24/7</span>
-                        </h1>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                            Kênh hỗ trợ trực tuyến 24/7: tự động phân tích yêu cầu và phản hồi tức thì
-                        </p>
-                    </div>
-                </div>
+        <div className="pb-12 page-enter">
+            <EditorialPageHeader
+                crumb="Live Chat"
+                badge="Hỗ trợ trực tuyến 24/7"
+                badgeIcon={MessageSquare}
+                title="Live Support &"
+                accentTitle="Trợ lý AI 24/7."
+                description="Tự động phân tích yêu cầu, tra cứu đơn hàng tức thì và kết nối chuyên viên CSKH khi cần."
+                actions={
+                    <>
+                        <button
+                            onClick={copyChatId}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F6F7F9] text-[#0F1115] text-[12.5px] font-medium transition-colors cursor-pointer"
+                            title="Sao chép mã phiên chat"
+                        >
+                            <span className="font-mono text-[11.5px] text-[#5C606C]">{conversationId}</span>
+                            {copied ? <Check size={13} className="text-[#059669]" /> : <Copy size={13} className="text-[#6B707B]" />}
+                        </button>
+                        <a
+                            href="tel:19006868"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F1115] hover:bg-[#23262F] text-white text-[12.5px] font-semibold transition-colors"
+                        >
+                            <PhoneCall size={13} />
+                            <span>1900 6868</span>
+                        </a>
+                    </>
+                }
+            />
 
-                <div className="flex items-center gap-2">
-                    <button
-                        onClick={copyChatId}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                        title="Sao chép mã phiên chat"
-                    >
-                        <span className="font-mono text-[11px] text-slate-600">{conversationId}</span>
-                        {copied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
-                    </button>
-                    <a
-                        href="tel:19006868"
-                        className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
-                    >
-                        <PhoneCall size={13} />
-                        <span>Hotline 1900 6868</span>
-                    </a>
-                </div>
-            </div>
-
+            <div className="px-6 sm:px-10 lg:px-14 pt-6">
             {/* KHUNG CHAT HAI CỘT: DANH SÁCH PHIÊN CHAT + KHUNG HỘI THOẠI HIỆN TẠI */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm flex flex-row h-[78vh] min-h-[550px] overflow-hidden relative">
+            <div className="bg-white rounded-[18px] border border-[#EAECEF] shadow-[0_20px_50px_-24px_rgba(15,17,21,0.12)] flex flex-row h-[74vh] min-h-[540px] overflow-hidden relative">
                 
                 {/* CỘT BÊN TRÁI: LỊCH SỬ CÁC PHIÊN CHAT */}
-                <div className={`${sidebarOpen ? 'w-72 sm:w-80 flex' : 'hidden'} border-r border-slate-200 flex-col bg-slate-50/70 h-full min-h-0 shrink-0 transition-all duration-200`}>
+                <div className={`${sidebarOpen ? 'w-72 sm:w-80 flex' : 'hidden'} border-r border-[#EAECEF] flex-col bg-[#FCFCFD] h-full min-h-0 shrink-0 transition-all duration-200`}>
                     {/* Header cột lịch sử */}
-                    <div className="p-3.5 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
+                    <div className="p-3.5 border-b border-[#EAECEF] flex items-center justify-between bg-white shrink-0">
                         <div className="flex items-center gap-2">
-                            <Clock size={16} className="text-indigo-600" />
+                            <Clock size={16} className="text-[#5B3DF5]" />
                             <span className="text-xs font-bold text-slate-800">Lịch Sử Hội Thoại</span>
                         </div>
                         <div className="flex items-center gap-1">
                             <button
                                 type="button"
                                 onClick={() => handleStartNewChat()}
-                                className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition flex items-center gap-1 shadow-xs cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[11px] font-bold transition flex items-center gap-1 shadow-xs cursor-pointer"
                                 title="Tạo cuộc hội thoại mới"
                             >
                                 <Plus size={13} />
@@ -483,7 +474,7 @@ export default function UserPortalChatPage() {
                             <button
                                 type="button"
                                 onClick={() => setSidebarOpen(false)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+                                className="p-1 rounded-lg text-slate-400 hover:text-[#5C606C] hover:bg-slate-100 transition"
                                 title="Ẩn danh sách"
                             >
                                 <PanelLeftClose size={15} />
@@ -518,13 +509,13 @@ export default function UserPortalChatPage() {
                                         }}
                                         className={`w-full p-2.5 rounded-xl text-left transition flex items-start justify-between gap-2 cursor-pointer ${
                                             isActive
-                                                ? 'bg-indigo-50 border border-indigo-200 text-indigo-950 font-bold shadow-xs'
-                                                : 'hover:bg-white border border-transparent hover:border-slate-200 text-slate-700'
+                                                ? 'bg-[#F4F3FF] border border-[#DDD6FE] text-indigo-950 font-bold shadow-xs'
+                                                : 'hover:bg-white border border-transparent hover:border-[#EAECEF] text-slate-700'
                                         }`}
                                     >
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-1.5">
-                                                <MessageSquare size={13} className={isActive ? 'text-indigo-600' : 'text-slate-400'} />
+                                                <MessageSquare size={13} className={isActive ? 'text-[#5B3DF5]' : 'text-slate-400'} />
                                                 <span className="font-mono text-xs truncate">
                                                     {s.ticketCode || s.conversationId}
                                                 </span>
@@ -538,7 +529,7 @@ export default function UserPortalChatPage() {
                                                 </div>
                                             )}
                                         </div>
-                                        <ChevronRight size={14} className={isActive ? 'text-indigo-600' : 'text-slate-300'} />
+                                        <ChevronRight size={14} className={isActive ? 'text-[#5B3DF5]' : 'text-slate-300'} />
                                     </button>
                                 );
                             })
@@ -549,13 +540,13 @@ export default function UserPortalChatPage() {
                 {/* CỘT BÊN PHẢI: GIAO DIỆN CHAT HIỆN TẠI */}
                 <div className="flex-1 flex flex-col h-full min-w-0 min-h-0 bg-white relative">
                     {/* Thanh tiêu đề phiên chat */}
-                    <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+                    <div className="px-4 py-3 bg-[#FCFCFD]/80 border-b border-[#EAECEF] flex items-center justify-between gap-3 shrink-0">
                         <div className="flex items-center gap-3">
                             {!sidebarOpen && (
                                 <button
                                     type="button"
                                     onClick={() => setSidebarOpen(true)}
-                                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-white text-slate-600 transition"
+                                    className="p-1.5 rounded-lg border border-[#EAECEF] hover:bg-white text-[#5C606C] transition"
                                     title="Mở danh sách phiên chat"
                                 >
                                     <PanelLeftOpen size={16} />
@@ -577,7 +568,7 @@ export default function UserPortalChatPage() {
 
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <h3 className="font-black text-xs sm:text-sm text-slate-900 leading-none">
+                                    <h3 className="font-semibold text-xs sm:text-sm text-[#0F1115] leading-none">
                                         {needHumanSupport ? 'Chuyên Viên CSKH Lotus' : 'Trợ Lý Hỗ Trợ Trực Tuyến'}
                                     </h3>
                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
@@ -594,10 +585,10 @@ export default function UserPortalChatPage() {
                             <button
                                 type="button"
                                 onClick={() => fetchChatHistory(conversationId)}
-                                className="p-1.5 rounded-xl border border-slate-200 hover:bg-white text-slate-600 transition"
+                                className="p-1.5 rounded-xl border border-[#EAECEF] hover:bg-white text-[#5C606C] transition"
                                 title="Làm mới lịch sử chat"
                             >
-                                <RefreshCw size={14} className={loading ? 'animate-spin text-indigo-600' : ''} />
+                                <RefreshCw size={14} className={loading ? 'animate-spin text-[#5B3DF5]' : ''} />
                             </button>
                             {!needHumanSupport && (
                                 <button
@@ -627,13 +618,13 @@ export default function UserPortalChatPage() {
                     <div
                         ref={chatContainerRef}
                         onScroll={handleScroll}
-                        className="flex-1 min-h-0 p-4 sm:p-5 overflow-y-auto space-y-4 bg-slate-50/40 relative"
+                        className="flex-1 min-h-0 p-4 sm:p-5 overflow-y-auto space-y-4 bg-[#FCFCFD]/40 relative"
                     >
                         {showScrollBottom && (
                             <button
                                 type="button"
                                 onClick={() => scrollToBottom(true)}
-                                className="sticky top-2 float-right px-3 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-md transition flex items-center gap-1 text-xs font-semibold z-20 cursor-pointer"
+                                className="sticky top-2 float-right px-3 py-1.5 rounded-full bg-[#5B3DF5] hover:bg-[#4C30DC] text-white shadow-md transition flex items-center gap-1 text-xs font-semibold z-20 cursor-pointer"
                             >
                                 <ChevronDown size={14} />
                                 <span>Cuộn xuống mới nhất</span>
@@ -641,12 +632,12 @@ export default function UserPortalChatPage() {
                         )}
                         {messages.length === 0 ? (
                             <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-4 max-w-md mx-auto">
-                                <div className="w-14 h-14 rounded-3xl bg-sky-100/80 border border-sky-200 flex items-center justify-center shadow-xs">
+                                <div className="w-14 h-14 rounded-[18px] bg-sky-100/80 border border-sky-200 flex items-center justify-center shadow-xs">
                                     <SupportMascot size="lg" />
                                 </div>
                                 <div>
-                                    <h4 className="text-sm font-extrabold text-slate-900">Xin chào! Bạn cần hỗ trợ vấn đề gì hôm nay?</h4>
-                                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                                    <h4 className="text-sm font-semibold text-[#0F1115]">Xin chào! Bạn cần hỗ trợ vấn đề gì hôm nay?</h4>
+                                    <p className="text-xs text-[#5C606C] mt-1.5 leading-relaxed">
                                         Hãy gửi câu hỏi, mã đơn hàng hoặc số serial thiết bị cần kiểm tra. Yêu cầu của bạn sẽ được tiếp nhận và phân loại hỗ trợ tự động.
                                     </p>
                                 </div>
@@ -657,7 +648,7 @@ export default function UserPortalChatPage() {
                                             key={idx}
                                             type="button"
                                             onClick={() => handleSendMessage(undefined, q)}
-                                            className="p-2.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-left text-xs font-medium text-slate-700 transition"
+                                            className="p-2.5 rounded-xl bg-white border border-[#EAECEF] hover:border-indigo-400 hover:bg-[#F4F3FF]/50 text-left text-xs font-medium text-slate-700 transition"
                                         >
                                             {q}
                                         </button>
@@ -684,7 +675,7 @@ export default function UserPortalChatPage() {
                                                 ? 'bg-slate-900 text-white font-medium rounded-tr-none' 
                                                 : isSystem 
                                                     ? 'bg-amber-50 border border-amber-200 text-amber-900 font-medium' 
-                                                    : 'bg-white border border-slate-200 text-slate-800 rounded-tl-none'
+                                                    : 'bg-white border border-[#EAECEF] text-slate-800 rounded-tl-none'
                                         }`}>
                                             <p className="whitespace-pre-line">{m.contentOriginal || m.content || m.message}</p>
                                             
@@ -701,11 +692,11 @@ export default function UserPortalChatPage() {
                                 <div className="w-7 h-7 rounded-xl bg-sky-50 border border-sky-200 p-0.5 flex items-center justify-center shrink-0 text-xs font-bold shadow-xs">
                                     <SupportMascot size="sm" showHalo={false} />
                                 </div>
-                                <div className="bg-white border border-slate-200 text-slate-700 rounded-2xl rounded-tl-none p-3 shadow-xs flex items-center gap-3">
+                                <div className="bg-white border border-[#EAECEF] text-slate-700 rounded-2xl rounded-tl-none p-3 shadow-xs flex items-center gap-3">
                                     <div className="flex items-center gap-1.5 py-1">
-                                        <span className="w-2 h-2 rounded-full bg-indigo-600 animate-bounce [animation-delay:-0.3s]" />
-                                        <span className="w-2 h-2 rounded-full bg-indigo-600 animate-bounce [animation-delay:-0.15s]" />
-                                        <span className="w-2 h-2 rounded-full bg-indigo-600 animate-bounce" />
+                                        <span className="w-2 h-2 rounded-full bg-[#5B3DF5] animate-bounce [animation-delay:-0.3s]" />
+                                        <span className="w-2 h-2 rounded-full bg-[#5B3DF5] animate-bounce [animation-delay:-0.15s]" />
+                                        <span className="w-2 h-2 rounded-full bg-[#5B3DF5] animate-bounce" />
                                     </div>
                                     <span className="text-xs text-slate-500 font-medium">
                                         Trợ lý AI đang chuẩn bị phản hồi...
@@ -717,29 +708,30 @@ export default function UserPortalChatPage() {
                     </div>
 
                     {/* GEMINI LIVE VOICE */}
-                    <div className="px-4 py-2 bg-slate-100/60 border-t border-slate-200">
+                    <div className="px-4 py-2 bg-slate-100/60 border-t border-[#EAECEF]">
                         <GeminiLiveVoice conversationId={conversationId} customerId={userAccount?.customerId} />
                     </div>
 
                     {/* KHUNG NHẬP TIN NHẮN */}
-                    <form onSubmit={handleSendMessage} className="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
+                    <form onSubmit={handleSendMessage} className="p-3 bg-white border-t border-[#EAECEF] flex items-center gap-2">
                         <input
                             type="text"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             placeholder="Nhập nội dung cần hỗ trợ (câu hỏi, mã đơn, số serial máy)..."
-                            className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-600 transition font-medium"
+                            className="flex-1 px-4 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-xs sm:text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#5B3DF5] transition font-medium"
                         />
                         <button
                             type="submit"
                             disabled={loading || !input.trim()}
-                            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs sm:text-sm transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-40"
+                            className="px-4 py-2.5 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] active:bg-indigo-800 text-white font-bold text-xs sm:text-sm transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-40"
                         >
                             <span>Gửi</span>
                             <Send size={14} />
                         </button>
                     </form>
                 </div>
+            </div>
             </div>
         </div>
     );

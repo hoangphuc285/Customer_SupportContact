@@ -2,6 +2,166 @@
   "nodes": [
     {
       "parameters": {
+        "content": "### Chú thích màu (chung mọi luồng)\n🟦 **Xanh dương:** Tiếp nhận / Trigger  |  🟪 **Tím:** Tra cứu DB, xử lý & điều kiện  |  🟩 **Xanh lá:** AI / Gemini / RAG\n🟧 **Cam:** Chờ duyệt / Chờ khách / Giao nhân viên (`Wait`, `L14`)  |  🟨 **Vàng:** Gửi thông báo, hoàn tất & báo cáo  |  🟥 **Đỏ:** Lỗi, từ chối, gian lận & leo thang (`L00`, `L06`, `L20`)",
+        "height": 130,
+        "width": 780,
+        "color": 7
+      },
+      "id": "cc0b2a19-c48f-548a-9184-f9a789d2cf7c",
+      "name": "Sticky Note - Chú thích màu",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -9312,
+        1449
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Tiếp nhận & Kích hoạt",
+        "height": 834,
+        "width": 238,
+        "color": 5
+      },
+      "id": "ddbb5991-cf4f-5a49-b258-573e117faad2",
+      "name": "Sticky Note - 1. Tiếp nhận & Kích hoạt",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -9312,
+        1604
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Xử lý, Tra cứu & Kiểm tra",
+        "height": 834,
+        "width": 200,
+        "color": 6
+      },
+      "id": "b8436293-169f-5ee4-9934-9bf1e7257c3a",
+      "name": "Sticky Note - 2. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -9050,
+        1604
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Cảnh báo, Gian lận & Xử lý lỗi",
+        "height": 834,
+        "width": 200,
+        "color": 3
+      },
+      "id": "f6432749-94f9-5e09-bc26-021bade34b58",
+      "name": "Sticky Note - 3. Cảnh báo, Gian lận & Xử lý lỗi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -8826,
+        1604
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Xử lý, Tra cứu & Kiểm tra",
+        "height": 834,
+        "width": 1096,
+        "color": 6
+      },
+      "id": "d3e94a7e-3027-5cba-894c-7a62687c7206",
+      "name": "Sticky Note - 4. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -8602,
+        1604
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 5. Xử lý, Tra cứu & Kiểm tra",
+        "height": 834,
+        "width": 200,
+        "color": 6
+      },
+      "id": "8d2c08e3-63c2-5078-90e7-a03fd85057f3",
+      "name": "Sticky Note - 5. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -7482,
+        1604
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 6. Xử lý AI / RAG",
+        "height": 834,
+        "width": 424,
+        "color": 4
+      },
+      "id": "03166308-f98a-5bdf-a3dd-77657289098b",
+      "name": "Sticky Note - 6. Xử lý AI / RAG",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -7258,
+        1604
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 7. Xử lý, Tra cứu & Kiểm tra",
+        "height": 834,
+        "width": 648,
+        "color": 6
+      },
+      "id": "ddd7c5b0-c8c8-5b04-9329-3079cf45297a",
+      "name": "Sticky Note - 7. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -6810,
+        1604
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 8. Cảnh báo, Gian lận & Xử lý lỗi",
+        "height": 834,
+        "width": 686,
+        "color": 3
+      },
+      "id": "a2170cda-2a45-5985-a92f-37227abcece6",
+      "name": "Sticky Note - 8. Cảnh báo, Gian lận & Xử lý lỗi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -6138,
+        1604
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 9. Chờ xác nhận & Điều phối",
+        "height": 834,
+        "width": 276,
+        "color": 2
+      },
+      "id": "db602582-d3e7-5c57-b888-224740bac295",
+      "name": "Sticky Note - 9. Chờ xác nhận & Điều phối",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -5328,
+        1604
+      ]
+    },
+    {
+      "parameters": {
         "workflowInputs": {
           "values": [
             {

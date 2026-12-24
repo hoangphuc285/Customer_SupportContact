@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import LandingHomePage from '@/components/LandingHomePage';
 
 export default function RootPage() {
-    redirect('/user');
+    return <LandingHomePage />;
 }

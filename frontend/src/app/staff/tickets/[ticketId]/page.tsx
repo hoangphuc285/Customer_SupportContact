@@ -272,16 +272,16 @@ export default function ProcessTicketDetailPage() {
             });
             const result = await res.json().catch(() => null);
             if (res.ok && result?.success) {
-                alert(`✅ ${result?.message || 'Đã kích hoạt luồng L14 phân chia phòng ban và gán nhân viên qua n8n thành công!'}`);
+                alert(`${result?.message || 'Đã kích hoạt luồng L14 phân chia phòng ban và gán nhân viên qua n8n thành công!'}`);
                 // Chờ n8n cập nhật MySQL rồi tải lại chi tiết
                 setTimeout(async () => {
                     await fetchDetail();
                 }, 1200);
             } else {
-                alert(`⚠️ Phân ban thất bại: ${result?.message || 'Lỗi không xác định'}`);
+                alert(`Phân ban thất bại: ${result?.message || 'Lỗi không xác định'}`);
             }
         } catch (err: any) {
-            alert(`❌ Lỗi kết nối phân ban L14: ${err?.message || 'Không thể gọi API'}`);
+            alert(`Lỗi kết nối phân ban L14: ${err?.message || 'Không thể gọi API'}`);
         } finally {
             setRoutingL14(false);
         }
@@ -327,18 +327,18 @@ export default function ProcessTicketDetailPage() {
             const resData = await res.json().catch(() => null);
 
             if (res.ok) {
-                setL13Notice(`✅ ${resData?.message || 'Đã kích hoạt Luồng 13 (AI Soạn thư & Đóng Ticket) thành công!'}`);
+                setL13Notice(`${resData?.message || 'Đã kích hoạt Luồng 13 (AI Soạn thư & Đóng Ticket) thành công!'}`);
                 setTimeout(() => {
                     setShowL13Modal(false);
                     setL13Notice(null);
                     fetchDetail();
                 }, 2000);
             } else {
-                setL13Notice(`⚠️ Thất bại: ${resData?.message || 'Không thể kích hoạt Luồng 13'}`);
+                setL13Notice(`Thất bại: ${resData?.message || 'Không thể kích hoạt Luồng 13'}`);
             }
         } catch (err: any) {
             console.error('Lỗi Luồng 13:', err);
-            setL13Notice(`❌ Lỗi kết nối máy chủ: ${err?.message || 'Không thể gửi yêu cầu'}`);
+            setL13Notice(`Lỗi kết nối máy chủ: ${err?.message || 'Không thể gửi yêu cầu'}`);
         } finally {
             setL13Submitting(false);
         }
@@ -361,7 +361,7 @@ export default function ProcessTicketDetailPage() {
                 <div className="p-8 max-w-2xl mx-auto text-center space-y-4">
                     <AlertTriangle className="mx-auto text-rose-500" size={32} />
                     <p className="font-bold text-slate-800 text-sm">{errorMsg || `Không tìm thấy ticket #${ticketId}`}</p>
-                    <Link href="/staff/tickets" className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-2xs">
+                    <Link href="/staff/tickets" className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold ">
                         <ArrowLeft size={14} /> Quay lại danh sách Ticket
                     </Link>
                 </div>
@@ -387,22 +387,22 @@ export default function ProcessTicketDetailPage() {
 
     return (
         <ProtectedRoute>
-            <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
+            <div className="p-6 md:p-8 space-y-6 max-w-[1380px] mx-auto">
                 {/* TOP BAR */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/90">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E5E7EB]">
                     <div className="flex items-center gap-3">
                         <Link
                             href="/staff/tickets"
-                            className="p-2.5 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-slate-600 hover:text-blue-700 transition shadow-2xs"
+                            className="p-2.5 bg-white hover:bg-slate-50 border border-[#E5E7EB] rounded-xl text-slate-600 hover:text-blue-700 transition "
                         >
                             <ArrowLeft size={18} />
                         </Link>
                         <div>
                             <div className="flex items-center gap-2">
-                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wide bg-blue-50 text-blue-700 border border-blue-200">
+                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide bg-blue-50 text-blue-700 border border-blue-200">
                                     L02 • L03 • L06 • L13 • L14
                                 </span>
-                                <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
+                                <h1 className="text-[20px] sm:text-[22px] font-semibold text-[#111827] tracking-tight">
                                     Ticket #{ticket.ticketCode || ticketId}
                                 </h1>
                             </div>
@@ -417,7 +417,7 @@ export default function ProcessTicketDetailPage() {
                         <button
                             onClick={handleAutoRouteL14}
                             disabled={routingL14}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 transition cursor-pointer disabled:opacity-50 shadow-2xs"
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 transition cursor-pointer disabled:opacity-50 "
                             title="Tự động phân tích nội dung để định tuyến phòng ban & gán nhân viên (L14)"
                         >
                             <Building2 size={14} className={routingL14 ? 'animate-spin text-blue-600' : ''} />
@@ -426,7 +426,7 @@ export default function ProcessTicketDetailPage() {
 
                         <button
                             onClick={() => setShowTranslated(!showTranslated)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition shadow-2xs cursor-pointer ${
+                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                                 showTranslated 
                                     ? 'bg-blue-600 border-blue-600 text-white' 
                                     : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -439,7 +439,7 @@ export default function ProcessTicketDetailPage() {
                         <button
                             onClick={handleToggleAi}
                             disabled={togglingAi}
-                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition shadow-2xs cursor-pointer ${
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                                 ticket.aiLocked
                                     ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
                                     : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
@@ -463,7 +463,7 @@ export default function ProcessTicketDetailPage() {
                                 setL13CaseType(ticket.category || ticket.intent || 'GENERAL');
                                 setShowL13Modal(true);
                             }}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-2xs transition active:scale-95 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition active:scale-95 cursor-pointer"
                             title="Soạn giải pháp thô, AI Gemini trau chuốt thành lời phản hồi ân cần và gửi đa kênh"
                         >
                             <Zap size={14} />
@@ -474,19 +474,19 @@ export default function ProcessTicketDetailPage() {
 
                 {/* METRICS STRIP: Sentiment, Risk Score, Intent, SLA */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-                    <div className="p-4 bg-white border border-slate-200/80 rounded-2xl shadow-2xs">
+                    <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl ">
                         <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                             Cảm xúc khách (Sentiment)
                         </div>
                         {getSentimentBadge(ticket.sentiment)}
                     </div>
 
-                    <div className="p-4 bg-white border border-slate-200/80 rounded-2xl shadow-2xs">
+                    <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl ">
                         <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                             Điểm rủi ro (L06 Leo thang)
                         </div>
                         <div className="flex items-center gap-2">
-                            <span className={`text-xl font-black ${
+                            <span className={`text-xl font-semibold ${
                                 (ticket.riskScore || 0) >= 70 ? 'text-rose-600' : (ticket.riskScore || 0) >= 40 ? 'text-amber-600' : 'text-emerald-600'
                             }`}>
                                 {ticket.riskScore ?? 0}/100
@@ -499,7 +499,7 @@ export default function ProcessTicketDetailPage() {
                         </div>
                     </div>
 
-                    <div className="p-4 bg-white border border-slate-200/80 rounded-2xl shadow-2xs">
+                    <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl ">
                         <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                             Ý định trích xuất (L02)
                         </div>
@@ -508,7 +508,7 @@ export default function ProcessTicketDetailPage() {
                         </span>
                     </div>
 
-                    <div className="p-4 bg-white border border-slate-200/80 rounded-2xl shadow-2xs">
+                    <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl ">
                         <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                             Cờ kiểm duyệt (L05/L03)
                         </div>
@@ -525,7 +525,7 @@ export default function ProcessTicketDetailPage() {
                 </div>
 
                 {/* CONVERSATION HISTORY */}
-                <div className="bg-white border border-slate-200/90 rounded-2xl flex flex-col h-[540px] shadow-2xs overflow-hidden">
+                <div className="bg-white border border-[#E5E7EB] rounded-xl flex flex-col h-[540px]  overflow-hidden">
                     {/* Message scroll area */}
                     <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 bg-slate-50/50">
                         {messages.length === 0 ? (
@@ -556,7 +556,7 @@ export default function ProcessTicketDetailPage() {
                                         </div>
 
                                         <div
-                                            className={`max-w-xl p-3.5 rounded-2xl text-xs leading-relaxed shadow-2xs ${
+                                            className={`max-w-xl p-3.5 rounded-xl text-xs leading-relaxed  ${
                                                 isCustomer
                                                     ? 'bg-white border border-slate-200 text-slate-800 rounded-tl-xs'
                                                     : isAi
@@ -583,7 +583,7 @@ export default function ProcessTicketDetailPage() {
                     </div>
 
                     {/* MANUAL REPLY BOX */}
-                    <div className="p-3.5 bg-white border-t border-slate-200/90">
+                    <div className="p-3.5 bg-white border-t border-[#E5E7EB]">
                         {ticket.aiLocked && (
                             <div className="mb-2 text-[11px] font-semibold text-rose-600 flex items-center gap-1.5">
                                 <Lock size={12} /> Chế độ thủ công: AI đã bị khóa cho ticket này. Mọi tin nhắn sẽ do bạn gửi trực tiếp.
@@ -600,7 +600,7 @@ export default function ProcessTicketDetailPage() {
                             <button
                                 type="submit"
                                 disabled={!replyText.trim() || sendingReply}
-                                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-2xs cursor-pointer"
+                                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl font-bold text-xs flex items-center gap-2 transition-all cursor-pointer"
                             >
                                 <Send size={14} />
                                 <span>Gửi</span>
@@ -612,8 +612,8 @@ export default function ProcessTicketDetailPage() {
                 {/* P1: L19 AI ASSIST + MANUAL ASSIGN + AUDIT LOG TIMELINE */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                     {/* L19 AI Assist (7 cols) */}
-                    <section className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#F0F1F3]">
                             <div>
                                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                     <Sparkles className="w-4 h-4 text-blue-700" />
@@ -722,7 +722,7 @@ export default function ProcessTicketDetailPage() {
 
                     {/* Manual Assign + Audit Timeline (5 cols) */}
                     <div className="lg:col-span-5 space-y-5">
-                        <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                        <section className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-3">
                             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                 <UserPlus className="w-4 h-4 text-blue-700" />
                                 <span>Chuyển giao / Phân công thủ công</span>
@@ -758,7 +758,7 @@ export default function ProcessTicketDetailPage() {
                             )}
                         </section>
 
-                        <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                        <section className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-3">
                             <div className="flex items-center justify-between">
                                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                     <History className="w-4 h-4 text-blue-700" />
@@ -798,14 +798,14 @@ export default function ProcessTicketDetailPage() {
                 {/* MODAL PHẢN HỒI NGHIỆP VỤ L13 */}
                 {showL13Modal && (
                     <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 pb-8 px-4 overflow-y-auto animate-in fade-in">
-                        <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl space-y-4 p-6">
-                            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                        <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg overflow-hidden shadow-xl space-y-4 p-6">
+                            <div className="flex items-center justify-between pb-3 border-b border-[#F0F1F3]">
                                 <div className="flex items-center gap-2.5">
                                     <div className="p-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200">
                                         <Zap size={18} />
                                     </div>
                                     <div>
-                                        <h3 className="text-base font-extrabold text-slate-900">
+                                        <h3 className="text-base font-semibold text-slate-900">
                                             Phản Hồi Nghiệp Vụ & Đóng Ticket (L13)
                                         </h3>
                                         <p className="text-xs text-slate-500">
@@ -899,7 +899,7 @@ export default function ProcessTicketDetailPage() {
                                     <button
                                         type="submit"
                                         disabled={l13Submitting}
-                                        className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-2xs"
+                                        className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 "
                                     >
                                         <Zap size={14} className={l13Submitting ? 'animate-spin' : ''} />
                                         <span>{l13Submitting ? 'Đang kích hoạt...' : 'Kích hoạt Luồng 13 & Gửi'}</span>

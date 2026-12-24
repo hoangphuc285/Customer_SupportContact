@@ -3,6 +3,7 @@ import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { 
     Search, 
@@ -120,7 +121,7 @@ function FaqContent() {
     const categoryLabels: Record<string, { label: string; color: string; actionType?: ModalActionType; actionTitle?: string }> = {
         POLICY: { 
             label: 'Chính sách Đổi trả', 
-            color: 'bg-blue-50 text-blue-700 border-blue-200',
+            color: 'bg-[#F4F3FF] text-[#4C30DC] border-[#DDD6FE]',
             actionType: 'REFUND',
             actionTitle: 'Gửi Yêu Cầu Đổi Trả'
         },
@@ -416,49 +417,37 @@ function FaqContent() {
     const availableCategories = ['ALL', ...Array.from(new Set(documents.map(d => d.category).filter(Boolean)))];
 
     return (
-        <div className="space-y-6">
-            {/* HERO BANNER & SEARCH */}
-            <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-                <div className="absolute right-0 top-0 w-80 h-80 bg-white/10 rounded-full blur-3xl pointer-events-none" />
-                
-                <div className="relative z-10 max-w-2xl space-y-4">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-white backdrop-blur-md">
-                        <Database size={13} />
-                        <span>Thư viện chính sách & hướng dẫn LotusCare</span>
-                    </div>
+        <div className="pb-14">
+            <EditorialPageHeader
+                crumb="Trợ giúp & FAQ"
+                badge="Thư viện tri thức LotusCare"
+                badgeIcon={Database}
+                title="Trung tâm trợ giúp &"
+                accentTitle="câu hỏi thường gặp."
+                description="Tìm kiếm tài liệu chính sách, hướng dẫn kỹ thuật hoặc gửi trực tiếp yêu cầu đổi trả, bảo hành và khiếu nại."
+            />
 
-                    <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-snug">
-                        Trung Tâm Trợ Giúp & Hỏi Đáp (FAQ)
-                    </h1>
-
-                    <p className="text-sky-100 text-xs sm:text-sm leading-relaxed">
-                        Tìm kiếm bài viết chính sách, hướng dẫn kỹ thuật và gửi trực tiếp yêu cầu <strong>Đổi trả</strong>, <strong>Bảo hành</strong> hoặc <strong>Khiếu nại</strong> ngay tại đây.
-                    </p>
-
-                    {/* Ô TÌM KIẾM BÀI VIẾT */}
-                    <div className="pt-2">
-                        <div className="relative flex items-center bg-white rounded-2xl p-1.5 shadow-lg">
-                            <Search size={18} className="text-slate-400 ml-3 shrink-0" />
-                            <input
-                                type="text"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Nhập từ khóa tìm kiếm (bảo hành, hoàn tiền 7 ngày, tra cứu đơn...)"
-                                className="w-full px-3 py-2 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none rounded-xl"
-                            />
-                            {searchQuery && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchQuery('')}
-                                    className="px-3 text-xs text-slate-400 hover:text-slate-600 font-semibold cursor-pointer"
-                                >
-                                    Xóa
-                                </button>
-                            )}
-                        </div>
-                    </div>
+            <div className="px-6 sm:px-10 lg:px-14 pt-8 space-y-6">
+                {/* Ô TÌM KIẾM BÀI VIẾT */}
+                <div className="relative max-w-2xl">
+                    <Search size={16} className="text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Nhập từ khóa tìm kiếm (bảo hành, hoàn tiền 7 ngày, tra cứu đơn...)"
+                        className="w-full h-11 pl-10 pr-16 bg-white border border-[#E5E7EB] rounded-xl text-[13.5px] text-[#0F1115] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B3DF5] focus:ring-2 focus:ring-[#5B3DF5]/15 transition-colors"
+                    />
+                    {searchQuery && (
+                        <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-1 text-[12px] text-[#6B707B] hover:text-[#0F1115] font-medium cursor-pointer"
+                        >
+                            Xóa
+                        </button>
+                    )}
                 </div>
-            </div>
 
             {/* ======================================================== */}
             {/* THANH CHỌN DANH MỤC (PILL TABS THEO KB_DOCUMENTS)       */}
@@ -477,8 +466,8 @@ function FaqContent() {
                             onClick={() => setSelectedCategory(cat)}
                             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
                                 isSelected
-                                    ? 'bg-indigo-600 text-white shadow-sm'
-                                    : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
+                                    ? 'bg-[#5B3DF5] text-white shadow-sm'
+                                    : 'bg-white border border-[#EAECEF] text-[#5C606C] hover:border-slate-300'
                             }`}
                         >
                             {cat === 'ALL' ? 'Tất cả bài viết' : catInfo.label}
@@ -497,7 +486,7 @@ function FaqContent() {
                             <Sparkles size={13} />
                             <span>Thao tác nhanh cho danh mục này</span>
                         </div>
-                        <h4 className="font-extrabold text-sm sm:text-base text-white">
+                        <h4 className="font-semibold text-sm sm:text-base text-white">
                             {selectedCategory === 'WARRANTY' && 'Bạn muốn gửi yêu cầu bảo hành hoặc sửa chữa thiết bị?'}
                             {selectedCategory === 'POLICY' && 'Bạn muốn yêu cầu đổi sản phẩm mới hoặc hoàn tiền trong 7 ngày?'}
                             {selectedCategory === 'COMPLAINT' && 'Bạn muốn khiếu nại chất lượng dịch vụ hoặc thái độ nhân viên?'}
@@ -525,7 +514,7 @@ function FaqContent() {
                             <button
                                 type="button"
                                 onClick={() => handleOpenModal('REFUND')}
-                                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
+                                className="px-4 py-2.5 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
                             >
                                 <RotateCcw size={14} />
                                 <span>Gửi Yêu Cầu Đổi Trả</span>
@@ -555,7 +544,7 @@ function FaqContent() {
                             <button
                                 type="button"
                                 onClick={() => handleOpenModal('WARRANTY')}
-                                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
+                                className="px-4 py-2.5 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Send size={14} />
                                 <span>Gửi Yêu Cầu Hỗ Trợ</span>
@@ -572,7 +561,7 @@ function FaqContent() {
                     <button
                         type="button"
                         onClick={fetchKbDocuments}
-                        className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer"
+                        className="flex items-center gap-1 text-[#5B3DF5] hover:text-indigo-800 font-semibold cursor-pointer"
                     >
                         <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
                         <span>Tải lại</span>
@@ -580,12 +569,12 @@ function FaqContent() {
                 </div>
 
                 {loading ? (
-                    <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400 space-y-2">
-                        <RefreshCw size={20} className="animate-spin mx-auto text-indigo-600" />
+                    <div className="bg-white rounded-2xl border border-[#EAECEF] p-8 text-center text-xs text-slate-400 space-y-2">
+                        <RefreshCw size={20} className="animate-spin mx-auto text-[#5B3DF5]" />
                         <p>Đang tải danh sách bài viết hướng dẫn...</p>
                     </div>
                 ) : filteredDocs.length === 0 ? (
-                    <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
+                    <div className="bg-white rounded-2xl border border-[#EAECEF] p-8 text-center space-y-2">
                         <BookOpen size={32} className="mx-auto text-slate-300" />
                         <p className="text-xs font-bold text-slate-700">Không tìm thấy bài viết nào phù hợp</p>
                         <p className="text-[11px] text-slate-400">Thử tìm kiếm với từ khóa khác hoặc mở chat để được hỗ trợ</p>
@@ -594,12 +583,12 @@ function FaqContent() {
                     <div className="grid grid-cols-1 gap-3">
                         {filteredDocs.map((doc) => {
                             const isExpanded = expandedDocId === doc.id;
-                            const catInfo = categoryLabels[doc.category] || { label: doc.category, color: 'bg-slate-100 text-slate-700 border-slate-200' };
+                            const catInfo = categoryLabels[doc.category] || { label: doc.category, color: 'bg-slate-100 text-slate-700 border-[#EAECEF]' };
 
                             return (
                                 <div
                                     key={doc.id}
-                                    className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:border-indigo-300 transition"
+                                    className="bg-white rounded-2xl border border-[#EAECEF] overflow-hidden shadow-xs hover:border-indigo-300 transition"
                                 >
                                     <div
                                         onClick={() => setExpandedDocId(isExpanded ? null : doc.id)}
@@ -610,12 +599,12 @@ function FaqContent() {
                                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${catInfo.color}`}>
                                                     {catInfo.label}
                                                 </span>
-                                                <span className="px-1.5 py-0.5 bg-slate-100 text-slate-600 font-semibold rounded text-[10px]">
+                                                <span className="px-1.5 py-0.5 bg-slate-100 text-[#5C606C] font-semibold rounded text-[10px]">
                                                     Phiên bản {doc.version}
                                                 </span>
                                             </div>
 
-                                            <h3 className="font-bold text-sm sm:text-base text-slate-900 leading-snug hover:text-indigo-600 transition">
+                                            <h3 className="font-bold text-sm sm:text-base text-[#0F1115] leading-snug hover:text-[#5B3DF5] transition">
                                                 {doc.title}
                                             </h3>
 
@@ -627,22 +616,22 @@ function FaqContent() {
                                         <ChevronDown
                                             size={20}
                                             className={`text-slate-400 shrink-0 transition-transform duration-200 mt-1 ${
-                                                isExpanded ? 'rotate-180 text-indigo-600' : ''
+                                                isExpanded ? 'rotate-180 text-[#5B3DF5]' : ''
                                             }`}
                                         />
                                     </div>
 
                                     {/* CHI TIẾT TÀI LIỆU KHI MỞ RỘNG */}
                                     {isExpanded && (
-                                        <div className="px-5 pb-5 pt-2 border-t border-slate-100 bg-slate-50/60 space-y-3 text-xs text-slate-700">
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] p-3 rounded-xl bg-white border border-slate-200">
+                                        <div className="px-5 pb-5 pt-2 border-t border-[#F0F1F3] bg-[#FCFCFD] space-y-3 text-xs text-slate-700">
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] p-3 rounded-xl bg-white border border-[#EAECEF]">
                                                 <div>
                                                     <span className="text-slate-500 block">Danh mục:</span>
                                                     <strong className="text-slate-800">{catInfo.label}</strong>
                                                 </div>
                                                 <div>
                                                     <span className="text-slate-500 block">Phiên bản:</span>
-                                                    <strong className="text-indigo-700">v{doc.version}</strong>
+                                                    <strong className="text-[#4C30DC]">v{doc.version}</strong>
                                                 </div>
                                                 <div>
                                                     <span className="text-slate-500 block">Ngôn ngữ:</span>
@@ -650,12 +639,12 @@ function FaqContent() {
                                                 </div>
                                             </div>
 
-                                            <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
-                                                <div className="flex items-center gap-1.5 text-indigo-700 font-bold text-xs">
+                                            <div className="bg-white p-3.5 rounded-xl border border-[#EAECEF] space-y-2">
+                                                <div className="flex items-center gap-1.5 text-[#4C30DC] font-bold text-xs">
                                                     <Sparkles size={14} />
                                                     <span>Tóm tắt chính sách áp dụng:</span>
                                                 </div>
-                                                <p className="text-slate-600 leading-relaxed">
+                                                <p className="text-[#5C606C] leading-relaxed">
                                                     {doc.category === 'POLICY' && (
                                                         'Khách hàng có quyền yêu cầu hoàn tiền hoặc đổi mới sản phẩm lỗi kỹ thuật trong vòng 7 ngày kể từ khi nhận hàng (tùy chính sách áp dụng theo từng đơn). Hệ thống phân cấp duyệt: Đơn ≤ 500.000đ được duyệt tự động sau khi kiểm tra hợp lệ; đơn > 500.000đ đến 5.000.000đ duyệt bởi Trưởng nhóm CSKH; đơn > 5.000.000đ duyệt bởi Quản lý.'
                                                     )}
@@ -692,7 +681,7 @@ function FaqContent() {
                                                             doc.category === 'COMPLAINT' ? 'COMPLAINT' : 'SHIPPING';
                                                         handleOpenModal(targetType);
                                                     }}
-                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition cursor-pointer"
+                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F4F3FF] hover:bg-indigo-100 text-[#4C30DC] font-bold text-xs transition cursor-pointer"
                                                 >
                                                     <span>Gửi yêu cầu theo chính sách này</span>
                                                     <ArrowRight size={13} />
@@ -708,15 +697,15 @@ function FaqContent() {
             </div>
 
             {/* CALLOUT ACTION BOX */}
-            <div className="p-5 rounded-2xl bg-indigo-50 border border-indigo-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="p-5 rounded-2xl bg-[#F4F3FF] border border-indigo-100 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="space-y-1 text-center sm:text-left">
                     <h4 className="font-bold text-sm text-indigo-950">Chưa tìm thấy giải đáp cho vấn đề của bạn?</h4>
-                    <p className="text-xs text-indigo-700">Chat ngay với Trợ lý AI ở góc phải hoặc gửi Phiếu hỗ trợ mới để được giải quyết.</p>
+                    <p className="text-xs text-[#4C30DC]">Chat ngay với Trợ lý AI ở góc phải hoặc gửi Phiếu hỗ trợ mới để được giải quyết.</p>
                 </div>
                 <div className="flex items-center gap-2">
                     <Link
                         href="/user/chat"
-                        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-xs"
+                        className="px-4 py-2 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-bold text-xs transition flex items-center gap-1.5 shadow-xs"
                     >
                         <MessageSquare size={14} />
                         <span>Mở Live Chat AI</span>
@@ -724,7 +713,7 @@ function FaqContent() {
                     <button
                         type="button"
                         onClick={() => handleOpenModal('WARRANTY')}
-                        className="px-4 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-bold text-xs transition cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-white border border-[#DDD6FE] text-[#4C30DC] hover:bg-[#F4F3FF] font-bold text-xs transition cursor-pointer"
                     >
                         <span>Gửi Yêu Cầu Mới</span>
                     </button>
@@ -737,13 +726,13 @@ function FaqContent() {
             {isModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
                     <div 
-                        className="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]"
+                        className="bg-white rounded-[18px] shadow-2xl w-full max-w-xl overflow-hidden border border-[#EAECEF] flex flex-col max-h-[90vh]"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* MODAL HEADER */}
                         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
                             <div>
-                                <h3 className="font-black text-base sm:text-lg flex items-center gap-2">
+                                <h3 className="font-semibold text-base sm:text-lg flex items-center gap-2">
                                     <Sparkles size={18} className="text-amber-400" />
                                     <span>Gửi Yêu Cầu Dịch Vụ Khách Hàng</span>
                                 </h3>
@@ -768,19 +757,19 @@ function FaqContent() {
                                 </div>
 
                                 <div className="space-y-1">
-                                    <h4 className="text-lg font-black text-slate-900">{submitSuccess.title}</h4>
-                                    <p className="text-xs text-slate-600 max-w-md mx-auto">{submitSuccess.description}</p>
+                                    <h4 className="text-lg font-semibold text-[#0F1115]">{submitSuccess.title}</h4>
+                                    <p className="text-xs text-[#5C606C] max-w-md mx-auto">{submitSuccess.description}</p>
                                 </div>
 
-                                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-left max-w-md mx-auto">
+                                <div className="p-4 rounded-2xl bg-[#FCFCFD] border border-[#EAECEF] space-y-2 text-left max-w-md mx-auto">
                                     <div className="flex items-center justify-between">
                                         <span className="text-xs text-slate-500">Mã hồ sơ:</span>
                                         <div className="flex items-center gap-1.5">
-                                            <span className="font-mono font-bold text-sm text-indigo-600">{submitSuccess.code}</span>
+                                            <span className="font-mono font-bold text-sm text-[#5B3DF5]">{submitSuccess.code}</span>
                                             <button
                                                 type="button"
                                                 onClick={() => handleCopyCode(submitSuccess.code)}
-                                                className="p-1 text-slate-400 hover:text-slate-600"
+                                                className="p-1 text-slate-400 hover:text-[#5C606C]"
                                             >
                                                 {copiedCode ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
                                             </button>
@@ -808,7 +797,7 @@ function FaqContent() {
                                     <Link
                                         href={`/user/tickets?q=${encodeURIComponent(submitSuccess.ticketCode || submitSuccess.code)}`}
                                         onClick={() => setIsModalOpen(false)}
-                                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20"
+                                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20"
                                     >
                                         <FileText size={14} />
                                         <span>Xem Tiến Trình Tại Vé Hỗ Trợ</span>
@@ -829,14 +818,14 @@ function FaqContent() {
                             /* BIỂU MẪU NHẬP LIỆU */
                             <div className="flex flex-col flex-1 overflow-hidden">
                                 {/* TAB HEADER CHỌN LOẠI YÊU CẦU */}
-                                <div className="grid grid-cols-4 border-b border-slate-200 bg-slate-50 shrink-0">
+                                <div className="grid grid-cols-4 border-b border-[#EAECEF] bg-[#FCFCFD] shrink-0">
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('WARRANTY')}
                                         className={`py-3 px-2 text-center text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 border-b-2 cursor-pointer ${
                                             activeTab === 'WARRANTY'
                                                 ? 'border-amber-500 text-amber-700 bg-white'
-                                                : 'border-transparent text-slate-500 hover:text-slate-900'
+                                                : 'border-transparent text-slate-500 hover:text-[#0F1115]'
                                         }`}
                                     >
                                         <Shield size={14} className={activeTab === 'WARRANTY' ? 'text-amber-500' : ''} />
@@ -847,11 +836,11 @@ function FaqContent() {
                                         onClick={() => setActiveTab('REFUND')}
                                         className={`py-3 px-2 text-center text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 border-b-2 cursor-pointer ${
                                             activeTab === 'REFUND'
-                                                ? 'border-blue-600 text-blue-700 bg-white'
-                                                : 'border-transparent text-slate-500 hover:text-slate-900'
+                                                ? 'border-blue-600 text-[#4C30DC] bg-white'
+                                                : 'border-transparent text-slate-500 hover:text-[#0F1115]'
                                         }`}
                                     >
-                                        <RotateCcw size={14} className={activeTab === 'REFUND' ? 'text-blue-600' : ''} />
+                                        <RotateCcw size={14} className={activeTab === 'REFUND' ? 'text-[#5B3DF5]' : ''} />
                                         <span>Đổi Trả</span>
                                     </button>
                                     <button
@@ -860,7 +849,7 @@ function FaqContent() {
                                         className={`py-3 px-2 text-center text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 border-b-2 cursor-pointer ${
                                             activeTab === 'COMPLAINT'
                                                 ? 'border-rose-600 text-rose-700 bg-white'
-                                                : 'border-transparent text-slate-500 hover:text-slate-900'
+                                                : 'border-transparent text-slate-500 hover:text-[#0F1115]'
                                         }`}
                                     >
                                         <AlertTriangle size={14} className={activeTab === 'COMPLAINT' ? 'text-rose-600' : ''} />
@@ -872,7 +861,7 @@ function FaqContent() {
                                         className={`py-3 px-2 text-center text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 border-b-2 cursor-pointer ${
                                             activeTab === 'SHIPPING'
                                                 ? 'border-emerald-600 text-emerald-700 bg-white'
-                                                : 'border-transparent text-slate-500 hover:text-slate-900'
+                                                : 'border-transparent text-slate-500 hover:text-[#0F1115]'
                                         }`}
                                     >
                                         <Truck size={14} className={activeTab === 'SHIPPING' ? 'text-emerald-600' : ''} />
@@ -906,7 +895,7 @@ function FaqContent() {
                                                     onChange={(e) => setWarrantyForm({ ...warrantyForm, serialNumber: e.target.value })}
                                                     placeholder="Nhập số serial trên thiết bị hoặc trong mục Đơn hàng"
                                                     required
-                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-mono focus:outline-none focus:border-amber-500"
+                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm font-mono focus:outline-none focus:border-amber-500"
                                                 />
                                             </div>
 
@@ -917,7 +906,7 @@ function FaqContent() {
                                                 <select
                                                     value={warrantyForm.serviceType}
                                                     onChange={(e) => setWarrantyForm({ ...warrantyForm, serviceType: e.target.value })}
-                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-amber-500"
+                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-amber-500"
                                                 >
                                                     <option value="SEND_IN">Gửi qua Bưu điện (Miễn cước VNPost theo hợp đồng)</option>
                                                     <option value="CARRY_IN">Mang trực tiếp đến Trạm dịch vụ LotusCare</option>
@@ -934,7 +923,7 @@ function FaqContent() {
                                                     value={warrantyForm.issueDescription}
                                                     onChange={(e) => setWarrantyForm({ ...warrantyForm, issueDescription: e.target.value })}
                                                     placeholder="Mô tả hiện tượng lỗi (ví dụ: máy không lên nguồn, rè loa, mất kết nối Bluetooth...)"
-                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-amber-500"
+                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-amber-500"
                                                 />
                                             </div>
                                         </div>
@@ -943,7 +932,7 @@ function FaqContent() {
                                     {/* TAB 2: ĐỔI TRẢ */}
                                     {activeTab === 'REFUND' && (
                                         <div className="space-y-3.5">
-                                            <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-200 text-blue-900 text-xs">
+                                            <div className="p-3 rounded-xl bg-[#F4F3FF]/80 border border-[#DDD6FE] text-blue-900 text-xs">
                                                 <strong>Chính sách đổi trả:</strong> Áp dụng đổi trả / hoàn tiền trong 7 ngày. Đơn ≤ 500k tự động duyệt, đơn ≤ 5 triệu Trưởng nhóm duyệt, đơn &gt; 5 triệu Giám đốc duyệt.
                                             </div>
 
@@ -958,7 +947,7 @@ function FaqContent() {
                                                         onChange={(e) => setRefundForm({ ...refundForm, orderCode: e.target.value })}
                                                         placeholder="Nhập mã đơn hàng của bạn"
                                                         required
-                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-mono focus:outline-none focus:border-blue-500"
+                                                        className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm font-mono focus:outline-none focus:border-[#5B3DF5]"
                                                     />
                                                 </div>
                                                 <div>
@@ -971,7 +960,7 @@ function FaqContent() {
                                                         value={refundForm.amount}
                                                         onChange={(e) => setRefundForm({ ...refundForm, amount: e.target.value })}
                                                         placeholder="Để trống để hoàn toàn bộ đơn"
-                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-blue-500"
+                                                        className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-[#5B3DF5]"
                                                     />
                                                 </div>
                                             </div>
@@ -983,7 +972,7 @@ function FaqContent() {
                                                 <select
                                                     value={refundForm.reason}
                                                     onChange={(e) => setRefundForm({ ...refundForm, reason: e.target.value })}
-                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-blue-500"
+                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-[#5B3DF5]"
                                                 >
                                                     <option value="Sản phẩm lỗi kỹ thuật trong 7 ngày">Sản phẩm lỗi kỹ thuật trong 7 ngày</option>
                                                     <option value="Hàng bể vỡ do quá trình vận chuyển">Hàng bể vỡ do quá trình vận chuyển</option>
@@ -1002,7 +991,7 @@ function FaqContent() {
                                                     value={refundForm.evidenceUrl}
                                                     onChange={(e) => setRefundForm({ ...refundForm, evidenceUrl: e.target.value })}
                                                     placeholder="https://..."
-                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-blue-500"
+                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-[#5B3DF5]"
                                                 />
                                             </div>
                                         </div>
@@ -1023,7 +1012,7 @@ function FaqContent() {
                                                     <select
                                                         value={complaintForm.type}
                                                         onChange={(e) => setComplaintForm({ ...complaintForm, type: e.target.value })}
-                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-rose-500"
+                                                        className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-rose-500"
                                                     >
                                                         <option value="STAFF">Thái độ phục vụ của nhân viên</option>
                                                         <option value="DELIVERY">Vận chuyển & Giao hàng chậm trễ</option>
@@ -1040,7 +1029,7 @@ function FaqContent() {
                                                     <select
                                                         value={complaintForm.severity}
                                                         onChange={(e) => setComplaintForm({ ...complaintForm, severity: e.target.value })}
-                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-rose-500"
+                                                        className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-rose-500"
                                                     >
                                                         <option value="CRITICAL">P1 - Khẩn cấp (phản hồi ≤ 15p, xử lý ≤ 2h)</option>
                                                         <option value="MAJOR">P2 - Nghiêm trọng (phản hồi ≤ 1h, xử lý ≤ 12h)</option>
@@ -1059,7 +1048,7 @@ function FaqContent() {
                                                     onChange={(e) => setComplaintForm({ ...complaintForm, description: e.target.value })}
                                                     placeholder="Vui lòng cung cấp chi tiết sự việc, thời gian xảy ra, nhân viên hoặc shipper liên quan..."
                                                     required
-                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-rose-500"
+                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-rose-500"
                                                 />
                                             </div>
                                         </div>
@@ -1081,7 +1070,7 @@ function FaqContent() {
                                                     value={shippingForm.orderCode}
                                                     onChange={(e) => setShippingForm({ ...shippingForm, orderCode: e.target.value })}
                                                     placeholder="Nhập mã đơn hàng cần kiểm tra"
-                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-mono focus:outline-none focus:border-emerald-500"
+                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm font-mono focus:outline-none focus:border-emerald-500"
                                                 />
                                             </div>
 
@@ -1094,18 +1083,18 @@ function FaqContent() {
                                                     value={shippingForm.content}
                                                     onChange={(e) => setShippingForm({ ...shippingForm, content: e.target.value })}
                                                     placeholder="Ví dụ: Đơn hàng giao trễ 2 ngày, xin kiểm tra vị trí bưu phẩm..."
-                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-emerald-500"
+                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-emerald-500"
                                                 />
                                             </div>
                                         </div>
                                     )}
 
                                     {/* FOOTER NÚT BẤM */}
-                                    <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                                    <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#F0F1F3]">
                                         <button
                                             type="button"
                                             onClick={() => setIsModalOpen(false)}
-                                            className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold text-xs cursor-pointer"
+                                            className="px-4 py-2 rounded-xl text-[#5C606C] hover:bg-slate-100 font-semibold text-xs cursor-pointer"
                                         >
                                             Hủy bỏ
                                         </button>
@@ -1114,7 +1103,7 @@ function FaqContent() {
                                             disabled={submitting}
                                             className={`px-5 py-2.5 rounded-xl text-white font-bold text-xs transition flex items-center gap-2 shadow-md cursor-pointer ${
                                                 activeTab === 'WARRANTY' ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20' :
-                                                activeTab === 'REFUND' ? 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20' :
+                                                activeTab === 'REFUND' ? 'bg-[#5B3DF5] hover:bg-[#4C30DC] shadow-blue-600/20' :
                                                 activeTab === 'COMPLAINT' ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20' :
                                                 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
                                             }`}
@@ -1143,6 +1132,7 @@ function FaqContent() {
                     </div>
                 </div>
             )}
+            </div>
         </div>
     );
 }
@@ -1150,8 +1140,8 @@ function FaqContent() {
 export default function FaqPage() {
     return (
         <Suspense fallback={
-            <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center text-xs text-slate-400 space-y-2">
-                <RefreshCw size={24} className="animate-spin mx-auto text-indigo-600" />
+            <div className="bg-white rounded-[18px] border border-[#EAECEF] p-8 text-center text-xs text-slate-400 space-y-2">
+                <RefreshCw size={24} className="animate-spin mx-auto text-[#5B3DF5]" />
                 <p>Đang tải Trung Tâm Trợ Giúp...</p>
             </div>
         }>

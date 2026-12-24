@@ -3,6 +3,150 @@
   "nodes": [
     {
       "parameters": {
+        "content": "### Chú thích màu (chung mọi luồng)\n🟦 **Xanh dương:** Tiếp nhận / Trigger  |  🟪 **Tím:** Tra cứu DB, xử lý & điều kiện  |  🟩 **Xanh lá:** AI / Gemini / RAG\n🟧 **Cam:** Chờ duyệt / Chờ khách / Giao nhân viên (`Wait`, `L14`)  |  🟨 **Vàng:** Gửi thông báo, hoàn tất & báo cáo  |  🟥 **Đỏ:** Lỗi, từ chối, gian lận & leo thang (`L00`, `L06`, `L20`)",
+        "height": 130,
+        "width": 780,
+        "color": 7
+      },
+      "id": "3e5d2af1-51e9-5937-945a-fcc78deeeaa1",
+      "name": "Sticky Note - Chú thích màu",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -327
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Tiếp nhận & Kích hoạt",
+        "height": 678,
+        "width": 236,
+        "color": 5
+      },
+      "id": "f154180b-2133-521f-a2e0-ac7c0947dfde",
+      "name": "Sticky Note - 1. Tiếp nhận & Kích hoạt",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -172
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Xử lý, Tra cứu & Kiểm tra",
+        "height": 678,
+        "width": 416,
+        "color": 6
+      },
+      "id": "4cdb3d95-bf77-50ac-8386-a4bacc359ff9",
+      "name": "Sticky Note - 2. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        212,
+        -172
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Thông báo & Hoàn tất",
+        "height": 678,
+        "width": 416,
+        "color": 1
+      },
+      "id": "ce6cf160-879e-5467-bd63-f2728304e95e",
+      "name": "Sticky Note - 3. Thông báo & Hoàn tất",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        652,
+        -172
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Xử lý, Tra cứu & Kiểm tra",
+        "height": 678,
+        "width": 1076,
+        "color": 6
+      },
+      "id": "0b69cf3e-4ed4-52f8-b5e9-089c5b48e1b6",
+      "name": "Sticky Note - 4. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1092,
+        -172
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 5. Xử lý, Tra cứu & Kiểm tra",
+        "height": 678,
+        "width": 416,
+        "color": 6
+      },
+      "id": "b9742852-214b-5e6c-9d5e-a2362ab0c4d0",
+      "name": "Sticky Note - 5. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2192,
+        -172
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 6. Chờ xác nhận & Điều phối",
+        "height": 678,
+        "width": 200,
+        "color": 2
+      },
+      "id": "d3528007-a650-5698-8368-8f14c0c3598b",
+      "name": "Sticky Note - 6. Chờ xác nhận & Điều phối",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2632,
+        -172
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 7. Thông báo & Hoàn tất",
+        "height": 678,
+        "width": 206,
+        "color": 1
+      },
+      "id": "4f58c7ea-94a4-503b-a720-e452e9311513",
+      "name": "Sticky Note - 7. Thông báo & Hoàn tất",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2852,
+        -172
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 8. Chờ xác nhận & Điều phối",
+        "height": 678,
+        "width": 246,
+        "color": 2
+      },
+      "id": "99e4fc92-560e-5e9e-939c-392a77aeaefa",
+      "name": "Sticky Note - 8. Chờ xác nhận & Điều phối",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3082,
+        -172
+      ]
+    },
+    {
+      "parameters": {
         "inputSource": "passthrough"
       },
       "id": "3001e1c6-3323-5ae0-bea4-6a2a3317d6fa",

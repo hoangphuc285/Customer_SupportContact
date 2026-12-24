@@ -1,18 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { API_BASE, getAuthHeaders } from '@/utils/api';
-import {
-    ShieldAlert,
-    RefreshCw,
-    Search,
-    CheckCircle2,
-    AlertTriangle,
-    Eye,
-    Ban,
-    AlertCircle,
-} from 'lucide-react';
+import { ShieldAlert, Eye, AlertTriangle, Ban, RefreshCw } from 'lucide-react';
+import { PageHeader, UnderlineTabs, KpiMetric, StatusBadge, NoticeBanner, wsBtn } from '@/components/workspace/ui';
+import { DataTableCard, wsTable, exportRowsToCsv } from '@/components/workspace/DataTableCard';
 
 interface FraudSignalItem {
     id: number;
@@ -29,11 +22,11 @@ interface FraudSignalItem {
     createdAt: string | null;
 }
 
-const STATUS_META: Record<string, { label: string; cls: string }> = {
-    NEW: { label: 'Mới phát hiện', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-    REVIEWED: { label: 'Đã xem xét', cls: 'bg-blue-50 text-blue-800 border-blue-200' },
-    CONFIRMED: { label: 'Xác nhận gian lận', cls: 'bg-rose-50 text-rose-800 border-rose-200' },
-    DISMISSED: { label: 'Bỏ qua', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+const STATUS_META: Record<string, { label: string; tone: 'warning' | 'blue' | 'danger' | 'neutral' }> = {
+    NEW: { label: 'Mới phát hiện', tone: 'warning' },
+    REVIEWED: { label: 'Đã xem xét', tone: 'blue' },
+    CONFIRMED: { label: 'Xác nhận gian lận', tone: 'danger' },
+    DISMISSED: { label: 'Bỏ qua', tone: 'neutral' },
 };
 
 export default function StaffFraudSignalsPage() {
@@ -42,17 +35,17 @@ export default function StaffFraudSignalsPage() {
     const [error, setError] = useState<string | null>(null);
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [searchQuery, setSearchQuery] = useState('');
+    const [page, setPage] = useState(1);
+    const pageSize = 15;
     const [updatingId, setUpdatingId] = useState<number | null>(null);
-    const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+    const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
     const fetchSignals = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
             const res = await fetch(`${API_BASE}/api/staff/fraud-signals`, { headers: getAuthHeaders() });
-            if (!res.ok) {
-                throw new Error(`Không thể tải tín hiệu gian lận (HTTP ${res.status})`);
-            }
+            if (!res.ok) throw new Error(`Không thể tải tín hiệu gian lận (HTTP ${res.status})`);
             const data = await res.json();
             setSignals(Array.isArray(data) ? data : []);
         } catch (err: any) {
@@ -75,36 +68,15 @@ export default function StaffFraudSignalsPage() {
                 body: JSON.stringify({ status }),
             });
             const json = await res.json().catch(() => null);
-            if (!res.ok) {
-                throw new Error(json?.error || `HTTP ${res.status}`);
-            }
+            if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
             setSignals((prev) => prev.map((s) => (s.id === id ? { ...s, status } : s)));
-            setNotice({ type: 'ok', text: `Đã cập nhật tín hiệu #${id} sang trạng thái ${STATUS_META[status].label}.` });
+            setNotice({ tone: 'success', text: `Đã cập nhật tín hiệu #${id} sang trạng thái ${STATUS_META[status].label}.` });
             setTimeout(() => setNotice(null), 4000);
         } catch (err: any) {
-            setNotice({ type: 'err', text: `Cập nhật thất bại: ${err?.message || 'Lỗi không xác định'}` });
+            setNotice({ tone: 'error', text: `Cập nhật thất bại: ${err?.message || 'Lỗi không xác định'}` });
         } finally {
             setUpdatingId(null);
         }
-    };
-
-    const filtered = signals.filter((s) => {
-        if (statusFilter !== 'ALL' && s.status !== statusFilter) return false;
-        if (!searchQuery.trim()) return true;
-        const q = searchQuery.toLowerCase();
-        return (
-            String(s.customerName || '').toLowerCase().includes(q) ||
-            String(s.refundCode || '').toLowerCase().includes(q) ||
-            String(s.warrantyCaseCode || '').toLowerCase().includes(q) ||
-            String(s.ruleCode || '').toLowerCase().includes(q)
-        );
-    });
-
-    const stats = {
-        total: signals.length,
-        fresh: signals.filter((s) => s.status === 'NEW').length,
-        confirmed: signals.filter((s) => s.status === 'CONFIRMED').length,
-        highScore: signals.filter((s) => s.score >= 70).length,
     };
 
     const formatDetail = (detail: FraudSignalItem['detail']) => {
@@ -117,205 +89,180 @@ export default function StaffFraudSignalsPage() {
         }
     };
 
+    const filtered = useMemo(() => {
+        return signals.filter((s) => {
+            if (statusFilter !== 'ALL' && s.status !== statusFilter) return false;
+            if (!searchQuery.trim()) return true;
+            const q = searchQuery.toLowerCase();
+            return (
+                String(s.customerName || '').toLowerCase().includes(q) ||
+                String(s.refundCode || '').toLowerCase().includes(q) ||
+                String(s.warrantyCaseCode || '').toLowerCase().includes(q) ||
+                String(s.ruleCode || '').toLowerCase().includes(q)
+            );
+        });
+    }, [signals, statusFilter, searchQuery]);
+
+    const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+    const stats = {
+        total: signals.length,
+        fresh: signals.filter((s) => s.status === 'NEW').length,
+        confirmed: signals.filter((s) => s.status === 'CONFIRMED').length,
+        highScore: signals.filter((s) => s.score >= 70).length,
+    };
+
+    const handleExport = () => {
+        exportRowsToCsv(
+            'lotuscare-fraud-signals.csv',
+            ['ID', 'Khách hàng', 'Mã hồ sơ', 'Quy tắc', 'Điểm', 'Chi tiết', 'Trạng thái'],
+            filtered.map((s) => [
+                s.id,
+                s.customerName || (s.customerId ? `Khách #${s.customerId}` : ''),
+                s.refundCode || s.warrantyCaseCode || '',
+                s.ruleCode,
+                s.score,
+                formatDetail(s.detail),
+                STATUS_META[s.status]?.label || s.status,
+            ])
+        );
+    };
+
     return (
         <ProtectedRoute>
-            <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
-                {/* Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
-                    <div>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 mb-1">
-                            <ShieldAlert className="w-3.5 h-3.5" />
-                            Giám sát rủi ro chính sách (L20)
-                        </span>
-                        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                            Cảnh báo gian lận & lạm dụng
-                        </h1>
-                        <p className="text-sm text-slate-600 mt-1">
-                            Theo dõi và thẩm định các tín hiệu bất thường từ yêu cầu hoàn tiền và bảo hành.
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={fetchSignals}
-                        disabled={loading}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition-colors duration-200 disabled:opacity-50 cursor-pointer"
-                    >
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                        <span>Làm mới</span>
-                    </button>
-                </div>
-
-                {notice && (
-                    <div
-                        role="status"
-                        className={`p-3.5 rounded-xl border text-sm font-medium flex items-center gap-2 ${
-                            notice.type === 'ok'
-                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                : 'bg-rose-50 border-rose-200 text-rose-800'
-                        }`}
-                    >
-                        {notice.type === 'ok' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-                        <span>{notice.text}</span>
-                    </div>
-                )}
-
-                {/* KPI Strip */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-                        <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Tổng tín hiệu</p>
-                        <p className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{stats.total}</p>
-                    </div>
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-                        <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Mới cần xem</p>
-                        <p className="text-2xl font-bold text-amber-700 mt-1 tabular-nums">{stats.fresh}</p>
-                    </div>
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-                        <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Điểm rủi ro cao (&gt;= 70)</p>
-                        <p className="text-2xl font-bold text-orange-700 mt-1 tabular-nums">{stats.highScore}</p>
-                    </div>
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-                        <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Xác nhận gian lận</p>
-                        <p className="text-2xl font-bold text-rose-700 mt-1 tabular-nums">{stats.confirmed}</p>
-                    </div>
-                </div>
-
-                {/* Filters */}
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                    <div className="relative flex-1 max-w-md">
-                        <label htmlFor="fraud-search" className="sr-only">Tìm kiếm tín hiệu gian lận</label>
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                            id="fraud-search"
-                            type="text"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Tìm tên khách, mã hoàn tiền, bảo hành, mã luật..."
-                            className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                        />
-                    </div>
-                    <label htmlFor="fraud-status" className="sr-only">Lọc theo trạng thái</label>
-                    <select
-                        id="fraud-status"
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 cursor-pointer focus:outline-none focus:border-blue-600"
-                    >
-                        <option value="ALL">Tất cả trạng thái</option>
-                        <option value="NEW">Mới phát hiện</option>
-                        <option value="REVIEWED">Đã xem xét</option>
-                        <option value="CONFIRMED">Xác nhận gian lận</option>
-                        <option value="DISMISSED">Đã bỏ qua</option>
-                    </select>
-                </div>
-
-                {/* Table */}
-                {error ? (
-                    <div className="p-6 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
-                        <span className="flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /> {error}</span>
-                        <button
-                            type="button"
-                            onClick={fetchSignals}
-                            className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-100 cursor-pointer"
-                        >
-                            Thử lại
+            <div className="max-w-[1380px] mx-auto px-5 sm:px-8 py-6 sm:py-7 space-y-6">
+                <PageHeader
+                    icon={ShieldAlert}
+                    title="Cảnh báo gian lận"
+                    subtitle="Theo dõi và thẩm định tín hiệu bất thường từ hoàn tiền và bảo hành (L20)."
+                    actions={
+                        <button type="button" onClick={fetchSignals} disabled={loading} className={wsBtn.secondary}>
+                            <RefreshCw size={14} className={loading ? 'animate-spin text-[#2563EB]' : ''} />
+                            <span>Làm mới</span>
                         </button>
-                    </div>
-                ) : loading ? (
-                    <div className="h-48 rounded-xl bg-slate-100 animate-pulse" />
-                ) : filtered.length === 0 ? (
-                    <div className="p-12 rounded-xl bg-white border border-slate-200 text-center">
-                        <ShieldAlert className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                        <p className="text-sm font-semibold text-slate-700">Không có tín hiệu gian lận phù hợp</p>
-                    </div>
-                ) : (
-                    <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left border-collapse text-xs">
-                                <thead>
-                                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase tracking-wider font-bold text-[11px]">
-                                        <th className="py-3 px-4">ID</th>
-                                        <th className="py-3 px-4">Khách hàng</th>
-                                        <th className="py-3 px-4">Mã hồ sơ</th>
-                                        <th className="py-3 px-4">Quy tắc</th>
-                                        <th className="py-3 px-4">Điểm</th>
-                                        <th className="py-3 px-4">Chi tiết</th>
-                                        <th className="py-3 px-4">Trạng thái</th>
-                                        <th className="py-3 px-4 text-right">Thao tác</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                    {filtered.map((s) => {
-                                        const meta = STATUS_META[s.status] || { label: s.status, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
-                                        const scoreCls = s.score >= 70
-                                            ? 'text-rose-700 bg-rose-50 border-rose-200'
-                                            : s.score >= 40
-                                                ? 'text-amber-700 bg-amber-50 border-amber-200'
-                                                : 'text-slate-700 bg-slate-100 border-slate-200';
-                                        return (
-                                            <tr key={s.id} className="hover:bg-slate-50 transition-colors">
-                                                <td className="py-3 px-4 font-mono text-slate-500">#{s.id}</td>
-                                                <td className="py-3 px-4 font-semibold text-slate-900">
-                                                    {s.customerName || (s.customerId ? `Khách #${s.customerId}` : '—')}
-                                                </td>
-                                                <td className="py-3 px-4 font-mono text-blue-700">
-                                                    {s.refundCode || s.warrantyCaseCode || '—'}
-                                                </td>
-                                                <td className="py-3 px-4 font-mono text-slate-700">{s.ruleCode}</td>
-                                                <td className="py-3 px-4">
-                                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-md border font-bold tabular-nums ${scoreCls}`}>
-                                                        {s.score}/100
-                                                    </span>
-                                                </td>
-                                                <td className="py-3 px-4 text-slate-600 max-w-xs truncate" title={formatDetail(s.detail)}>
-                                                    {formatDetail(s.detail)}
-                                                </td>
-                                                <td className="py-3 px-4">
-                                                    <span className={`inline-flex px-2.5 py-0.5 rounded-full border font-semibold ${meta.cls}`}>
-                                                        {meta.label}
-                                                    </span>
-                                                </td>
-                                                <td className="py-3 px-4 text-right whitespace-nowrap">
-                                                    <div className="inline-flex items-center gap-1.5">
-                                                        <button
-                                                            type="button"
-                                                            disabled={updatingId === s.id || s.status === 'REVIEWED'}
-                                                            onClick={() => handleUpdateStatus(s.id, 'REVIEWED')}
-                                                            title="Đánh dấu đã xem"
-                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold border border-blue-200 disabled:opacity-40 cursor-pointer"
-                                                        >
-                                                            <Eye className="w-3.5 h-3.5" />
-                                                            <span>Đã xem</span>
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            disabled={updatingId === s.id || s.status === 'CONFIRMED'}
-                                                            onClick={() => handleUpdateStatus(s.id, 'CONFIRMED')}
-                                                            title="Xác nhận gian lận"
-                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold border border-rose-200 disabled:opacity-40 cursor-pointer"
-                                                        >
-                                                            <AlertTriangle className="w-3.5 h-3.5" />
-                                                            <span>Xác nhận</span>
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            disabled={updatingId === s.id || s.status === 'DISMISSED'}
-                                                            onClick={() => handleUpdateStatus(s.id, 'DISMISSED')}
-                                                            title="Bỏ qua tín hiệu"
-                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold border border-slate-200 disabled:opacity-40 cursor-pointer"
-                                                        >
-                                                            <Ban className="w-3.5 h-3.5" />
-                                                            <span>Bỏ qua</span>
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
+                    }
+                />
+
+                <UnderlineTabs
+                    tabs={[
+                        { id: 'ALL', label: 'Tất cả', badge: stats.total },
+                        { id: 'NEW', label: 'Mới phát hiện', badge: stats.fresh, badgeTone: stats.fresh > 0 ? 'blue' : 'neutral' },
+                        { id: 'REVIEWED', label: 'Đã xem xét', badge: signals.filter((s) => s.status === 'REVIEWED').length },
+                        { id: 'CONFIRMED', label: 'Xác nhận gian lận', badge: stats.confirmed },
+                        { id: 'DISMISSED', label: 'Bỏ qua', badge: signals.filter((s) => s.status === 'DISMISSED').length },
+                    ]}
+                    activeTab={statusFilter}
+                    onChange={(v) => {
+                        setStatusFilter(v);
+                        setPage(1);
+                    }}
+                />
+
+                {notice && <NoticeBanner tone={notice.tone} message={notice.text} onClose={() => setNotice(null)} />}
+                {error && <NoticeBanner tone="error" message={error} onClose={() => setError(null)} />}
+
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <KpiMetric label="Tổng tín hiệu" value={stats.total} />
+                    <KpiMetric label="Mới cần xem" value={stats.fresh} deltaTone="warning" />
+                    <KpiMetric label="Điểm cao (≥70)" value={stats.highScore} deltaTone="negative" />
+                    <KpiMetric label="Xác nhận gian lận" value={stats.confirmed} deltaTone="negative" />
+                </div>
+
+                <DataTableCard
+                    searchValue={searchQuery}
+                    onSearchChange={(v) => {
+                        setSearchQuery(v);
+                        setPage(1);
+                    }}
+                    searchPlaceholder="Tìm khách hàng, mã hồ sơ, mã quy tắc..."
+                    onExport={handleExport}
+                    onRefresh={fetchSignals}
+                    refreshing={loading}
+                    loading={loading}
+                    totalCount={filtered.length}
+                    page={page}
+                    pageSize={pageSize}
+                    onPageChange={setPage}
+                    unitLabel="tín hiệu"
+                    summaryLabel="Điểm rủi ro cao"
+                    summaryValue={stats.highScore}
+                    emptyState={
+                        <div className="py-16 text-center space-y-1.5">
+                            <ShieldAlert size={28} className="mx-auto text-[#D1D5DB]" />
+                            <p className="text-[14px] font-medium text-[#111827]">Không có tín hiệu gian lận phù hợp</p>
                         </div>
-                    </div>
-                )}
+                    }
+                >
+                    <table className={wsTable.table}>
+                        <thead>
+                            <tr className={wsTable.theadRow}>
+                                <th className={wsTable.th}>ID</th>
+                                <th className={wsTable.th}>Khách hàng</th>
+                                <th className={wsTable.th}>Mã hồ sơ</th>
+                                <th className={wsTable.th}>Quy tắc</th>
+                                <th className={wsTable.thRight}>Điểm</th>
+                                <th className={wsTable.th}>Chi tiết</th>
+                                <th className={wsTable.th}>Trạng thái</th>
+                                <th className={wsTable.thRight}>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody className={wsTable.tbody}>
+                            {paged.map((s) => {
+                                const meta = STATUS_META[s.status] || { label: s.status, tone: 'neutral' as const };
+                                const scoreTone = s.score >= 70 ? 'danger' : s.score >= 40 ? 'warning' : 'neutral';
+                                return (
+                                    <tr key={s.id} className={wsTable.tr}>
+                                        <td className={`${wsTable.td} font-mono text-[#6B7280]`}>#{s.id}</td>
+                                        <td className={`${wsTable.td} font-semibold text-[#111827]`}>
+                                            {s.customerName || (s.customerId ? `Khách #${s.customerId}` : '—')}
+                                        </td>
+                                        <td className={`${wsTable.td} font-mono text-[#2563EB]`}>
+                                            {s.refundCode || s.warrantyCaseCode || '—'}
+                                        </td>
+                                        <td className={`${wsTable.td} font-mono text-[12px]`}>{s.ruleCode}</td>
+                                        <td className={wsTable.tdRight}>
+                                            <StatusBadge tone={scoreTone}>{s.score}/100</StatusBadge>
+                                        </td>
+                                        <td className={`${wsTable.td} max-w-[240px] truncate text-[#6B7280]`} title={formatDetail(s.detail)}>
+                                            {formatDetail(s.detail)}
+                                        </td>
+                                        <td className={wsTable.td}>
+                                            <StatusBadge dot tone={meta.tone}>{meta.label}</StatusBadge>
+                                        </td>
+                                        <td className={`${wsTable.tdRight} whitespace-nowrap`}>
+                                            <div className="inline-flex items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    disabled={updatingId === s.id || s.status === 'REVIEWED'}
+                                                    onClick={() => handleUpdateStatus(s.id, 'REVIEWED')}
+                                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-[#374151] text-[12px] font-medium disabled:opacity-40 cursor-pointer"
+                                                >
+                                                    <Eye size={12} /> Đã xem
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={updatingId === s.id || s.status === 'CONFIRMED'}
+                                                    onClick={() => handleUpdateStatus(s.id, 'CONFIRMED')}
+                                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#FECACA] bg-white hover:bg-[#FEF2F2] text-[#B91C1C] text-[12px] font-medium disabled:opacity-40 cursor-pointer"
+                                                >
+                                                    <AlertTriangle size={12} /> Xác nhận
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={updatingId === s.id || s.status === 'DISMISSED'}
+                                                    onClick={() => handleUpdateStatus(s.id, 'DISMISSED')}
+                                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F3F4F6] text-[#6B7280] text-[12px] font-medium disabled:opacity-40 cursor-pointer"
+                                                >
+                                                    <Ban size={12} /> Bỏ qua
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </DataTableCard>
             </div>
         </ProtectedRoute>
     );

@@ -267,7 +267,7 @@ export default function StaffComplaintsPage() {
             });
 
             if (res.ok) {
-                setActionMsg(`✅ Đã giải quyết khiếu nại #${selectedComplaint.complaintCode} & kích hoạt n8n gửi thư giải trình thành công!`);
+                setActionMsg(`Đã giải quyết khiếu nại #${selectedComplaint.complaintCode} & kích hoạt n8n gửi thư giải trình thành công!`);
                 setSelectedComplaint(null);
                 await fetchComplaints();
                 setTimeout(() => setActionMsg(null), 5000);
@@ -295,7 +295,7 @@ export default function StaffComplaintsPage() {
             case 'WAITING_DEPARTMENT':
                 return (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                        <Clock size={12} className="text-amber-500 animate-spin" /> Chờ phòng ban
+                        <Clock size={12} className="text-amber-600" /> Chờ phòng ban
                     </span>
                 );
             case 'RESOLVED':
@@ -321,17 +321,17 @@ export default function StaffComplaintsPage() {
 
     return (
         <ProtectedRoute>
-            <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
+            <div className="p-6 md:p-8 space-y-6 max-w-[1380px] mx-auto">
                 {/* HEADER */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/90">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E5E7EB]">
                     <div>
                         <div className="flex items-center gap-2 mb-1">
-                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wide uppercase bg-blue-50 text-blue-700 border border-blue-200">
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide uppercase bg-blue-50 text-blue-700 border border-blue-200">
                                 Luồng L08 • Xử Lý Khiếu Nại
                             </span>
                             <span className="text-xs text-slate-400 font-medium">Wait Node Webhook</span>
                         </div>
-                        <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+                        <h1 className="text-[22px] sm:text-[24px] font-semibold text-[#111827] tracking-tight flex items-center gap-2.5">
                             <AlertTriangle className="text-blue-600 shrink-0" size={26} />
                             <span>Quản Lý & Xử Lý Khiếu Nại Khách Hàng</span>
                         </h1>
@@ -344,7 +344,7 @@ export default function StaffComplaintsPage() {
                         <button
                             onClick={fetchComplaints}
                             disabled={loading}
-                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold shadow-2xs transition active:scale-95 cursor-pointer disabled:opacity-60"
+                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-60"
                         >
                             <RefreshCw size={15} className={loading ? 'animate-spin text-blue-600' : 'text-slate-400'} />
                             <span>Làm mới</span>
@@ -357,7 +357,7 @@ export default function StaffComplaintsPage() {
 
                 {/* NOTIFICATION MESSAGE */}
                 {actionMsg && (
-                    <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2 shadow-xs animate-in fade-in">
+                    <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2 shadow-xs animate-in fade-in">
                         <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
                         <span>{actionMsg}</span>
                     </div>
@@ -365,33 +365,33 @@ export default function StaffComplaintsPage() {
 
                 {/* KPI OVERVIEW CARDS */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                    <div className="p-4.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-blue-200 transition">
+                    <div className="p-4.5 rounded-xl bg-white border border-[#E5E7EB] hover:border-blue-200 transition">
                         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">TỔNG KHIẾU NẠI</span>
-                        <span className="text-2xl font-black text-slate-900 mt-1 block">
+                        <span className="text-2xl font-semibold text-slate-900 mt-1 block">
                             {complaints.length}
                         </span>
                         <span className="text-[11px] text-blue-600 font-semibold mt-1 block">Tất cả phòng ban</span>
                     </div>
 
-                    <div className="p-4.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-blue-200 transition">
+                    <div className="p-4.5 rounded-xl bg-white border border-[#E5E7EB] hover:border-blue-200 transition">
                         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">CHỜ GIẢI QUYẾT</span>
-                        <span className="text-2xl font-black text-amber-600 mt-1 block">
+                        <span className="text-2xl font-semibold text-amber-600 mt-1 block">
                             {complaints.filter(c => c.status === 'WAITING_DEPARTMENT' || c.status === 'OPEN').length}
                         </span>
                         <span className="text-[11px] text-amber-600 font-semibold mt-1 block">Cần chuyên viên xác nhận</span>
                     </div>
 
-                    <div className="p-4.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-blue-200 transition">
+                    <div className="p-4.5 rounded-xl bg-white border border-[#E5E7EB] hover:border-blue-200 transition">
                         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">ĐÃ GIẢI QUYẾT</span>
-                        <span className="text-2xl font-black text-emerald-600 mt-1 block">
+                        <span className="text-2xl font-semibold text-emerald-600 mt-1 block">
                             {complaints.filter(c => c.status === 'RESOLVED').length}
                         </span>
                         <span className="text-[11px] text-emerald-600 font-semibold mt-1 block">Đã gửi thư giải trình</span>
                     </div>
 
-                    <div className="p-4.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-blue-200 transition">
+                    <div className="p-4.5 rounded-xl bg-white border border-[#E5E7EB] hover:border-blue-200 transition">
                         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">MỨC ĐỘ KHẨN (CRITICAL)</span>
-                        <span className="text-2xl font-black text-rose-600 mt-1 block">
+                        <span className="text-2xl font-semibold text-rose-600 mt-1 block">
                             {complaints.filter(c => c.severity === 'CRITICAL').length}
                         </span>
                         <span className="text-[11px] text-rose-600 font-semibold mt-1 block">Ưu tiên xử lý ngay</span>
@@ -407,14 +407,14 @@ export default function StaffComplaintsPage() {
                             placeholder="Tìm kiếm mã khiếu nại, tên khách, nội dung phản ánh..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200/90 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 font-medium transition"
+                            className="w-full pl-10 pr-4 py-2.5 bg-white border border-[#E5E7EB] rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 font-medium transition"
                         />
                     </div>
 
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="px-3.5 py-2.5 bg-white border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none focus:border-blue-500"
+                        className="px-3.5 py-2.5 bg-white border border-[#E5E7EB] rounded-xl text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none focus:border-blue-500"
                     >
                         <option value="ALL">Tất cả trạng thái</option>
                         <option value="WAITING_DEPARTMENT">Chờ phòng ban (WAITING)</option>
@@ -425,7 +425,7 @@ export default function StaffComplaintsPage() {
                 </div>
 
                 {/* COMPLAINTS DATA TABLE */}
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+                <div className="bg-white rounded-xl border border-[#E5E7EB]  overflow-hidden">
                     {loading ? (
                         <div className="p-14 text-center text-slate-500">
                             <RefreshCw className="animate-spin inline-block mb-3 text-blue-600" size={26} />
@@ -441,7 +441,7 @@ export default function StaffComplaintsPage() {
                         <div className="overflow-x-auto">
                             <table className="w-full text-left border-collapse text-xs">
                                 <thead>
-                                    <tr className="border-b border-slate-200/90 bg-slate-50/80 text-slate-500 uppercase tracking-wider font-bold text-[11px]">
+                                    <tr className="border-b border-[#E5E7EB] bg-slate-50/80 text-slate-500 uppercase tracking-wider font-bold text-[11px]">
                                         <th className="py-3.5 px-4">Mã Khiếu Nại</th>
                                         <th className="py-3.5 px-4">Khách Hàng</th>
                                         <th className="py-3.5 px-4">Mức Độ</th>
@@ -451,7 +451,7 @@ export default function StaffComplaintsPage() {
                                         <th className="py-3.5 px-4 text-right">Thao Tác</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-100">
+                                <tbody className="divide-y divide-[#F3F4F6]">
                                     {filtered.map((c) => (
                                         <tr key={c.id} className="hover:bg-blue-50/40 transition-colors">
                                             <td className="py-3.5 px-4 font-mono">
@@ -501,7 +501,7 @@ export default function StaffComplaintsPage() {
                                                     {/* NÚT CHAT VỚI KHÁCH HÀNG */}
                                                     <button
                                                         onClick={() => handleOpenChat(c)}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100/90 text-blue-700 font-bold text-xs border border-blue-200/80 transition shadow-2xs active:scale-95 cursor-pointer"
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100/90 text-blue-700 font-bold text-xs border border-blue-200/80 transition  active:scale-95 cursor-pointer"
                                                         title="Trao đổi trực tiếp với khách hàng theo Ticket"
                                                     >
                                                         <MessageSquare size={13} />
@@ -517,7 +517,7 @@ export default function StaffComplaintsPage() {
                                                                 setRootCause(defaults.cause);
                                                                 setCompensation(defaults.comp);
                                                             }}
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition shadow-2xs active:scale-95 cursor-pointer"
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition  active:scale-95 cursor-pointer"
                                                         >
                                                             <Zap size={13} />
                                                             <span>Giải quyết (L08)</span>
@@ -540,8 +540,8 @@ export default function StaffComplaintsPage() {
                 {/* MODAL GIẢI PHÁP 3: NHẬP GIẢI PHÁP & ĐÁNH THỨC N8N WAIT NODE */}
                 {selectedComplaint && (
                     <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 pb-8 px-4 overflow-y-auto animate-in fade-in">
-                        <div className="bg-white border border-slate-200 rounded-3xl max-w-xl w-full p-6 space-y-5 shadow-2xl">
-                            <div className="flex items-start justify-between pb-3 border-b border-slate-100">
+                        <div className="bg-white border border-slate-200 rounded-xl max-w-xl w-full p-6 space-y-5 shadow-xl">
+                            <div className="flex items-start justify-between pb-3 border-b border-[#F0F1F3]">
                                 <div>
                                     <div className="flex items-center gap-2 mb-1">
                                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
@@ -549,7 +549,7 @@ export default function StaffComplaintsPage() {
                                         </span>
                                         <span className="text-xs text-slate-400">Node n8n: Wait - Chờ phản hồi</span>
                                     </div>
-                                    <h3 className="text-lg font-black text-slate-900">
+                                    <h3 className="text-lg font-semibold text-slate-900">
                                         Xử lý Khiếu nại #{selectedComplaint.complaintCode}
                                     </h3>
                                     <p className="text-xs text-slate-500 mt-1 line-clamp-2">
@@ -635,26 +635,27 @@ export default function StaffComplaintsPage() {
                 {/* MODAL CHAT VỚI KHÁCH HÀNG (L08 COMPLAINTS) */}
                 {chatModalOpen && chatComplaint && (
                     <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 pb-8 px-4 overflow-y-auto animate-in fade-in">
-                        <div className="bg-white border border-slate-200/90 rounded-3xl max-w-2xl w-full flex flex-col max-h-[85vh] shadow-2xl overflow-hidden">
+                        <div className="bg-white border border-[#E5E7EB] rounded-xl max-w-2xl w-full flex flex-col max-h-[85vh] shadow-xl overflow-hidden">
                             {/* MODAL HEADER */}
-                            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-blue-700 to-blue-600 text-white">
+                            <div className="p-4 sm:p-5 flex items-center justify-between bg-white text-[#111827] border-b border-[#E5E7EB]">
                                 <div>
                                     <div className="flex items-center gap-2">
-                                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/20 text-white border border-white/30 uppercase tracking-wide">
-                                            Luồng L08 • Khiếu nại
+                                        <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-[#F3F4F6] text-[#374151] border border-[#E5E7EB]">
+                                            L08 • Khiếu nại
                                         </span>
-                                        <h3 className="font-extrabold text-white text-base">
+                                        <h3 className="font-semibold text-[#111827] text-[15px]">
                                             Trao đổi khiếu nại #{chatComplaint.complaintCode}
                                         </h3>
                                     </div>
-                                    <p className="text-xs text-blue-100 mt-1">
-                                        Khách hàng: <strong className="text-white">{chatCustomerName}</strong> &bull; Mức độ: <strong className="text-amber-200">{chatComplaint.severity || 'MAJOR'}</strong> &bull; Phòng ban: <strong className="text-white">{chatComplaint.departmentName || 'Chăm sóc khách hàng'}</strong>
+                                    <p className="text-xs text-[#6B7280] mt-1">
+                                        Khách hàng: <strong className="text-[#111827]">{chatCustomerName}</strong> &bull; Mức độ: <strong className="text-[#B45309]">{chatComplaint.severity || 'MAJOR'}</strong> &bull; Phòng ban: <strong className="text-[#111827]">{chatComplaint.departmentName || 'Chăm sóc khách hàng'}</strong>
                                     </p>
                                 </div>
 
                                 <button
                                     onClick={() => setChatModalOpen(false)}
-                                    className="p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition cursor-pointer"
+                                    className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] rounded-lg transition cursor-pointer"
+                                    aria-label="Đóng"
                                 >
                                     <X size={18} />
                                 </button>
@@ -702,9 +703,9 @@ export default function StaffComplaintsPage() {
                                                 </div>
 
                                                 <div
-                                                    className={`p-3 rounded-2xl text-xs max-w-[85%] leading-relaxed ${
+                                                    className={`p-3 rounded-xl text-xs max-w-[85%] leading-relaxed ${
                                                         isCustomer
-                                                            ? 'bg-white text-slate-800 rounded-tl-xs border border-slate-200 shadow-2xs'
+                                                            ? 'bg-white text-slate-800 rounded-tl-xs border border-slate-200 '
                                                             : isAi
                                                             ? 'bg-sky-50 text-sky-900 border border-sky-200 text-center font-medium'
                                                             : 'bg-blue-600 text-white rounded-tr-xs shadow-xs font-medium'
@@ -719,7 +720,7 @@ export default function StaffComplaintsPage() {
                             </div>
 
                             {/* QUICK ACTION BAR */}
-                            <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200/90 flex items-center justify-between text-xs">
+                            <div className="px-4 py-2.5 bg-slate-50 border-t border-[#E5E7EB] flex items-center justify-between text-xs">
                                 <span className="text-slate-500">
                                     Trạng thái: <strong className={chatComplaint.status === 'RESOLVED' ? 'text-emerald-700' : 'text-amber-700'}>{chatComplaint.status}</strong>
                                 </span>
@@ -745,7 +746,7 @@ export default function StaffComplaintsPage() {
                                                 setCompensation(defaults.comp);
                                                 setChatModalOpen(false);
                                             }}
-                                            className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-[11px] transition cursor-pointer flex items-center gap-1 shadow-2xs"
+                                            className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-[11px] transition cursor-pointer flex items-center gap-1 "
                                         >
                                             <Zap size={12} />
                                             <span>Giải quyết & Đánh thức n8n</span>

@@ -2,6 +2,102 @@
   "name": "L00_Error_Handler_Health",
   "nodes": [
     {
+      "parameters": {
+        "content": "### Chú thích màu (chung mọi luồng)\n🟦 **Xanh dương:** Tiếp nhận / Trigger  |  🟪 **Tím:** Tra cứu DB, xử lý & điều kiện  |  🟩 **Xanh lá:** AI / Gemini / RAG\n🟧 **Cam:** Chờ duyệt / Chờ khách / Giao nhân viên (`Wait`, `L14`)  |  🟨 **Vàng:** Gửi thông báo, hoàn tất & báo cáo  |  🟥 **Đỏ:** Lỗi, từ chối, gian lận & leo thang (`L00`, `L06`, `L20`)",
+        "height": 130,
+        "width": 780,
+        "color": 7
+      },
+      "id": "b9ff429e-4f00-59d2-a5a1-1c8e777173aa",
+      "name": "Sticky Note - Chú thích màu",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -127
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Tiếp nhận & Kích hoạt",
+        "height": 1478,
+        "width": 236,
+        "color": 5
+      },
+      "id": "3e9ece09-c84b-5830-9ef2-04d524878ce7",
+      "name": "Sticky Note - 1. Tiếp nhận & Kích hoạt",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        28
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Cảnh báo, Gian lận & Xử lý lỗi",
+        "height": 1478,
+        "width": 212,
+        "color": 3
+      },
+      "id": "5d5d9288-804d-58a0-b224-262b6666bb74",
+      "name": "Sticky Note - 2. Cảnh báo, Gian lận & Xử lý lỗi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        212,
+        28
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Xử lý, Tra cứu & Kiểm tra",
+        "height": 1478,
+        "width": 218,
+        "color": 6
+      },
+      "id": "2991721c-1ff6-54d4-b0ea-10e9fc200455",
+      "name": "Sticky Note - 3. Xử lý, Tra cứu & Kiểm tra",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        436,
+        28
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Cảnh báo, Gian lận & Xử lý lỗi",
+        "height": 1478,
+        "width": 1192,
+        "color": 3
+      },
+      "id": "cac394e7-b874-5351-b04c-c1264b2f2803",
+      "name": "Sticky Note - 4. Cảnh báo, Gian lận & Xử lý lỗi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        666,
+        28
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 5. Cảnh báo, Gian lận & Xử lý lỗi",
+        "height": 1478,
+        "width": 246,
+        "color": 3
+      },
+      "id": "4ee46046-fa0d-5429-97d2-e4f354175a52",
+      "name": "Sticky Note - 5. Cảnh báo, Gian lận & Xử lý lỗi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1882,
+        28
+      ]
+    },
+    {
       "id": "10af6906-edee-4649-bb1a-78d36cd3d213",
       "name": "Error Trigger",
       "type": "n8n-nodes-base.errorTrigger",
