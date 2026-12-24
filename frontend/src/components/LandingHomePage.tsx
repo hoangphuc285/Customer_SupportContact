@@ -2,42 +2,32 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
-    ChevronDown,
-    ChevronRight,
-    Mail,
-    Send,
-    ArrowRight,
-    ArrowUpRight,
     Search,
-    ShieldCheck,
-    Clock,
-    Lock,
-    CheckCircle2,
-    AlertCircle,
-    Menu,
-    X,
-    LogIn,
     Package,
     RotateCcw,
-    Shield,
+    ShieldCheck,
     AlertTriangle,
     MessageSquare,
     FileText,
+    Clock,
+    Mail,
+    Phone,
+    Send,
+    CheckCircle2,
+    AlertCircle,
+    ArrowRight,
+    ChevronDown,
+    LogIn,
+    Menu,
+    X,
     HelpCircle,
     type LucideIcon,
 } from 'lucide-react';
 import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
 import { getStoredUser } from '@/components/user/types';
-
-const BRAND_MARK = (
-    <div className="w-7 h-7 rounded-[8px] bg-[#5B3DF5] text-white flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 3.5C12 7.8 7.8 12 3.5 12C7.8 12 12 16.2 12 20.5C12 16.2 16.2 12 20.5 12C16.2 12 12 7.8 12 3.5Z" fill="currentColor" fillOpacity="0.22" />
-            <circle cx="12" cy="12" r="2.1" fill="currentColor" />
-        </svg>
-    </div>
-);
+import { LotusLogoMark } from '@/components/BrandLogo';
 
 interface DropdownItem {
     href: string;
@@ -52,7 +42,7 @@ const NAV_DROPDOWNS: Record<'services' | 'solutions' | 'resources', { label: str
         items: [
             { href: '/user/orders', label: 'Đơn hàng & Lịch sử', desc: 'Tra cứu toàn bộ đơn mua và tiến trình', icon: Package },
             { href: '/user/refund', label: 'Đổi trả & Hoàn tiền', desc: 'Hoàn tiền nhanh trong 24–48 giờ', icon: RotateCcw },
-            { href: '/user/warranty', label: 'Bảo hành thiết bị', desc: 'Kiểm tra serial và gửi bảo hành', icon: Shield },
+            { href: '/user/warranty', label: 'Bảo hành thiết bị', desc: 'Kiểm tra serial và gửi bảo hành', icon: ShieldCheck },
             { href: '/user/complaint', label: 'Khiếu nại dịch vụ', desc: 'Ưu tiên xử lý đúng cam kết SLA', icon: AlertTriangle },
         ],
     },
@@ -74,6 +64,54 @@ const NAV_DROPDOWNS: Record<'services' | 'solutions' | 'resources', { label: str
     },
 };
 
+const SERVICES_BG_IMAGE_URL = '/images/botanical-bg.jpg';
+
+const CORE_SERVICES = [
+    {
+        href: '/user/orders',
+        title: 'Đơn hàng & Vận chuyển',
+        desc: 'Theo dõi hành trình giao nhận, mã vận đơn và hóa đơn mua hàng.',
+        icon: Package,
+        iconBg: 'bg-blue-50 text-blue-600',
+    },
+    {
+        href: '/user/refund',
+        title: 'Đổi trả & Hoàn tiền',
+        desc: 'Gửi yêu cầu hoàn tiền trực tiếp từ đơn hàng, xử lý trong 24–48h.',
+        icon: RotateCcw,
+        iconBg: 'bg-emerald-50 text-emerald-600',
+    },
+    {
+        href: '/user/warranty',
+        title: 'Bảo hành chính hãng',
+        desc: 'Tra cứu hạn bảo hành theo số Serial và đặt lịch kiểm định.',
+        icon: ShieldCheck,
+        iconBg: 'bg-sky-50 text-sky-600',
+    },
+    {
+        href: '/user/complaint',
+        title: 'Khiếu nại & Phản ánh',
+        desc: 'Ghi nhận sự cố đơn hàng hoặc chất lượng phục vụ để xử lý ưu tiên.',
+        icon: AlertTriangle,
+        iconBg: 'bg-orange-50 text-orange-600',
+    },
+];
+
+const QUICK_FAQS = [
+    {
+        q: 'Thời gian hoàn tiền về tài khoản mất bao lâu?',
+        a: 'Sau khi yêu cầu được phê duyệt, tiền sẽ được hoàn về phương thức thanh toán ban đầu trong vòng 24–48 giờ làm việc.',
+    },
+    {
+        q: 'Cách kiểm tra thời hạn bảo hành theo số Serial?',
+        a: 'Truy cập mục Bảo hành chính hãng, chọn thiết bị từ đơn hàng của bạn hoặc nhập số Serial (SN-...) để xem chi tiết.',
+    },
+    {
+        q: 'Làm sao theo dõi tiến độ phiếu hỗ trợ đã gửi?',
+        a: 'Nhập mã phiếu (TK-...) vào thanh tra cứu ở đầu trang hoặc mở mục Theo dõi vé hỗ trợ để xem phản hồi mới nhất.',
+    },
+];
+
 const TOPIC_OPTIONS = [
     { value: 'GENERAL', label: 'Câu hỏi sản phẩm & dịch vụ' },
     { value: 'ORDER_STATUS', label: 'Tra cứu trạng thái đơn hàng' },
@@ -83,10 +121,13 @@ const TOPIC_OPTIONS = [
 ];
 
 export default function LandingHomePage() {
+    const router = useRouter();
     const [user, setUser] = useState<any>(null);
     const [openDropdown, setOpenDropdown] = useState<null | 'services' | 'solutions' | 'resources'>(null);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const navRef = useRef<HTMLDivElement>(null);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
     // Form state (mapped to real POST /api/portal/tickets)
     const [name, setName] = useState('');
@@ -127,6 +168,24 @@ export default function LandingHomePage() {
             document.removeEventListener('keydown', onKey);
         };
     }, []);
+
+    const handleQuickLookup = (e: React.FormEvent) => {
+        e.preventDefault();
+        const q = searchQuery.trim();
+        if (!q) {
+            router.push('/user/tickets');
+            return;
+        }
+        if (/^DH-/i.test(q)) {
+            router.push(`/user/orders?q=${encodeURIComponent(q.toUpperCase())}`);
+            return;
+        }
+        if (/^TK-/i.test(q)) {
+            router.push(`/user/tickets?q=${encodeURIComponent(q.toUpperCase())}`);
+            return;
+        }
+        router.push(`/user/faq?q=${encodeURIComponent(q)}`);
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -191,22 +250,17 @@ export default function LandingHomePage() {
     };
 
     return (
-        <div className="min-h-screen bg-[#FCFCFD] text-[#0F1115] font-sans antialiased selection:bg-[#5B3DF5]/15 selection:text-[#3A22B8]">
-            {/* STICKY TOP NAVBAR */}
-            <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-[#EAECEF]">
-                <div className="max-w-[1160px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
-                    {/* Brand */}
-                    <Link
-                        href="/"
-                        className="inline-flex items-center gap-2.5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3DF5]/40 rounded-lg"
-                    >
-                        {BRAND_MARK}
-                        <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-[#0F1115]">
-                            LotusCare
+        <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] font-sans antialiased">
+            {/* STICKY HEADER */}
+            <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+                    <Link href="/" className="inline-flex items-center gap-3 shrink-0 group">
+                        <LotusLogoMark className="w-10 h-10 group-hover:brightness-110 transition-all" iconClassName="w-[26px] h-[26px]" />
+                        <span className="text-[20px] font-extrabold tracking-tight leading-none text-slate-900">
+                            Lotus<span className="text-blue-600">Care</span>
                         </span>
                     </Link>
 
-                    {/* Center Navigation */}
                     <nav ref={navRef} aria-label="Điều hướng chính" className="hidden md:flex items-center gap-1">
                         {(['services', 'solutions'] as const).map((key) => {
                             const dd = NAV_DROPDOWNS[key];
@@ -217,13 +271,17 @@ export default function LandingHomePage() {
                                         type="button"
                                         aria-expanded={isOpen}
                                         onClick={() => setOpenDropdown(isOpen ? null : key)}
-                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-medium text-[#4B4F5A] hover:text-[#0F1115] hover:bg-[#F5F6F8] transition-colors cursor-pointer"
+                                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-bold transition-colors cursor-pointer ${
+                                            isOpen
+                                                ? 'bg-blue-50 text-blue-600'
+                                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                                        }`}
                                     >
                                         <span>{dd.label}</span>
                                         <ChevronDown size={13} className={`transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
                                     </button>
                                     {isOpen && (
-                                        <div className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-white border border-[#EAECEF] shadow-[0_18px_40px_-14px_rgba(15,17,21,0.16)] p-2 z-50">
+                                        <div className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-2 z-50">
                                             {dd.items.map((item) => {
                                                 const Icon = item.icon;
                                                 return (
@@ -231,14 +289,14 @@ export default function LandingHomePage() {
                                                         key={item.href}
                                                         href={item.href}
                                                         onClick={() => setOpenDropdown(null)}
-                                                        className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-[#F6F7F9] transition-colors"
+                                                        className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-slate-50 transition-colors"
                                                     >
-                                                        <div className="w-8 h-8 rounded-lg bg-[#F4F3FF] text-[#5B3DF5] flex items-center justify-center shrink-0 mt-0.5">
+                                                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
                                                             <Icon size={15} />
                                                         </div>
                                                         <div className="min-w-0">
-                                                            <div className="text-[13px] font-semibold text-[#0F1115]">{item.label}</div>
-                                                            <div className="text-[11.5px] text-[#6B707B] leading-snug">{item.desc}</div>
+                                                            <div className="text-[13px] font-semibold text-slate-900">{item.label}</div>
+                                                            <div className="text-[11.5px] text-slate-500 leading-snug">{item.desc}</div>
                                                         </div>
                                                     </Link>
                                                 );
@@ -251,7 +309,7 @@ export default function LandingHomePage() {
 
                         <Link
                             href="/user/tickets"
-                            className="px-3 py-1.5 rounded-lg text-[13.5px] font-medium text-[#4B4F5A] hover:text-[#0F1115] hover:bg-[#F5F6F8] transition-colors"
+                            className="px-3 py-1.5 rounded-lg text-[13.5px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
                         >
                             Tra cứu
                         </Link>
@@ -261,13 +319,17 @@ export default function LandingHomePage() {
                                 type="button"
                                 aria-expanded={openDropdown === 'resources'}
                                 onClick={() => setOpenDropdown(openDropdown === 'resources' ? null : 'resources')}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-medium text-[#4B4F5A] hover:text-[#0F1115] hover:bg-[#F5F6F8] transition-colors cursor-pointer"
+                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-bold transition-colors cursor-pointer ${
+                                    openDropdown === 'resources'
+                                        ? 'bg-blue-50 text-blue-600'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                                }`}
                             >
                                 <span>{NAV_DROPDOWNS.resources.label}</span>
                                 <ChevronDown size={13} className={`transition-transform duration-150 ${openDropdown === 'resources' ? 'rotate-180' : ''}`} />
                             </button>
                             {openDropdown === 'resources' && (
-                                <div className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-white border border-[#EAECEF] shadow-[0_18px_40px_-14px_rgba(15,17,21,0.16)] p-2 z-50">
+                                <div className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-2 z-50">
                                     {NAV_DROPDOWNS.resources.items.map((item) => {
                                         const Icon = item.icon;
                                         return (
@@ -275,14 +337,14 @@ export default function LandingHomePage() {
                                                 key={item.href}
                                                 href={item.href}
                                                 onClick={() => setOpenDropdown(null)}
-                                                className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-[#F6F7F9] transition-colors"
+                                                className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-slate-50 transition-colors"
                                             >
-                                                <div className="w-8 h-8 rounded-lg bg-[#F4F3FF] text-[#5B3DF5] flex items-center justify-center shrink-0 mt-0.5">
+                                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
                                                     <Icon size={15} />
                                                 </div>
                                                 <div className="min-w-0">
-                                                    <div className="text-[13px] font-semibold text-[#0F1115]">{item.label}</div>
-                                                    <div className="text-[11.5px] text-[#6B707B] leading-snug">{item.desc}</div>
+                                                    <div className="text-[13px] font-semibold text-slate-900">{item.label}</div>
+                                                    <div className="text-[11.5px] text-slate-500 leading-snug">{item.desc}</div>
                                                 </div>
                                             </Link>
                                         );
@@ -292,527 +354,559 @@ export default function LandingHomePage() {
                         </div>
                     </nav>
 
-                    {/* Right CTA Buttons */}
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2.5 shrink-0">
                         {user ? (
                             <Link
                                 href="/user/orders"
-                                className="hidden sm:inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] text-[13px] font-medium text-[#0F1115] transition-colors"
+                                className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-slate-800 transition-colors"
                             >
                                 {user.fullName || user.name || 'Tài khoản'}
                             </Link>
                         ) : (
                             <Link
                                 href="/login"
-                                className="hidden sm:inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] text-[13px] font-medium text-[#0F1115] transition-colors"
+                                className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-slate-800 transition-colors"
                             >
                                 Đăng nhập
                             </Link>
                         )}
                         <Link
                             href="/user/chat"
-                            className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3DF5]/40 whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold transition-colors shadow-sm whitespace-nowrap"
                         >
-                            Tư vấn ngay
+                            <MessageSquare size={14} />
+                            <span>Chat 24/7</span>
                         </Link>
                         <button
                             type="button"
                             onClick={() => setMobileMenuOpen((v) => !v)}
                             aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu'}
-                            className="md:hidden p-2 rounded-lg text-[#4B4F5A] hover:bg-[#F5F6F8] cursor-pointer"
+                            className="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
                         >
-                            {mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}
+                            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
                         </button>
                     </div>
                 </div>
 
-                {/* Mobile drawer */}
                 {mobileMenuOpen && (
-                    <div className="md:hidden border-t border-[#EAECEF] bg-white px-5 py-4 space-y-1">
+                    <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
                         {[
                             { href: '/user/orders', label: 'Đơn hàng & Lịch sử' },
                             { href: '/user/refund', label: 'Đổi trả & Hoàn tiền' },
-                            { href: '/user/warranty', label: 'Bảo hành thiết bị' },
+                            { href: '/user/warranty', label: 'Bảo hành chính hãng' },
                             { href: '/user/complaint', label: 'Khiếu nại dịch vụ' },
-                            { href: '/user/tickets', label: 'Tra cứu vé hỗ trợ' },
+                            { href: '/user/tickets', label: 'Theo dõi vé hỗ trợ' },
                             { href: '/user/faq', label: 'Trung tâm trợ giúp' },
                             { href: '/login', label: user ? 'Tài khoản của tôi' : 'Đăng nhập' },
-                        ].map((link) => (
+                        ].map((item) => (
                             <Link
-                                key={link.href}
-                                href={link.href}
+                                key={item.href}
+                                href={item.href}
                                 onClick={() => setMobileMenuOpen(false)}
-                                className="block px-3 py-2 rounded-lg text-[14px] font-medium text-[#374151] hover:bg-[#F6F7F9]"
+                                className="block px-3 py-2 rounded-lg text-[14px] font-medium text-slate-700 hover:bg-slate-100"
                             >
-                                {link.label}
+                                {item.label}
                             </Link>
                         ))}
                     </div>
                 )}
             </header>
 
-            {/* ARCHITECTURAL FRAME WITH CONTINUOUS VERTICAL HAIRLINE RAILS */}
-            <main className="max-w-[1160px] mx-auto bg-white border-x border-[#EAECEF]">
-                {/* BAND 1: HERO SPLIT (Headline + Floating Contact Form Card) */}
-                <section className="px-6 sm:px-10 lg:px-14 pt-10 sm:pt-14 pb-16 sm:pb-24 border-b border-[#EAECEF]">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-                        {/* Left Editorial Copy */}
-                        <div className="lg:col-span-6 space-y-6 pt-1">
-                            {/* Breadcrumb */}
-                            <div className="flex items-center gap-1.5 text-[12.5px] text-[#6B707B]">
-                                <span>LotusCare</span>
-                                <ChevronRight size={13} className="text-[#B4B8C2]" />
-                                <span className="font-medium text-[#0F1115]">Liên hệ</span>
+            {/* HERO SECTION WITH REAL PHOTOGRAPHY */}
+            <section className="relative bg-white border-b border-slate-200 overflow-hidden">
+                {/* Left outer margin staff */}
+                <div className="hidden xl:block pointer-events-none select-none absolute left-0 2xl:left-4 bottom-0 z-0">
+                    <img
+                        src="/images/agent-left.png"
+                        alt="Nhân viên tư vấn LotusCare"
+                        className="w-[155px] 2xl:w-[215px] h-auto object-contain object-bottom"
+                    />
+                </div>
+                {/* Right outer margin staff */}
+                <div className="hidden xl:block pointer-events-none select-none absolute right-0 2xl:right-4 bottom-0 z-0">
+                    <img
+                        src="/images/agent-right.png"
+                        alt="Chuyên viên hỗ trợ LotusCare"
+                        className="w-[155px] 2xl:w-[215px] h-auto object-contain object-bottom"
+                    />
+                </div>
+
+                <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                        {/* Left Copy + Lookup */}
+                        <div className="lg:col-span-7 space-y-6">
+                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-[12.5px] font-semibold">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                                <span>Hỗ trợ khách hàng trực tuyến 24/7</span>
                             </div>
 
-                            {/* Pill badge */}
-                            <div>
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#E5E7EB] bg-white text-[12px] font-medium text-[#374151]">
-                                    <Mail size={12.5} className="text-[#6B707B]" />
-                                    <span>Liên hệ</span>
-                                </span>
-                            </div>
-
-                            {/* Dual-tone H1 headline */}
-                            <h1 className="text-[42px] sm:text-[56px] font-semibold tracking-[-0.04em] leading-[1.04]">
-                                <span className="block text-[#0F1115]">Có câu hỏi?</span>
-                                <span className="block text-[#8C909A]">Nhắn cho chúng tôi.</span>
+                            <h1 className="text-[32px] sm:text-[44px] font-bold text-slate-900 tracking-tight leading-[1.15]">
+                                Tra cứu nhanh &amp; giải quyết mọi yêu cầu hậu mãi.
                             </h1>
 
-                            <p className="text-[15.5px] text-[#5C606C] leading-[1.6] max-w-[440px]">
-                                Hoàn tiền, bảo hành, khiếu nại hay tra cứu đơn hàng: mọi tin nhắn đều được đội ngũ LotusCare tiếp nhận và phản hồi tận tình.
+                            <p className="text-[16px] text-slate-600 leading-relaxed max-w-xl">
+                                Kiểm tra tiến độ đơn hàng, đăng ký bảo hành theo số Serial, yêu cầu hoàn tiền hoặc kết nối trực tiếp với chuyên viên LotusCare chỉ trong một nơi.
                             </p>
 
-                            {/* Left-accented metadata lines */}
-                            <div className="pt-3 space-y-4">
-                                <div className="border-l-2 border-[#E5E7EB] pl-4">
-                                    <a
-                                        href="mailto:support@lotuscare.vn"
-                                        className="text-[13.5px] font-semibold text-[#0F1115] hover:text-[#5B3DF5] transition-colors"
-                                    >
-                                        support@lotuscare.vn
-                                    </a>
-                                    <p className="text-[12.5px] text-[#6B707B] mt-0.5">
-                                        Email trực tiếp nếu bạn muốn gửi từ hòm thư riêng
-                                    </p>
+                            {/* Quick Lookup Form */}
+                            <form onSubmit={handleQuickLookup} className="flex flex-col sm:flex-row gap-2.5 max-w-xl">
+                                <div className="relative flex-1">
+                                    <Search
+                                        size={18}
+                                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                                    />
+                                    <input
+                                        type="text"
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        placeholder="Nhập mã đơn (DH-...), mã phiếu (TK-...) hoặc câu hỏi..."
+                                        className="w-full h-12 pl-10 pr-4 rounded-xl border border-slate-300 bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
+                                    />
                                 </div>
-                                <div className="border-l-2 border-[#E5E7EB] pl-4">
-                                    <p className="text-[13.5px] font-semibold text-[#0F1115]">
-                                        Tiếng Việt &amp; English
-                                    </p>
-                                    <p className="text-[12.5px] text-[#6B707B] mt-0.5">
-                                        Phản hồi trực tuyến 24/7 qua Live Chat và ticket
-                                    </p>
-                                </div>
+                                <button
+                                    type="submit"
+                                    className="h-12 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[14px] font-semibold transition-colors cursor-pointer shrink-0 shadow-sm"
+                                >
+                                    Tra cứu ngay
+                                </button>
+                            </form>
+
+                            {/* Quick Action Links */}
+                            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                                <Link
+                                    href="/user/orders"
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-[13px] font-semibold text-slate-800 transition-colors"
+                                >
+                                    <Package size={14} className="text-blue-600" />
+                                    <span>Đơn hàng của tôi</span>
+                                </Link>
+                                <Link
+                                    href="/user/warranty"
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-[13px] font-semibold text-slate-800 transition-colors"
+                                >
+                                    <ShieldCheck size={14} className="text-sky-600" />
+                                    <span>Gửi bảo hành</span>
+                                </Link>
+                                <Link
+                                    href="/user/refund"
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-[13px] font-semibold text-slate-800 transition-colors"
+                                >
+                                    <RotateCcw size={14} className="text-emerald-600" />
+                                    <span>Yêu cầu hoàn tiền</span>
+                                </Link>
                             </div>
                         </div>
 
-                        {/* Right Floating White Contact Form Card */}
-                        <div className="lg:col-span-6">
-                            <div className="bg-white rounded-[18px] border border-[#EAECEF] p-6 sm:p-7 shadow-[0_24px_60px_-24px_rgba(15,17,21,0.18),0_6px_18px_-6px_rgba(15,17,21,0.06)]">
-                                {createdTicket ? (
-                                    <div className="py-10 text-center space-y-4">
-                                        <div className="w-12 h-12 rounded-xl bg-[#ECFDF5] border border-[#D1FAE5] text-[#059669] flex items-center justify-center mx-auto">
-                                            <CheckCircle2 size={24} />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <h2 className="text-[18px] font-semibold text-[#0F1115]">
-                                                Đã tiếp nhận yêu cầu
-                                            </h2>
-                                            <p className="text-[13.5px] text-[#5C606C] max-w-sm mx-auto">
-                                                Mã phiếu hỗ trợ của bạn là{' '}
-                                                <strong className="font-mono text-[#0F1115]">{createdTicket.ticketCode}</strong>.
-                                            </p>
-                                        </div>
-                                        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-                                            <Link
-                                                href={`/user/tickets?q=${encodeURIComponent(createdTicket.ticketCode)}`}
-                                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[13px] font-semibold transition-colors"
-                                            >
-                                                <span>Theo dõi tiến trình</span>
-                                                <ArrowRight size={14} />
-                                            </Link>
-                                            <button
-                                                type="button"
-                                                onClick={() => setCreatedTicket(null)}
-                                                className="px-4 py-2 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] text-[13px] font-medium text-[#374151] cursor-pointer transition-colors"
-                                            >
-                                                Gửi thêm tin nhắn
-                                            </button>
+                        {/* Right Real Image Showcase */}
+                        <div className="lg:col-span-5">
+                            <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-lg bg-slate-100">
+                                <img
+                                    src="/images/support-hero.jpg"
+                                    alt="Đội ngũ chăm sóc khách hàng LotusCare"
+                                    className="w-full h-[300px] sm:h-[360px] object-cover"
+                                />
+                                <div className="absolute inset-x-3 bottom-3 rounded-xl bg-white/95 backdrop-blur border border-slate-200/90 p-3.5 shadow-md flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <img
+                                            src="/images/agent.jpg"
+                                            alt="Chuyên viên CSKH"
+                                            className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                                        />
+                                        <div className="min-w-0">
+                                            <div className="text-[13px] font-bold text-slate-900 truncate">
+                                                Chuyên viên đang trực tuyến
+                                            </div>
+                                            <div className="text-[12px] text-slate-600 truncate">
+                                                Phản hồi trung bình dưới 5 phút
+                                            </div>
                                         </div>
                                     </div>
-                                ) : (
-                                    <form onSubmit={handleSubmit} className="space-y-4">
-                                        {errorMsg && (
-                                            <div
-                                                role="alert"
-                                                className="px-3.5 py-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-[12.5px] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                                            >
-                                                <span className="inline-flex items-start gap-2">
-                                                    <AlertCircle size={15} className="shrink-0 mt-0.5" />
-                                                    <span>{errorMsg}</span>
-                                                </span>
-                                                {needsLogin && (
-                                                    <Link
-                                                        href="/login"
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-[#FECACA] text-[#991B1B] font-semibold text-[12px] shrink-0 hover:bg-[#FEE2E2]"
-                                                    >
-                                                        <LogIn size={12} /> Đăng nhập
-                                                    </Link>
-                                                )}
-                                            </div>
-                                        )}
-
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                            <div>
-                                                <label htmlFor="home-name" className="block text-[12.5px] font-medium text-[#0F1115] mb-1.5">
-                                                    Họ và tên
-                                                </label>
-                                                <input
-                                                    id="home-name"
-                                                    type="text"
-                                                    required
-                                                    value={name}
-                                                    onChange={(e) => setName(e.target.value)}
-                                                    placeholder="Nguyễn Văn A"
-                                                    className="w-full h-10 px-3 rounded-lg border border-[#E5E7EB] bg-white text-[13.5px] text-[#0F1115] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B3DF5] focus:ring-2 focus:ring-[#5B3DF5]/15 transition-colors"
-                                                />
-                                            </div>
-                                            <div>
-                                                <label htmlFor="home-email" className="block text-[12.5px] font-medium text-[#0F1115] mb-1.5">
-                                                    Email liên hệ
-                                                </label>
-                                                <input
-                                                    id="home-email"
-                                                    type="email"
-                                                    required
-                                                    value={email}
-                                                    onChange={(e) => setEmail(e.target.value)}
-                                                    placeholder="ban@example.com"
-                                                    className="w-full h-10 px-3 rounded-lg border border-[#E5E7EB] bg-white text-[13.5px] text-[#0F1115] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B3DF5] focus:ring-2 focus:ring-[#5B3DF5]/15 transition-colors"
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                            <div>
-                                                <label htmlFor="home-order" className="block text-[12.5px] font-medium text-[#0F1115] mb-1.5">
-                                                    Mã đơn hàng{' '}
-                                                    <span className="font-normal text-[#8C909A]">tùy chọn</span>
-                                                </label>
-                                                <input
-                                                    id="home-order"
-                                                    type="text"
-                                                    value={orderCode}
-                                                    onChange={(e) => setOrderCode(e.target.value)}
-                                                    placeholder="DH-1026"
-                                                    className="w-full h-10 px-3 rounded-lg border border-[#E5E7EB] bg-white text-[13.5px] text-[#0F1115] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B3DF5] focus:ring-2 focus:ring-[#5B3DF5]/15 transition-colors"
-                                                />
-                                            </div>
-                                            <div>
-                                                <label htmlFor="home-topic" className="block text-[12.5px] font-medium text-[#0F1115] mb-1.5">
-                                                    Chủ đề
-                                                </label>
-                                                <select
-                                                    id="home-topic"
-                                                    value={topic}
-                                                    onChange={(e) => setTopic(e.target.value)}
-                                                    className="w-full h-10 px-3 rounded-lg border border-[#E5E7EB] bg-white text-[13.5px] text-[#0F1115] focus:outline-none focus:border-[#5B3DF5] focus:ring-2 focus:ring-[#5B3DF5]/15 transition-colors cursor-pointer"
-                                                >
-                                                    {TOPIC_OPTIONS.map((t) => (
-                                                        <option key={t.value} value={t.value}>
-                                                            {t.label}
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                        </div>
-
-                                        <div>
-                                            <label htmlFor="home-message" className="block text-[12.5px] font-medium text-[#0F1115] mb-1.5">
-                                                Nội dung
-                                            </label>
-                                            <textarea
-                                                id="home-message"
-                                                rows={5}
-                                                required
-                                                value={message}
-                                                onChange={(e) => setMessage(e.target.value)}
-                                                placeholder="Chúng tôi có thể hỗ trợ gì cho bạn?"
-                                                className="w-full px-3 py-2.5 rounded-lg border border-[#E5E7EB] bg-white text-[13.5px] text-[#0F1115] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B3DF5] focus:ring-2 focus:ring-[#5B3DF5]/15 transition-colors resize-y"
-                                            />
-                                        </div>
-
-                                        <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                            <p className="text-[11.5px] text-[#6B707B] leading-snug max-w-[240px]">
-                                                Thông tin chỉ được dùng để phản hồi yêu cầu. Xem{' '}
-                                                <Link href="/user/faq" className="font-medium text-[#0F1115] underline decoration-[#D1D5DB] underline-offset-2 hover:decoration-[#0F1115]">
-                                                    chính sách bảo mật
-                                                </Link>
-                                                .
-                                            </p>
-                                            <button
-                                                type="submit"
-                                                disabled={submitting}
-                                                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[13px] font-semibold transition-colors disabled:opacity-60 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3DF5]/40"
-                                            >
-                                                <Send size={13.5} />
-                                                <span>{submitting ? 'Đang gửi...' : 'Gửi tin nhắn'}</span>
-                                            </button>
-                                        </div>
-                                    </form>
-                                )}
+                                    <Link
+                                        href="/user/chat"
+                                        className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-semibold shrink-0 transition-colors"
+                                    >
+                                        Nhắn ngay
+                                    </Link>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </section>
+                </div>
+            </section>
 
-                {/* BAND 2: "OTHER WAYS TO GET HELP" 4-CARD GRID WITH MINI UI MOCKUPS */}
-                <section className="px-6 sm:px-10 lg:px-14 py-16 sm:py-20 border-b border-[#EAECEF]">
-                    <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-[-0.03em] text-[#0F1115] mb-8">
-                        Các cách khác để được hỗ trợ
-                    </h2>
+            {/* DEDICATED FULL-WIDTH SERVICES SECTION WITH BACKGROUND IMAGE */}
+            <section
+                className="relative bg-cover bg-center border-b border-slate-200"
+                style={{ backgroundImage: `url('${SERVICES_BG_IMAGE_URL}')` }}
+            >
+                <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-[1px]" aria-hidden="true" />
+                <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
+                        <div>
+                            <h2 className="text-[22px] sm:text-[26px] font-bold text-white tracking-tight">
+                                Dịch vụ hỗ trợ sau bán hàng
+                            </h2>
+                            <p className="text-[14px] text-slate-200 mt-1">
+                                Chọn đúng danh mục để yêu cầu của bạn được chuyển thẳng tới bộ phận phụ trách.
+                            </p>
+                        </div>
+                        <Link
+                            href="/user/tickets"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-[13.5px] font-semibold text-white transition-colors"
+                        >
+                            <FileText size={15} />
+                            <span>Xem tất cả phiếu của tôi</span>
+                            <ArrowRight size={14} />
+                        </Link>
+                    </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        {/* Card 1: Help Center */}
-                        <Link
-                            href="/user/faq"
-                            className="group rounded-2xl border border-[#EAECEF] bg-white p-4 hover:border-[#D0D3DA] transition-colors flex flex-col justify-between gap-5"
-                        >
-                            <div className="space-y-4">
-                                <div className="h-[112px] rounded-xl bg-[#F6F7F9] border border-[#ECEEF2] p-3.5 flex flex-col justify-center overflow-hidden">
-                                    <span className="text-[10px] font-medium text-[#8C909A] mb-1.5">Tìm tài liệu</span>
-                                    <div className="bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 flex items-center gap-1.5 shadow-[0_2px_6px_rgba(15,17,21,0.04)]">
-                                        <Search size={11.5} className="text-[#8C909A] shrink-0" />
-                                        <span className="text-[11px] font-medium text-[#374151] truncate">
-                                            Chính sách hoàn tiền
-                                        </span>
+                        {CORE_SERVICES.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    className="group bg-white/95 backdrop-blur-sm rounded-2xl border border-white/80 p-5 hover:bg-white hover:shadow-lg transition-all flex flex-col justify-between gap-5"
+                                >
+                                    <div className="space-y-3.5">
+                                        <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${item.iconBg}`}>
+                                            <Icon size={20} />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-[15.5px] font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                                                {item.title}
+                                            </h3>
+                                            <p className="text-[13px] text-slate-600 leading-relaxed mt-1.5">
+                                                {item.desc}
+                                            </p>
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="px-1 space-y-1.5">
-                                    <h3 className="text-[15px] font-semibold text-[#0F1115]">Trung tâm trợ giúp</h3>
-                                    <p className="text-[12.5px] text-[#5C606C] leading-relaxed">
-                                        Hướng dẫn từng bước cho mọi dịch vụ. Hầu hết câu hỏi được giải đáp trong một phút.
-                                    </p>
-                                </div>
-                            </div>
-                            <span className="px-1 inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#0F1115] group-hover:text-[#5B3DF5] transition-colors">
-                                <span>Mở trợ giúp</span>
-                                <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
-                            </span>
-                        </Link>
-
-                        {/* Card 2: Already a customer? */}
-                        <Link
-                            href={user ? '/user/orders' : '/login'}
-                            className="group rounded-2xl border border-[#EAECEF] bg-white p-4 hover:border-[#D0D3DA] transition-colors flex flex-col justify-between gap-5"
-                        >
-                            <div className="space-y-4">
-                                <div className="h-[112px] rounded-xl bg-[#F6F7F9] border border-[#ECEEF2] flex items-center justify-center p-4">
-                                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#14151A] text-white text-[11.5px] font-medium shadow-[0_10px_22px_-8px_rgba(15,17,21,0.45)]">
-                                        <ArrowUpRight size={12.5} className="text-white/80" />
-                                        <span>Liên hệ hỗ trợ</span>
+                                    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600">
+                                        <span>Thực hiện</span>
+                                        <ArrowRight size={13.5} className="transition-transform group-hover:translate-x-0.5" />
                                     </span>
-                                </div>
-                                <div className="px-1 space-y-1.5">
-                                    <h3 className="text-[15px] font-semibold text-[#0F1115]">Đã có tài khoản?</h3>
-                                    <p className="text-[12.5px] text-[#5C606C] leading-relaxed">
-                                        Đăng nhập để gắn trực tiếp đơn hàng, lịch sử bảo hành và hoàn tiền vào yêu cầu của bạn.
-                                    </p>
-                                </div>
-                            </div>
-                            <span className="px-1 inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#0F1115] group-hover:text-[#5B3DF5] transition-colors">
-                                <span>{user ? 'Xem đơn hàng' : 'Đăng nhập'}</span>
-                                <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
-                            </span>
-                        </Link>
-
-                        {/* Card 3: Email */}
-                        <a
-                            href="mailto:support@lotuscare.vn"
-                            className="group rounded-2xl border border-[#EAECEF] bg-white p-4 hover:border-[#D0D3DA] transition-colors flex flex-col justify-between gap-5"
-                        >
-                            <div className="space-y-4">
-                                <div className="h-[112px] rounded-xl bg-[#F6F7F9] border border-[#ECEEF2] flex items-center justify-center p-4">
-                                    <div className="bg-white border border-[#E5E7EB] rounded-xl px-3 py-2.5 flex items-center gap-2.5 shadow-[0_8px_20px_-10px_rgba(15,17,21,0.16)] max-w-full">
-                                        <Mail size={14} className="text-[#5C606C] shrink-0" />
-                                        <div className="min-w-0">
-                                            <div className="text-[11px] font-semibold text-[#0F1115] truncate">
-                                                support@lotuscare.vn
-                                            </div>
-                                            <div className="text-[10px] text-[#8C909A]">Tiếng Việt &amp; English</div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="px-1 space-y-1.5">
-                                    <h3 className="text-[15px] font-semibold text-[#0F1115]">Email trực tiếp</h3>
-                                    <p className="text-[12.5px] text-[#5C606C] leading-relaxed">
-                                        Ưa thích dùng hòm thư riêng? Gửi trực tiếp cho đội ngũ bằng tiếng Việt hoặc tiếng Anh.
-                                    </p>
-                                </div>
-                            </div>
-                            <span className="px-1 inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#0F1115] group-hover:text-[#5B3DF5] transition-colors">
-                                <span>Gửi email</span>
-                                <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
-                            </span>
-                        </a>
-
-                        {/* Card 4: Warranty / Security */}
-                        <Link
-                            href="/user/warranty"
-                            className="group rounded-2xl border border-[#EAECEF] bg-white p-4 hover:border-[#D0D3DA] transition-colors flex flex-col justify-between gap-5"
-                        >
-                            <div className="space-y-4">
-                                <div className="h-[112px] rounded-xl bg-[#F6F7F9] border border-[#ECEEF2] flex items-center justify-center p-4">
-                                    <div className="bg-white border border-[#E5E7EB] rounded-xl px-3 py-2.5 flex items-center justify-between gap-2.5 shadow-[0_8px_20px_-10px_rgba(15,17,21,0.16)] w-full max-w-[200px]">
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            <Lock size={13} className="text-[#5C606C] shrink-0" />
-                                            <div className="min-w-0">
-                                                <div className="text-[11px] font-semibold text-[#0F1115] truncate">bao-hanh</div>
-                                                <div className="text-[9.5px] text-[#8C909A]">theo số Serial</div>
-                                            </div>
-                                        </div>
-                                        <span className="px-1.5 py-0.5 rounded bg-[#E6F8EE] text-[#057A55] text-[10px] font-semibold shrink-0">
-                                            24 tháng
-                                        </span>
-                                    </div>
-                                </div>
-                                <div className="px-1 space-y-1.5">
-                                    <h3 className="text-[15px] font-semibold text-[#0F1115]">Bảo hành &amp; An toàn</h3>
-                                    <p className="text-[12.5px] text-[#5C606C] leading-relaxed">
-                                        Tra cứu thời hạn bảo hành theo Serial hoặc gửi yêu cầu kiểm định thiết bị chính hãng.
-                                    </p>
-                                </div>
-                            </div>
-                            <span className="px-1 inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#0F1115] group-hover:text-[#5B3DF5] transition-colors">
-                                <span>Kiểm tra bảo hành</span>
-                                <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
-                            </span>
-                        </Link>
+                                </Link>
+                            );
+                        })}
                     </div>
-                </section>
+                </div>
+            </section>
 
-                {/* BAND 3: DRAMATIC DARK VIOLET GLOW CTA BANNER */}
-                <section className="px-6 sm:px-10 lg:px-14 py-14 sm:py-20">
-                    <div
-                        className="relative overflow-hidden rounded-[22px] bg-[#0B0A10] px-6 py-20 sm:py-24 text-center flex flex-col items-center justify-center"
-                        style={{
-                            backgroundImage:
-                                'radial-gradient(ellipse 68% 72% at 50% 4%, rgba(110, 74, 245, 0.72) 0%, rgba(75, 48, 178, 0.34) 38%, rgba(11, 10, 16, 0) 76%)',
-                        }}
-                    >
-                        <h2 className="relative text-[32px] sm:text-[48px] font-semibold tracking-[-0.035em] leading-[1.08] max-w-2xl">
-                            <span className="text-white">Sẵn sàng hỗ trợ </span>
-                            <span className="text-[#8E8B9E]">mọi lúc bạn cần.</span>
-                        </h2>
-                        <p className="relative text-[14.5px] sm:text-[15.5px] text-[#A4A1B2] mt-4 max-w-[440px] leading-relaxed">
-                            Bắt đầu với mã đơn hàng hoặc cuộc trò chuyện trực tiếp. Chuyên viên LotusCare phản hồi nhanh, minh bạch và không rườm rà.
-                        </p>
-                        <div className="relative mt-7">
-                            <Link
-                                href={user ? '/user/chat' : '/register'}
-                                className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-white hover:bg-[#F3F4F6] text-[#0F1115] text-[13.5px] font-semibold transition-colors shadow-sm"
-                            >
-                                Bắt đầu ngay
-                            </Link>
+            {/* MAIN CONTENT */}
+            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-14">
+                {/* FORM + CONTACT & FAQ */}
+                <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    {/* Left: Ticket Form */}
+                    <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
+                        <div className="mb-6">
+                            <h2 className="text-[20px] sm:text-[22px] font-bold text-slate-900">
+                                Gửi yêu cầu hỗ trợ trực tiếp
+                            </h2>
+                            <p className="text-[13.5px] text-slate-600 mt-1">
+                                Điền thông tin bên dưới để hệ thống cấp mã theo dõi và phân công chuyên viên xử lý.
+                            </p>
+                        </div>
+
+                        {createdTicket ? (
+                            <div className="py-10 text-center space-y-4">
+                                <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
+                                    <CheckCircle2 size={24} />
+                                </div>
+                                <div className="space-y-1">
+                                    <h3 className="text-[18px] font-bold text-slate-900">
+                                        Đã tiếp nhận yêu cầu
+                                    </h3>
+                                    <p className="text-[14px] text-slate-600">
+                                        Mã phiếu hỗ trợ của bạn là{' '}
+                                        <strong className="font-mono text-slate-900">{createdTicket.ticketCode}</strong>
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                                    <Link
+                                        href={`/user/tickets?q=${encodeURIComponent(createdTicket.ticketCode)}`}
+                                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[13.5px] font-semibold transition-colors"
+                                    >
+                                        <span>Theo dõi tiến trình</span>
+                                        <ArrowRight size={14} />
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        onClick={() => setCreatedTicket(null)}
+                                        className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-slate-700 cursor-pointer"
+                                    >
+                                        Gửi yêu cầu khác
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <form onSubmit={handleSubmit} className="space-y-4">
+                                {errorMsg && (
+                                    <div
+                                        role="alert"
+                                        className="px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[13px] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                                    >
+                                        <span className="inline-flex items-start gap-2">
+                                            <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                                            <span>{errorMsg}</span>
+                                        </span>
+                                        {needsLogin && (
+                                            <Link
+                                                href="/login"
+                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-800 font-semibold text-[12px] shrink-0 hover:bg-rose-100"
+                                            >
+                                                <LogIn size={13} /> Đăng nhập
+                                            </Link>
+                                        )}
+                                    </div>
+                                )}
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label htmlFor="home-name" className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
+                                            Họ và tên
+                                        </label>
+                                        <input
+                                            id="home-name"
+                                            type="text"
+                                            required
+                                            value={name}
+                                            onChange={(e) => setName(e.target.value)}
+                                            placeholder="Nguyễn Văn A"
+                                            className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="home-email" className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
+                                            Email liên hệ
+                                        </label>
+                                        <input
+                                            id="home-email"
+                                            type="email"
+                                            required
+                                            value={email}
+                                            onChange={(e) => setEmail(e.target.value)}
+                                            placeholder="ban@example.com"
+                                            className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label htmlFor="home-order" className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
+                                            Mã đơn hàng <span className="font-normal text-slate-400">(tùy chọn)</span>
+                                        </label>
+                                        <input
+                                            id="home-order"
+                                            type="text"
+                                            value={orderCode}
+                                            onChange={(e) => setOrderCode(e.target.value)}
+                                            placeholder="VD: DH-1026"
+                                            className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="home-topic" className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
+                                            Chủ đề hỗ trợ
+                                        </label>
+                                        <select
+                                            id="home-topic"
+                                            value={topic}
+                                            onChange={(e) => setTopic(e.target.value)}
+                                            className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-[13.5px] text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 cursor-pointer"
+                                        >
+                                            {TOPIC_OPTIONS.map((t) => (
+                                                <option key={t.value} value={t.value}>
+                                                    {t.label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="home-message" className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
+                                        Nội dung chi tiết
+                                    </label>
+                                    <textarea
+                                        id="home-message"
+                                        rows={4}
+                                        required
+                                        value={message}
+                                        onChange={(e) => setMessage(e.target.value)}
+                                        placeholder="Mô tả ngắn gọn vấn đề bạn cần hỗ trợ..."
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 resize-y"
+                                    />
+                                </div>
+
+                                <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <p className="text-[12px] text-slate-500">
+                                        Thông tin được bảo mật và chỉ dùng để xử lý yêu cầu của bạn.
+                                    </p>
+                                    <button
+                                        type="submit"
+                                        disabled={submitting}
+                                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[13.5px] font-semibold transition-colors disabled:opacity-60 cursor-pointer shrink-0 shadow-sm"
+                                    >
+                                        <Send size={14} />
+                                        <span>{submitting ? 'Đang gửi...' : 'Gửi yêu cầu'}</span>
+                                    </button>
+                                </div>
+                            </form>
+                        )}
+                    </div>
+
+                    {/* Right: Direct Channels + FAQ */}
+                    <div className="lg:col-span-5 space-y-6">
+                        {/* Contact Card */}
+                        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                            <h3 className="text-[16px] font-bold text-slate-900">
+                                Kênh liên hệ trực tiếp
+                            </h3>
+                            <div className="space-y-3.5 text-[13.5px]">
+                                <a href="tel:19006868" className="flex items-start gap-3 group">
+                                    <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors">
+                                        <Phone size={16} />
+                                    </div>
+                                    <div>
+                                        <div className="font-semibold text-slate-900 group-hover:text-blue-600">
+                                            Hotline 1900 6868
+                                        </div>
+                                        <div className="text-[12.5px] text-slate-500">
+                                            08:00 – 22:00 hàng ngày (kể cả cuối tuần)
+                                        </div>
+                                    </div>
+                                </a>
+                                <a href="mailto:support@lotuscare.vn" className="flex items-start gap-3 group">
+                                    <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors">
+                                        <Mail size={16} />
+                                    </div>
+                                    <div>
+                                        <div className="font-semibold text-slate-900 group-hover:text-blue-600">
+                                            support@lotuscare.vn
+                                        </div>
+                                        <div className="text-[12.5px] text-slate-500">
+                                            Hỗ trợ Tiếng Việt &amp; English qua Email
+                                        </div>
+                                    </div>
+                                </a>
+                                <div className="flex items-start gap-3">
+                                    <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                                        <Clock size={16} />
+                                    </div>
+                                    <div>
+                                        <div className="font-semibold text-slate-900">
+                                            Live Chat &amp; AI Voice 24/7
+                                        </div>
+                                        <div className="text-[12.5px] text-slate-500">
+                                            Tra cứu đơn hàng &amp; giải đáp chính sách tức thì
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Quick FAQ */}
+                        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                            <div className="flex items-center justify-between gap-2 mb-3">
+                                <h3 className="text-[16px] font-bold text-slate-900">
+                                    Câu hỏi thường gặp
+                                </h3>
+                                <Link href="/user/faq" className="text-[12.5px] font-semibold text-blue-600 hover:underline">
+                                    Xem thêm
+                                </Link>
+                            </div>
+                            <div className="divide-y divide-slate-200">
+                                {QUICK_FAQS.map((item, idx) => {
+                                    const isOpen = openFaqIdx === idx;
+                                    return (
+                                        <div key={item.q} className="py-3 first:pt-1 last:pb-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                                                className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+                                            >
+                                                <span className="text-[13.5px] font-semibold text-slate-900">
+                                                    {item.q}
+                                                </span>
+                                                <ChevronDown
+                                                    size={15}
+                                                    className={`text-slate-400 shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
+                                                />
+                                            </button>
+                                            {isOpen && (
+                                                <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">
+                                                    {item.a}
+                                                </p>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
                 </section>
             </main>
 
-            {/* EDITORIAL FOOTER */}
-            <footer className="border-t border-[#EAECEF] bg-white">
-                <div className="max-w-[1160px] mx-auto px-5 sm:px-8">
-                    {/* Top row */}
-                    <div className="py-10 flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-[#EAECEF]">
-                        <div className="space-y-2.5 max-w-sm">
-                            <Link href="/" className="inline-flex items-center gap-2.5">
-                                {BRAND_MARK}
-                                <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-[#0F1115]">
-                                    LotusCare
-                                </span>
-                            </Link>
-                            <p className="text-[12.5px] text-[#5C606C] leading-relaxed">
-                                Cổng chăm sóc khách hàng minh bạch. Theo dõi đơn hàng, hoàn tiền, bảo hành và khiếu nại trong một không gian duy nhất.
-                            </p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#EAECEF] bg-[#FAFAFB] text-[11.5px] font-medium text-[#4B4F5A]">
-                                <ShieldCheck size={13} className="text-[#6B707B]" />
-                                Bảo mật dữ liệu khách hàng
+            {/* SOLID SLATE FOOTER */}
+            <footer className="bg-slate-900 text-slate-300 mt-10">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-8 text-[13px]">
+                    <div className="col-span-2 sm:col-span-4 lg:col-span-1 space-y-2.5">
+                        <div className="inline-flex items-center gap-2.5 text-white font-extrabold text-[18px]">
+                            <LotusLogoMark className="w-8 h-8" iconClassName="w-[21px] h-[21px]" />
+                            <span>
+                                Lotus<span className="text-blue-400">Care</span>
                             </span>
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#EAECEF] bg-[#FAFAFB] text-[11.5px] font-medium text-[#4B4F5A]">
-                                <Clock size={13} className="text-[#6B707B]" />
-                                Hỗ trợ trực tuyến 24/7
-                            </span>
-                            <Link
-                                href="/user/chat"
-                                className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[12.5px] font-semibold transition-colors"
-                            >
-                                Tư vấn ngay
-                            </Link>
                         </div>
+                        <p className="text-[12.5px] text-slate-400 leading-relaxed">
+                            Cổng chăm sóc khách hàng, bảo hành và xử lý hậu mãi minh bạch.
+                        </p>
                     </div>
 
-                    {/* Sitemap columns */}
-                    <div className="py-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-8 text-[12.5px]">
-                        <div className="space-y-2.5">
-                            <h3 className="font-semibold text-[#0F1115]">Dịch vụ</h3>
-                            <ul className="space-y-2 text-[#5C606C]">
-                                <li><Link href="/user/orders" className="hover:text-[#0F1115] transition-colors">Đơn hàng &amp; Lịch sử</Link></li>
-                                <li><Link href="/user/refund" className="hover:text-[#0F1115] transition-colors">Đổi trả &amp; Hoàn tiền</Link></li>
-                                <li><Link href="/user/warranty" className="hover:text-[#0F1115] transition-colors">Bảo hành thiết bị</Link></li>
-                                <li><Link href="/user/complaint" className="hover:text-[#0F1115] transition-colors">Khiếu nại &amp; Phản ánh</Link></li>
-                            </ul>
-                        </div>
-
-                        <div className="space-y-2.5">
-                            <h3 className="font-semibold text-[#0F1115]">Hỗ trợ</h3>
-                            <ul className="space-y-2 text-[#5C606C]">
-                                <li><Link href="/user/chat" className="hover:text-[#0F1115] transition-colors">Live Chat 24/7</Link></li>
-                                <li><Link href="/user/new" className="hover:text-[#0F1115] transition-colors">Gửi phiếu yêu cầu</Link></li>
-                                <li><Link href="/user/tickets" className="hover:text-[#0F1115] transition-colors">Theo dõi vé hỗ trợ</Link></li>
-                                <li><Link href="/user/notifications" className="hover:text-[#0F1115] transition-colors">Thông báo của tôi</Link></li>
-                            </ul>
-                        </div>
-
-                        <div className="space-y-2.5">
-                            <h3 className="font-semibold text-[#0F1115]">Tài nguyên</h3>
-                            <ul className="space-y-2 text-[#5C606C]">
-                                <li><Link href="/user/faq" className="hover:text-[#0F1115] transition-colors">Trung tâm trợ giúp</Link></li>
-                                <li><Link href="/user/feedback" className="hover:text-[#0F1115] transition-colors">Khảo sát hài lòng</Link></li>
-                                <li><a href="mailto:support@lotuscare.vn" className="hover:text-[#0F1115] transition-colors">support@lotuscare.vn</a></li>
-                                <li><a href="tel:19006868" className="hover:text-[#0F1115] transition-colors">Hotline: 1900 6868</a></li>
-                            </ul>
-                        </div>
-
-                        <div className="space-y-2.5">
-                            <h3 className="font-semibold text-[#0F1115]">Tài khoản</h3>
-                            <ul className="space-y-2 text-[#5C606C]">
-                                <li><Link href="/login" className="hover:text-[#0F1115] transition-colors">Đăng nhập</Link></li>
-                                <li><Link href="/register" className="hover:text-[#0F1115] transition-colors">Tạo tài khoản</Link></li>
-                                <li><Link href="/user/orders" className="hover:text-[#0F1115] transition-colors">Quản lý đơn hàng</Link></li>
-                            </ul>
-                        </div>
-
-                        <div className="space-y-2.5">
-                            <h3 className="font-semibold text-[#0F1115]">Nội bộ</h3>
-                            <ul className="space-y-2 text-[#5C606C]">
-                                <li><Link href="/staff/login" className="hover:text-[#0F1115] transition-colors">Cổng nhân viên</Link></li>
-                                <li><Link href="/staff/dashboard" className="hover:text-[#0F1115] transition-colors">Bàn làm việc CSKH</Link></li>
-                                <li><Link href="/admin" className="hover:text-[#0F1115] transition-colors">Quản trị hệ thống</Link></li>
-                            </ul>
-                        </div>
+                    <div className="space-y-2.5">
+                        <h3 className="font-semibold text-white">Dịch vụ</h3>
+                        <ul className="space-y-2 text-slate-400">
+                            <li><Link href="/user/orders" className="hover:text-white transition-colors">Đơn hàng &amp; Lịch sử</Link></li>
+                            <li><Link href="/user/refund" className="hover:text-white transition-colors">Đổi trả &amp; Hoàn tiền</Link></li>
+                            <li><Link href="/user/warranty" className="hover:text-white transition-colors">Bảo hành chính hãng</Link></li>
+                            <li><Link href="/user/complaint" className="hover:text-white transition-colors">Khiếu nại dịch vụ</Link></li>
+                        </ul>
                     </div>
 
-                    <div className="py-5 border-t border-[#F0F1F3] flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#8C909A]">
-                        <p>© 2026 LotusCare. Cổng dịch vụ khách hàng.</p>
-                        <div className="flex items-center gap-4">
-                            <Link href="/user/faq" className="hover:text-[#0F1115] transition-colors">Chính sách bảo mật</Link>
-                            <Link href="/user/faq" className="hover:text-[#0F1115] transition-colors">Điều khoản sử dụng</Link>
-                        </div>
+                    <div className="space-y-2.5">
+                        <h3 className="font-semibold text-white">Hỗ trợ</h3>
+                        <ul className="space-y-2 text-slate-400">
+                            <li><Link href="/user/chat" className="hover:text-white transition-colors">Live Chat 24/7</Link></li>
+                            <li><Link href="/user/new" className="hover:text-white transition-colors">Gửi phiếu yêu cầu</Link></li>
+                            <li><Link href="/user/tickets" className="hover:text-white transition-colors">Theo dõi vé hỗ trợ</Link></li>
+                            <li><Link href="/user/notifications" className="hover:text-white transition-colors">Thông báo của tôi</Link></li>
+                        </ul>
                     </div>
+
+                    <div className="space-y-2.5">
+                        <h3 className="font-semibold text-white">Tài khoản</h3>
+                        <ul className="space-y-2 text-slate-400">
+                            <li><Link href="/login" className="hover:text-white transition-colors">Đăng nhập</Link></li>
+                            <li><Link href="/register" className="hover:text-white transition-colors">Đăng ký tài khoản</Link></li>
+                            <li><Link href="/user/faq" className="hover:text-white transition-colors">Trung tâm trợ giúp</Link></li>
+                            <li><Link href="/user/feedback" className="hover:text-white transition-colors">Đánh giá dịch vụ</Link></li>
+                        </ul>
+                    </div>
+
+                    <div className="space-y-2.5">
+                        <h3 className="font-semibold text-white">Nội bộ</h3>
+                        <ul className="space-y-2 text-slate-400">
+                            <li><Link href="/staff/login" className="hover:text-white transition-colors">Cổng nhân viên</Link></li>
+                            <li><Link href="/staff/dashboard" className="hover:text-white transition-colors">Bàn làm việc CSKH</Link></li>
+                            <li><Link href="/admin" className="hover:text-white transition-colors">Quản trị hệ thống</Link></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div className="border-t border-slate-800 py-5 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-slate-400">
+                    <p>© 2026 LotusCare. Trung tâm chăm sóc khách hàng.</p>
+                    <p>Hotline: 1900 6868 · support@lotuscare.vn</p>
                 </div>
             </footer>
         </div>
