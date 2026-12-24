@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import {
     Send,
     CheckCircle2,
@@ -132,23 +133,23 @@ function FeedbackForm() {
                     <CheckCircle2 size={32} aria-hidden="true" />
                 </div>
                 <div className="space-y-2">
-                    <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                    <h2 className="text-xl font-bold text-[#0F1115] tracking-tight">
                         Cảm ơn bạn đã gửi đánh giá!
                     </h2>
-                    <p className="text-sm text-slate-600 leading-relaxed">
+                    <p className="text-sm text-[#5C606C] leading-relaxed">
                         Bạn đã chấm <strong>{rating}/5 sao</strong> ({RATING_LABELS[rating]}). Ý kiến của bạn giúp LotusCare cải thiện chất lượng phục vụ mỗi ngày.
                     </p>
                 </div>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
                     <Link
                         href={`/user/tickets?q=${encodeURIComponent(ticketInput)}`}
-                        className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                        className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-[#5B3DF5] hover:bg-[#4C30DC] text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                     >
                         Xem vé hỗ trợ
                     </Link>
                     <Link
                         href="/user/orders"
-                        className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                        className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-white border border-[#EAECEF] hover:bg-[#FCFCFD] text-slate-700 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                     >
                         Lịch sử đơn hàng
                     </Link>
@@ -161,25 +162,25 @@ function FeedbackForm() {
         <div className="w-full max-w-lg space-y-4">
             <Link
                 href="/user"
-                className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-blue-600 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 text-xs font-semibold text-[#5C606C] hover:text-[#5B3DF5] transition-colors cursor-pointer"
             >
                 <ArrowLeft size={14} />
                 <span>Quay lại trang chủ</span>
             </Link>
 
-            <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200/90 space-y-6">
+            <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-[#EAECEF] space-y-6">
                 <div className="text-center space-y-2">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#F4F3FF] text-[#4C30DC] border border-[#DDD6FE]">
                         <MessageSquareHeart size={14} aria-hidden="true" />
                         <span>Khảo sát mức độ hài lòng</span>
                     </div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                    <h1 className="text-2xl font-bold text-[#0F1115] tracking-tight">
                         Đánh giá chất lượng hỗ trợ
                     </h1>
                     {ticketInput && (
-                        <p className="text-xs font-medium text-slate-600">
+                        <p className="text-xs font-medium text-[#5C606C]">
                             Phiếu đang đánh giá:{' '}
-                            <span className="font-mono text-blue-700 font-bold">{ticketInput}</span>
+                            <span className="font-mono text-[#4C30DC] font-bold">{ticketInput}</span>
                         </p>
                     )}
                 </div>
@@ -215,7 +216,7 @@ function FeedbackForm() {
                                 id="feedback-ticket-select"
                                 value={ticketInput}
                                 onChange={(e) => setTicketInput(e.target.value)}
-                                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer"
+                                className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#5B3DF5]/15 focus:border-[#5B3DF5] cursor-pointer"
                             >
                                 {myTickets.map((t) => (
                                     <option key={t.id} value={t.ticketCode || String(t.id)}>
@@ -237,11 +238,11 @@ function FeedbackForm() {
                             placeholder="Ví dụ: TK-659021"
                             value={ticketInput}
                             onChange={(e) => setTicketInput(e.target.value)}
-                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
+                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-mono font-semibold text-[#0F1115] placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#5B3DF5]/15 focus:border-[#5B3DF5] transition-colors"
                         />
                     </div>
 
-                    <div className="space-y-2 text-center p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                    <div className="space-y-2 text-center p-4 bg-[#FCFCFD] rounded-2xl border border-[#EAECEF]">
                         <span className="block text-xs font-semibold text-slate-700">
                             Chấm điểm mức độ hài lòng (1 – 5 sao)
                         </span>
@@ -283,14 +284,14 @@ function FeedbackForm() {
                             placeholder="Chia sẻ cảm nhận của bạn về thời gian xử lý và thái độ phục vụ..."
                             value={message}
                             onChange={(e) => setMessage(e.target.value)}
-                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors resize-y"
+                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#5B3DF5]/15 focus:border-[#5B3DF5] transition-colors resize-y"
                         />
                     </div>
 
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+                        className="w-full py-3 bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
                     >
                         <Send size={15} />
                         <span>{loading ? 'Đang gửi đánh giá...' : 'Gửi đánh giá'}</span>
@@ -303,14 +304,24 @@ function FeedbackForm() {
 
 export default function UserFeedbackPage() {
     return (
-        <div className="min-h-[70vh] flex items-center justify-center px-4 py-8">
-            <Suspense
-                fallback={
-                    <div className="w-full max-w-lg h-96 rounded-2xl bg-white border border-slate-200 animate-pulse" />
-                }
-            >
-                <FeedbackForm />
-            </Suspense>
+        <div className="pb-14">
+            <EditorialPageHeader
+                crumb="Đánh giá dịch vụ"
+                badge="Khảo sát hài lòng"
+                badgeIcon={MessageSquareHeart}
+                title="Đánh giá chất lượng"
+                accentTitle="hỗ trợ LotusCare."
+                description="Mọi phản hồi của bạn giúp đội ngũ CSKH cải thiện thời gian và trải nghiệm phục vụ mỗi ngày."
+            />
+            <div className="px-6 sm:px-10 lg:px-14 py-12 flex items-center justify-center">
+                <Suspense
+                    fallback={
+                        <div className="w-full max-w-lg h-96 rounded-[18px] bg-white border border-[#EAECEF] animate-pulse" />
+                    }
+                >
+                    <FeedbackForm />
+                </Suspense>
+            </div>
         </div>
     );
 }

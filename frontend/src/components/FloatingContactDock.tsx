@@ -251,30 +251,30 @@ export default function FloatingContactDock() {
 
     return (
         <aside aria-label="Support Contact Dock" className="fixed bottom-5 right-5 z-50 flex flex-col items-end select-none">
-            {/* SPEECH BUBBLE GỢI Ý CUTE TỪ MASCOT */}
+            {/* SPEECH BUBBLE GỢI Ý */}
             {!isOpen && !dismissedTooltip && (
-                <div className="mb-3 mr-1 bg-white border border-sky-200 text-slate-800 text-xs px-3.5 py-2 rounded-2xl shadow-lg relative flex items-center gap-2 max-w-xs animate-bounce">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <p className="font-semibold text-slate-700 leading-snug">
-                        Cần hỗ trợ đơn hàng hoặc tra cứu yêu cầu? Bấm chat với LotusCare nhé!
+                <div className="mb-3 mr-1 bg-white border border-[#EAECEF] text-[#0F1115] text-xs px-3.5 py-2 rounded-xl shadow-[0_12px_30px_-10px_rgba(15,17,21,0.16)] relative flex items-center gap-2 max-w-xs">
+                    <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
+                    <p className="font-medium text-[#374151] leading-snug">
+                        Cần hỗ trợ đơn hàng hoặc tra cứu? Nhắn cho LotusCare nhé.
                     </p>
                     <button 
                         type="button" 
                         onClick={() => setDismissedTooltip(true)}
-                        className="text-slate-400 hover:text-slate-600 p-0.5 rounded-full cursor-pointer"
+                        className="text-[#8C909A] hover:text-[#0F1115] p-0.5 rounded-full cursor-pointer"
                         title="Đóng gợi ý"
                     >
                         <X size={12} />
                     </button>
-                    <div className="absolute -bottom-1.5 right-6 w-3 h-3 bg-white border-r border-b border-sky-200 rotate-45" />
+                    <div className="absolute -bottom-1.5 right-6 w-3 h-3 bg-white border-r border-b border-[#EAECEF] rotate-45" />
                 </div>
             )}
 
             {/* EXPANDED CHAT WIDGET NỔI GÓC PHẢI */}
             {isOpen && (
-                <div className="mb-3 w-[92vw] sm:w-[410px] h-[580px] max-h-[85vh] bg-white rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                <div className="mb-3 w-[92vw] sm:w-[400px] h-[560px] max-h-[84vh] bg-white rounded-[18px] border border-[#EAECEF] shadow-[0_24px_60px_-20px_rgba(15,17,21,0.25)] flex flex-col overflow-hidden">
                     {/* HEADER WIDGET */}
-                    <div className="p-3.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-sky-600 text-white flex items-center justify-between shadow-md">
+                    <div className="p-3.5 bg-[#0B0A10] text-white flex items-center justify-between" style={{ backgroundImage: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(110, 74, 245, 0.55) 0%, rgba(11, 10, 16, 0) 80%)' }}>
                         <div className="flex items-center gap-2.5">
                             <div className="w-9 h-9 rounded-2xl bg-white/20 p-0.5 flex items-center justify-center backdrop-blur-md">
                                 <SupportMascot size="sm" showHalo={false} />
@@ -495,7 +495,7 @@ export default function FloatingContactDock() {
                                 <button
                                     type="submit"
                                     disabled={loading || !input.trim()}
-                                    className="p-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition flex items-center justify-center cursor-pointer disabled:opacity-40"
+                                    className="p-2 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white transition flex items-center justify-center cursor-pointer disabled:opacity-40"
                                 >
                                     <Send size={15} />
                                 </button>
@@ -594,19 +594,11 @@ export default function FloatingContactDock() {
             <button
                 type="button"
                 onClick={() => setIsOpen(!isOpen)}
-                className="group relative flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-sky-500 text-white font-bold text-xs shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all cursor-pointer ring-4 ring-sky-200/50"
+                className="group relative flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-semibold text-xs shadow-[0_14px_32px_-10px_rgba(91,61,245,0.65)] transition-colors cursor-pointer"
             >
-                <div className="w-8 h-8 rounded-full bg-white/20 p-0.5 flex items-center justify-center -ml-1">
-                    <SupportMascot size="sm" showHalo={false} />
-                </div>
-
-                <div className="text-left hidden sm:block">
-                    <span className="block text-xs font-black tracking-tight leading-none">Chat Hỗ Trợ 24/7</span>
-                    <span className="text-[10px] text-sky-100 font-medium leading-none">LotusCare & Chuyên viên</span>
-                </div>
-
-                <span className="sm:hidden text-xs font-bold">Chat 24/7</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white animate-pulse" />
+                <MessageSquare size={16} className="shrink-0" />
+                <span className="text-[13px] font-semibold tracking-tight">Hỗ trợ 24/7</span>
+                <span className="w-2 h-2 rounded-full bg-[#34D399]" />
             </button>
         </aside>
     );

@@ -11,15 +11,15 @@ import {
     RotateCcw,
 } from 'lucide-react';
 
-type Tone = 'emerald' | 'blue' | 'sky' | 'amber' | 'rose' | 'slate';
+type Tone = 'emerald' | 'violet' | 'sky' | 'amber' | 'rose' | 'slate';
 
 const TONE_CLASSES: Record<Tone, string> = {
-    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    blue: 'bg-blue-50 text-blue-700 border-blue-200',
-    sky: 'bg-sky-50 text-sky-700 border-sky-200',
-    amber: 'bg-amber-50 text-amber-800 border-amber-200',
-    rose: 'bg-rose-50 text-rose-700 border-rose-200',
-    slate: 'bg-slate-100 text-slate-700 border-slate-200',
+    emerald: 'bg-[#ECFDF5] text-[#047857] border-[#D1FAE5]',
+    violet: 'bg-[#F4F3FF] text-[#4C30DC] border-[#DDD6FE]',
+    sky: 'bg-[#F0F9FF] text-[#0369A1] border-[#BAE6FD]',
+    amber: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+    rose: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
+    slate: 'bg-[#F5F6F8] text-[#4B4F5A] border-[#E5E7EB]',
 };
 
 function resolveTone(status: string): { tone: Tone; icon: typeof CheckCircle2 } {
@@ -31,7 +31,7 @@ function resolveTone(status: string): { tone: Tone; icon: typeof CheckCircle2 } 
         return { tone: 'sky', icon: s === 'SHIPPING' ? Truck : RotateCcw };
     }
     if (['NEW', 'OPEN', 'CONFIRMED', 'CREATED', 'MINOR'].includes(s)) {
-        return { tone: 'blue', icon: Clock };
+        return { tone: 'violet', icon: Clock };
     }
     if (['PENDING', 'PENDING_INFO', 'PENDING_APPROVAL', 'PENDING_CUSTOMER', 'WAITING_DEPARTMENT', 'MAJOR'].includes(s)) {
         return { tone: 'amber', icon: Clock };
@@ -54,7 +54,7 @@ export default function StatusBadge({
     const { tone, icon: Icon } = resolveTone(status);
     return (
         <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${TONE_CLASSES[tone]} ${className}`}
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11.5px] font-medium border whitespace-nowrap ${TONE_CLASSES[tone]} ${className}`}
         >
             <Icon size={12} className="shrink-0" aria-hidden="true" />
             <span>{label}</span>

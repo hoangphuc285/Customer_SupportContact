@@ -23,6 +23,7 @@ import {
 import { API_BASE, getAuthHeaders } from '@/utils/api';
 import OrderPicker from '@/components/user/OrderPicker';
 import StatusBadge from '@/components/user/StatusBadge';
+import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import {
     PortalOrder,
     ORDER_STATUS_LABEL,
@@ -173,39 +174,26 @@ function RefundFormContent() {
     const numericAmount = Number(amount) || 0;
 
     return (
-        <div className="max-w-6xl mx-auto space-y-6 pb-16">
-            {/* Breadcrumb & Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div className="flex items-start gap-3">
+        <div className="pb-14">
+            <EditorialPageHeader
+                crumb="Hoàn tiền"
+                badge="Đổi trả & Hoàn tiền"
+                badgeIcon={RotateCcw}
+                title="Yêu cầu đổi trả &"
+                accentTitle="hoàn tiền nhanh."
+                description="Chọn trực tiếp đơn hàng cần hoàn, đính kèm bằng chứng và theo dõi giải ngân trong 24–48 giờ làm việc."
+                actions={
                     <Link
-                        href="/user"
-                        className="mt-1 p-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
-                        aria-label="Quay lại trang chủ"
+                        href="/user/orders?tab=refunds"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F6F7F9] text-[#0F1115] text-[13px] font-medium transition-colors"
                     >
-                        <ArrowLeft size={16} />
+                        <Clock size={14} aria-hidden="true" />
+                        <span>Lịch sử hoàn tiền</span>
                     </Link>
-                    <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                <RotateCcw size={11} aria-hidden="true" />
-                                Đổi trả & Hoàn tiền
-                            </span>
-                            <span className="text-xs text-slate-500">Hỗ trợ xử lý trong 24 – 48 giờ làm việc</span>
-                        </div>
-                        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                            Yêu cầu đổi trả & hoàn tiền
-                        </h1>
-                    </div>
-                </div>
+                }
+            />
 
-                <Link
-                    href="/user/orders?tab=refunds"
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 text-xs font-semibold transition-colors whitespace-nowrap self-start sm:self-center cursor-pointer"
-                >
-                    <Clock size={14} aria-hidden="true" />
-                    <span>Xem lịch sử hoàn tiền</span>
-                </Link>
-            </div>
+            <div className="px-6 sm:px-10 lg:px-14 pt-8 space-y-6">
 
             {refundResult ? (
                 /* Confirmation Screen */
@@ -221,17 +209,17 @@ function RefundFormContent() {
                                 label={REFUND_STATUS_LABEL[refundResult.status] || 'Đang chờ duyệt'}
                             />
                         </div>
-                        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+                        <h2 className="text-2xl font-bold text-[#0F1115] tracking-tight">
                             Đã tiếp nhận yêu cầu hoàn tiền
                         </h2>
-                        <p className="text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+                        <p className="text-sm text-[#5C606C] max-w-lg mx-auto leading-relaxed">
                             Yêu cầu của bạn đã được chuyển tới bộ phận Kế toán để đối soát và phê duyệt. Tiến độ giải ngân sẽ được cập nhật trực tiếp trong mục Lịch sử hoàn tiền và Thông báo.
                         </p>
                     </div>
 
-                    <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-3 text-sm">
-                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
-                            <span className="text-slate-600 text-xs font-medium">Mã hoàn tiền</span>
+                    <div className="p-5 rounded-2xl bg-[#FCFCFD] border border-[#EAECEF] text-left space-y-3 text-sm">
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EAECEF]">
+                            <span className="text-[#5C606C] text-xs font-medium">Mã hoàn tiền</span>
                             <div className="flex items-center gap-2">
                                 <span className="font-mono font-bold text-emerald-700 text-base">
                                     {refundResult.refundCode}
@@ -239,7 +227,7 @@ function RefundFormContent() {
                                 <button
                                     type="button"
                                     onClick={() => copyToClipboard(refundResult.refundCode)}
-                                    className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer"
+                                    className="p-1.5 rounded-lg bg-white border border-[#EAECEF] hover:bg-slate-100 text-[#5C606C] transition-colors cursor-pointer"
                                     aria-label="Sao chép mã hoàn tiền"
                                 >
                                     {copied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
@@ -248,12 +236,12 @@ function RefundFormContent() {
                         </div>
 
                         <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span className="text-slate-600">Mã đơn hàng</span>
-                            <span className="font-mono font-bold text-slate-900">{refundResult.orderCode || orderCode}</span>
+                            <span className="text-[#5C606C]">Mã đơn hàng</span>
+                            <span className="font-mono font-bold text-[#0F1115]">{refundResult.orderCode || orderCode}</span>
                         </div>
 
                         <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span className="text-slate-600">Số tiền đề nghị hoàn</span>
+                            <span className="text-[#5C606C]">Số tiền đề nghị hoàn</span>
                             <span className="font-mono font-bold text-emerald-700 tabular-nums">
                                 {formatVnd(refundResult.amount ?? numericAmount)}
                             </span>
@@ -261,8 +249,8 @@ function RefundFormContent() {
 
                         {refundResult.ticketCode && (
                             <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                                <span className="text-slate-600">Mã vé hỗ trợ liên kết</span>
-                                <span className="font-mono font-semibold text-blue-700">{refundResult.ticketCode}</span>
+                                <span className="text-[#5C606C]">Mã vé hỗ trợ liên kết</span>
+                                <span className="font-mono font-semibold text-[#4C30DC]">{refundResult.ticketCode}</span>
                             </div>
                         )}
                     </div>
@@ -277,7 +265,7 @@ function RefundFormContent() {
                         </Link>
                         <Link
                             href={`/user/tickets?q=${encodeURIComponent(refundResult.ticketCode || refundResult.refundCode)}`}
-                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-white border border-[#EAECEF] hover:bg-[#FCFCFD] text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
                         >
                             Theo dõi vé hỗ trợ
                         </Link>
@@ -293,12 +281,12 @@ function RefundFormContent() {
             ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     {/* Main Form Column */}
-                    <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
-                        <div className="px-6 py-5 border-b border-slate-100 bg-slate-50/60">
-                            <h2 className="text-base font-bold text-slate-900">
+                    <div className="lg:col-span-8 bg-white rounded-2xl border border-[#EAECEF] shadow-sm overflow-hidden">
+                        <div className="px-6 py-5 border-b border-[#F0F1F3] bg-[#FCFCFD]">
+                            <h2 className="text-base font-bold text-[#0F1115]">
                                 Thông tin đơn hàng & tài khoản nhận tiền
                             </h2>
-                            <p className="text-xs text-slate-600 mt-0.5">
+                            <p className="text-xs text-[#5C606C] mt-0.5">
                                 Chọn nhanh một đơn hàng của bạn bên dưới để tự động điền thông tin, hoặc nhập mã đơn thủ công.
                             </p>
                         </div>
@@ -333,7 +321,7 @@ function RefundFormContent() {
                             />
 
                             {/* Section 1: Order Details */}
-                            <div className="space-y-4 pt-2 border-t border-slate-100">
+                            <div className="space-y-4 pt-2 border-t border-[#F0F1F3]">
                                 <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                                     <Package size={15} className="text-emerald-600" aria-hidden="true" />
                                     <span>1. Chi tiết hoàn tiền</span>
@@ -357,7 +345,7 @@ function RefundFormContent() {
                                                 }
                                             }}
                                             placeholder="Ví dụ: DH-1001"
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
+                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-mono font-semibold text-[#0F1115] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
                                         />
                                     </div>
 
@@ -374,10 +362,10 @@ function RefundFormContent() {
                                             value={amount}
                                             onChange={(e) => setAmount(e.target.value)}
                                             placeholder="Ví dụ: 500000"
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 tabular-nums placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
+                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-mono font-semibold text-[#0F1115] tabular-nums placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
                                         />
                                         {numericAmount > 0 && (
-                                            <p className="text-[11px] text-slate-600">
+                                            <p className="text-[11px] text-[#5C606C]">
                                                 Số tiền: <strong className="font-mono text-emerald-700 tabular-nums">{formatVnd(numericAmount)}</strong>
                                             </p>
                                         )}
@@ -392,7 +380,7 @@ function RefundFormContent() {
                                         id="refund-reason"
                                         value={selectedReason}
                                         onChange={(e) => setSelectedReason(e.target.value)}
-                                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors cursor-pointer"
+                                        className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors cursor-pointer"
                                     >
                                         {REASONS.map((r) => (
                                             <option key={r} value={r}>
@@ -412,13 +400,13 @@ function RefundFormContent() {
                                         value={customReason}
                                         onChange={(e) => setCustomReason(e.target.value)}
                                         placeholder="Nêu rõ lỗi phát sinh, thời điểm nhận hàng hoặc mong muốn đổi trả..."
-                                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors resize-y"
+                                        className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors resize-y"
                                     />
                                 </div>
                             </div>
 
                             {/* Section 2: Bank Account */}
-                            <div className="space-y-4 pt-5 border-t border-slate-100">
+                            <div className="space-y-4 pt-5 border-t border-[#F0F1F3]">
                                 <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                                     <CreditCard size={15} className="text-emerald-600" aria-hidden="true" />
                                     <span>2. Tài khoản nhận tiền hoàn</span>
@@ -433,7 +421,7 @@ function RefundFormContent() {
                                             id="refund-bank"
                                             value={bankName}
                                             onChange={(e) => setBankName(e.target.value)}
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors cursor-pointer"
+                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors cursor-pointer"
                                         >
                                             {BANK_LIST.map((b) => (
                                                 <option key={b} value={b}>
@@ -454,7 +442,7 @@ function RefundFormContent() {
                                             value={accountNumber}
                                             onChange={(e) => setAccountNumber(e.target.value)}
                                             placeholder="Nhập số tài khoản"
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
+                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-mono font-semibold text-[#0F1115] placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
                                         />
                                     </div>
 
@@ -469,14 +457,14 @@ function RefundFormContent() {
                                             value={accountHolder}
                                             onChange={(e) => setAccountHolder(e.target.value)}
                                             placeholder="NGUYEN VAN A"
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
+                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-semibold text-[#0F1115] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
                                         />
                                     </div>
                                 </div>
                             </div>
 
                             {/* Section 3: Evidence */}
-                            <div className="space-y-3 pt-5 border-t border-slate-100">
+                            <div className="space-y-3 pt-5 border-t border-[#F0F1F3]">
                                 <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                                     <Upload size={15} className="text-emerald-600" aria-hidden="true" />
                                     <span>3. Hình ảnh / video bằng chứng (tùy chọn)</span>
@@ -491,7 +479,7 @@ function RefundFormContent() {
                                         value={evidenceUrl}
                                         onChange={(e) => setEvidenceUrl(e.target.value)}
                                         placeholder="Dán link ảnh Google Drive, Imgur hoặc video mở hộp..."
-                                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
+                                        className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
                                     />
                                     <p className="text-xs text-slate-500">
                                         Đính kèm ảnh rõ tình trạng sản phẩm giúp bộ phận Kế toán duyệt yêu cầu nhanh hơn.
@@ -500,8 +488,8 @@ function RefundFormContent() {
                             </div>
 
                             {/* Submit */}
-                            <div className="pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <p className="text-xs text-slate-600 flex items-center gap-2">
+                            <div className="pt-5 border-t border-[#F0F1F3] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <p className="text-xs text-[#5C606C] flex items-center gap-2">
                                     <ShieldCheck size={16} className="text-emerald-600 shrink-0" aria-hidden="true" />
                                     <span>Thông tin ngân hàng chỉ dùng để chuyển khoản hoàn tiền.</span>
                                 </p>
@@ -529,8 +517,8 @@ function RefundFormContent() {
 
                     {/* Sticky Summary & Policy Sidebar */}
                     <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
-                        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
-                            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <div className="bg-white rounded-2xl border border-[#EAECEF] shadow-sm p-5 space-y-4">
+                            <h2 className="text-sm font-bold text-[#0F1115] flex items-center gap-2">
                                 <Landmark size={16} className="text-emerald-600" aria-hidden="true" />
                                 <span>Tóm tắt yêu cầu</span>
                             </h2>
@@ -538,7 +526,7 @@ function RefundFormContent() {
                             {selectedOrder ? (
                                 <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2 text-xs">
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="font-mono font-bold text-slate-900">{selectedOrder.orderCode}</span>
+                                        <span className="font-mono font-bold text-[#0F1115]">{selectedOrder.orderCode}</span>
                                         <StatusBadge
                                             status={selectedOrder.status}
                                             label={ORDER_STATUS_LABEL[selectedOrder.status] || selectedOrder.status}
@@ -553,15 +541,15 @@ function RefundFormContent() {
                                     <p className="text-slate-500">Ngày đặt: {formatDateVi(selectedOrder.orderedAt)}</p>
                                 </div>
                             ) : (
-                                <div className="p-3.5 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-600">
+                                <div className="p-3.5 rounded-xl bg-[#FCFCFD] border border-dashed border-[#EAECEF] text-xs text-[#5C606C]">
                                     Chưa chọn đơn hàng từ danh sách. Bạn có thể chọn ở khung phía trên hoặc nhập mã thủ công.
                                 </div>
                             )}
 
-                            <dl className="space-y-2.5 text-xs pt-2 border-t border-slate-100">
+                            <dl className="space-y-2.5 text-xs pt-2 border-t border-[#F0F1F3]">
                                 <div className="flex items-center justify-between gap-2">
                                     <dt className="text-slate-500">Mã đơn hàng</dt>
-                                    <dd className="font-mono font-bold text-slate-900">{orderCode.trim().toUpperCase() || '—'}</dd>
+                                    <dd className="font-mono font-bold text-[#0F1115]">{orderCode.trim().toUpperCase() || '—'}</dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
                                     <dt className="text-slate-500">Số tiền đề nghị hoàn</dt>
@@ -576,12 +564,12 @@ function RefundFormContent() {
                             </dl>
                         </div>
 
-                        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-3">
-                            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                                <Info size={16} className="text-blue-600" aria-hidden="true" />
+                        <div className="bg-white rounded-2xl border border-[#EAECEF] shadow-sm p-5 space-y-3">
+                            <h3 className="text-sm font-bold text-[#0F1115] flex items-center gap-2">
+                                <Info size={16} className="text-[#5B3DF5]" aria-hidden="true" />
                                 <span>Quy trình phê duyệt hoàn tiền</span>
                             </h3>
-                            <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+                            <ul className="space-y-2.5 text-xs text-[#5C606C] leading-relaxed">
                                 <li className="flex items-start gap-2">
                                     <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
                                     <span>Đơn từ 500.000 đ trở xuống được ưu tiên kiểm tra và duyệt nhanh.</span>
@@ -599,6 +587,7 @@ function RefundFormContent() {
                     </aside>
                 </div>
             )}
+            </div>
         </div>
     );
 }
@@ -608,7 +597,7 @@ export default function UserRefundPage() {
         <Suspense
             fallback={
                 <div className="max-w-6xl mx-auto py-10">
-                    <div className="h-96 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+                    <div className="h-96 rounded-2xl bg-white border border-[#EAECEF] animate-pulse" />
                 </div>
             }
         >

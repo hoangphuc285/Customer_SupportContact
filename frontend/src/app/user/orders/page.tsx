@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
 import StatusBadge from '@/components/user/StatusBadge';
+import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import {
     PortalOrder,
     PortalRefund,
@@ -223,40 +224,50 @@ function UserOrdersHubContent() {
     );
 
     const tabs: { key: TabKey; label: string; count: number; icon: typeof Package; activeColor: string }[] = [
-        { key: 'orders', label: 'Đơn hàng', count: orders.length, icon: Package, activeColor: 'bg-blue-600 text-white' },
-        { key: 'refunds', label: 'Hoàn tiền', count: refunds.length, icon: RotateCcw, activeColor: 'bg-emerald-600 text-white' },
-        { key: 'warranties', label: 'Bảo hành', count: warranties.length + warrantyCases.length, icon: Shield, activeColor: 'bg-indigo-600 text-white' },
-        { key: 'complaints', label: 'Khiếu nại', count: complaints.length, icon: AlertTriangle, activeColor: 'bg-rose-600 text-white' },
-        { key: 'tickets', label: 'Vé hỗ trợ', count: tickets.length, icon: Ticket, activeColor: 'bg-slate-900 text-white' },
+        { key: 'orders', label: 'Đơn hàng', count: orders.length, icon: Package, activeColor: 'bg-[#5B3DF5] text-white' },
+        { key: 'refunds', label: 'Hoàn tiền', count: refunds.length, icon: RotateCcw, activeColor: 'bg-[#5B3DF5] text-white' },
+        { key: 'warranties', label: 'Bảo hành', count: warranties.length + warrantyCases.length, icon: Shield, activeColor: 'bg-[#5B3DF5] text-white' },
+        { key: 'complaints', label: 'Khiếu nại', count: complaints.length, icon: AlertTriangle, activeColor: 'bg-[#5B3DF5] text-white' },
+        { key: 'tickets', label: 'Vé hỗ trợ', count: tickets.length, icon: Ticket, activeColor: 'bg-[#5B3DF5] text-white' },
     ];
 
     if (needsLogin) {
         return (
-            <div className="max-w-xl mx-auto py-16">
-                <div className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 text-center space-y-5 shadow-sm">
-                    <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto">
-                        <LogIn size={28} />
-                    </div>
-                    <div className="space-y-2">
-                        <h1 className="text-2xl font-bold text-slate-900">Đăng nhập để xem lịch sử của bạn</h1>
-                        <p className="text-sm text-slate-600">
-                            Xem toàn bộ đơn hàng hiện tại, yêu cầu hoàn tiền, hồ sơ bảo hành, khiếu nại và vé hỗ trợ trong một màn hình duy nhất.
-                        </p>
-                    </div>
-                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-                        <Link
-                            href="/login"
-                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors cursor-pointer"
-                        >
-                            <LogIn size={16} />
-                            <span>Đăng nhập ngay</span>
-                        </Link>
-                        <Link
-                            href="/user"
-                            className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition-colors"
-                        >
-                            Quay về trang chủ
-                        </Link>
+            <div>
+                <EditorialPageHeader
+                    crumb="Đơn hàng & Lịch sử"
+                    badge="Hồ sơ khách hàng"
+                    badgeIcon={Package}
+                    title="Đơn hàng &"
+                    accentTitle="Lịch sử hỗ trợ."
+                    description="Đăng nhập để theo dõi toàn bộ đơn mua, hoàn tiền, bảo hành, khiếu nại và vé hỗ trợ."
+                />
+                <div className="px-6 sm:px-10 lg:px-14 py-14">
+                    <div className="max-w-lg mx-auto bg-white rounded-[18px] border border-[#EAECEF] p-8 sm:p-10 text-center space-y-5 shadow-[0_20px_50px_-24px_rgba(15,17,21,0.12)]">
+                        <div className="w-12 h-12 rounded-xl bg-[#F4F3FF] text-[#5B3DF5] flex items-center justify-center mx-auto">
+                            <LogIn size={22} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <h2 className="text-[19px] font-semibold text-[#0F1115]">Đăng nhập để xem lịch sử của bạn</h2>
+                            <p className="text-[13.5px] text-[#5C606C]">
+                                Toàn bộ giao dịch và yêu cầu hậu mãi sẽ hiển thị tập trung tại đây.
+                            </p>
+                        </div>
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+                            <Link
+                                href="/login"
+                                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                            >
+                                <LogIn size={15} />
+                                <span>Đăng nhập ngay</span>
+                            </Link>
+                            <Link
+                                href="/user"
+                                className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] text-[#0F1115] text-[13px] font-medium transition-colors"
+                            >
+                                Về trang chủ
+                            </Link>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -264,7 +275,7 @@ function UserOrdersHubContent() {
     }
 
     return (
-        <div className="space-y-6 pb-12">
+        <div className="pb-12">
             {/* TOAST */}
             {toast && (
                 <div
@@ -280,35 +291,35 @@ function UserOrdersHubContent() {
                 </div>
             )}
 
-            {/* PAGE HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div className="space-y-1">
-                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                        Đơn hàng &amp; Lịch sử hỗ trợ
-                    </h1>
-                    <p className="text-sm text-slate-600">
-                        Quản lý tập trung toàn bộ đơn mua, hoàn tiền, bảo hành, khiếu nại và vé hỗ trợ của bạn.
-                    </p>
-                </div>
-                <div className="flex items-center gap-2.5 shrink-0">
-                    <button
-                        type="button"
-                        onClick={loadAll}
-                        disabled={loading}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                        <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-                        <span>Làm mới</span>
-                    </button>
-                    <Link
-                        href="/user/new"
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors shadow-sm cursor-pointer"
-                    >
-                        <Plus size={16} />
-                        <span>Gửi yêu cầu</span>
-                    </Link>
-                </div>
-            </div>
+            <EditorialPageHeader
+                crumb="Đơn hàng & Lịch sử"
+                badge="Hồ sơ khách hàng"
+                badgeIcon={Package}
+                title="Đơn hàng &"
+                accentTitle="Lịch sử hỗ trợ."
+                description="Quản lý tập trung toàn bộ đơn mua, hoàn tiền, bảo hành, khiếu nại và vé hỗ trợ của bạn."
+                actions={
+                    <>
+                        <button
+                            type="button"
+                            onClick={loadAll}
+                            disabled={loading}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F6F7F9] text-[#0F1115] text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                            <RefreshCw size={14} className={loading ? 'animate-spin text-[#5B3DF5]' : ''} />
+                            <span>Làm mới</span>
+                        </button>
+                        <Link
+                            href="/user/new"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[13px] font-semibold transition-colors"
+                        >
+                            <span>Gửi yêu cầu mới</span>
+                        </Link>
+                    </>
+                }
+            />
+
+            <div className="px-6 sm:px-10 lg:px-14 pt-8 space-y-6">
 
             {/* KPI STRIP */}
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
@@ -322,17 +333,17 @@ function UserOrdersHubContent() {
                             onClick={() => setTab(t.key)}
                             className={`p-4 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
                                 active
-                                    ? 'bg-white border-blue-500 ring-2 ring-blue-500/15 shadow-sm'
-                                    : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm'
+                                    ? 'bg-white border-[#5B3DF5] ring-2 ring-[#5B3DF5]/15 shadow-sm'
+                                    : 'bg-white border-[#EAECEF] hover:border-slate-300 hover:shadow-sm'
                             }`}
                         >
                             <div className="flex items-center justify-between gap-2 mb-2">
-                                <span className="text-xs font-semibold text-slate-600">{t.label}</span>
-                                <span className={`p-1.5 rounded-lg ${active ? t.activeColor : 'bg-slate-100 text-slate-600'}`}>
+                                <span className="text-xs font-semibold text-[#5C606C]">{t.label}</span>
+                                <span className={`p-1.5 rounded-lg ${active ? t.activeColor : 'bg-slate-100 text-[#5C606C]'}`}>
                                     <Icon size={14} />
                                 </span>
                             </div>
-                            <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
+                            <p className="text-2xl font-bold text-[#0F1115] font-mono tabular-nums">
                                 {loading ? '—' : t.count}
                             </p>
                         </button>
@@ -357,8 +368,8 @@ function UserOrdersHubContent() {
             )}
 
             {/* TAB BAR + SEARCH */}
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="bg-white rounded-2xl border border-[#EAECEF] shadow-sm overflow-hidden">
+                <div className="p-4 sm:p-5 border-b border-[#F0F1F3] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0" role="tablist">
                         {tabs.map((t) => {
                             const Icon = t.icon;
@@ -380,7 +391,7 @@ function UserOrdersHubContent() {
                                     <span>{t.label}</span>
                                     <span
                                         className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                                            active ? 'bg-white/20 text-white' : 'bg-white text-slate-600'
+                                            active ? 'bg-white/20 text-white' : 'bg-white text-[#5C606C]'
                                         }`}
                                     >
                                         {t.count}
@@ -398,7 +409,7 @@ function UserOrdersHubContent() {
                             onChange={(e) => setSearch(e.target.value)}
                             aria-label="Tìm kiếm trong mục hiện tại"
                             placeholder="Tìm theo mã, sản phẩm, nội dung..."
-                            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                            className="w-full pl-9 pr-3 py-2 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#5B3DF5]/15 focus:border-[#5B3DF5]"
                         />
                     </div>
                 </div>
@@ -428,12 +439,12 @@ function UserOrdersHubContent() {
                                     return (
                                         <article
                                             key={o.id}
-                                            className="rounded-2xl border border-slate-200 bg-white overflow-hidden hover:border-blue-200 transition-colors"
+                                            className="rounded-2xl border border-[#EAECEF] bg-white overflow-hidden hover:border-[#DDD6FE] transition-colors"
                                         >
-                                            <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50/60">
+                                            <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#FCFCFD]">
                                                 <div className="space-y-1.5 min-w-0">
                                                     <div className="flex flex-wrap items-center gap-2">
-                                                        <span className="font-mono text-sm font-bold text-slate-900">{o.orderCode}</span>
+                                                        <span className="font-mono text-sm font-bold text-[#0F1115]">{o.orderCode}</span>
                                                         <button
                                                             type="button"
                                                             onClick={() => copyCode(o.orderCode)}
@@ -451,7 +462,7 @@ function UserOrdersHubContent() {
                                                             label={ORDER_STATUS_LABEL[o.status] || o.status}
                                                         />
                                                     </div>
-                                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5C606C]">
                                                         <span className="inline-flex items-center gap-1">
                                                             <Calendar size={12} /> Ngày đặt: {formatDateVi(o.orderedAt)}
                                                         </span>
@@ -469,14 +480,14 @@ function UserOrdersHubContent() {
                                                 <div className="flex items-center justify-between md:justify-end gap-4 shrink-0">
                                                     <div className="text-left md:text-right">
                                                         <p className="text-[11px] text-slate-500">Tổng thanh toán</p>
-                                                        <p className="font-mono text-base font-bold text-slate-900 tabular-nums">
+                                                        <p className="font-mono text-base font-bold text-[#0F1115] tabular-nums">
                                                             {formatVnd(o.totalAmount)}
                                                         </p>
                                                     </div>
                                                     <button
                                                         type="button"
                                                         onClick={() => setExpandedOrderId(expandedOrderId === o.id ? null : o.id)}
-                                                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                                                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white border border-[#EAECEF] text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
                                                     >
                                                         <span>{isOpen ? 'Thu gọn' : 'Chi tiết'}</span>
                                                         {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -485,12 +496,12 @@ function UserOrdersHubContent() {
                                             </div>
 
                                             {isOpen && (
-                                                <div className="p-4 sm:p-5 space-y-4 border-t border-slate-100">
+                                                <div className="p-4 sm:p-5 space-y-4 border-t border-[#F0F1F3]">
                                                     {o.items && o.items.length > 0 ? (
                                                         <div className="overflow-x-auto">
                                                             <table className="w-full text-left text-xs sm:text-sm min-w-[540px]">
                                                                 <thead>
-                                                                    <tr className="border-b border-slate-100 text-slate-500 text-xs">
+                                                                    <tr className="border-b border-[#F0F1F3] text-slate-500 text-xs">
                                                                         <th className="py-2 pr-3 font-semibold">Sản phẩm</th>
                                                                         <th className="py-2 pr-3 font-semibold">Serial</th>
                                                                         <th className="py-2 pr-3 font-semibold text-center">SL</th>
@@ -498,11 +509,11 @@ function UserOrdersHubContent() {
                                                                         <th className="py-2 font-semibold text-right">Đơn giá</th>
                                                                     </tr>
                                                                 </thead>
-                                                                <tbody className="divide-y divide-slate-100">
+                                                                <tbody className="divide-y divide-[#F0F1F3]">
                                                                     {o.items.map((it) => (
                                                                         <tr key={it.id}>
                                                                             <td className="py-2.5 pr-3">
-                                                                                <p className="font-semibold text-slate-900">{it.productName}</p>
+                                                                                <p className="font-semibold text-[#0F1115]">{it.productName}</p>
                                                                                 {it.sku && (
                                                                                     <p className="text-[11px] font-mono text-slate-500">SKU: {it.sku}</p>
                                                                                 )}
@@ -511,10 +522,10 @@ function UserOrdersHubContent() {
                                                                                 {it.serialNumber || '—'}
                                                                             </td>
                                                                             <td className="py-2.5 pr-3 text-center tabular-nums">{it.quantity}</td>
-                                                                            <td className="py-2.5 pr-3 text-center text-xs text-slate-600">
+                                                                            <td className="py-2.5 pr-3 text-center text-xs text-[#5C606C]">
                                                                                 {it.warrantyMonths ? `${it.warrantyMonths} tháng` : '—'}
                                                                             </td>
-                                                                            <td className="py-2.5 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                                                                            <td className="py-2.5 text-right font-mono font-semibold text-[#0F1115] tabular-nums">
                                                                                 {formatVnd(it.unitPrice)}
                                                                             </td>
                                                                         </tr>
@@ -526,7 +537,7 @@ function UserOrdersHubContent() {
                                                         <p className="text-xs text-slate-500">Không có chi tiết dòng sản phẩm cho đơn hàng này.</p>
                                                     )}
 
-                                                    <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                                                    <div className="pt-3 border-t border-[#F0F1F3] flex flex-wrap items-center gap-2">
                                                         <Link
                                                             href={`/user/refund?orderCode=${encodeURIComponent(o.orderCode)}&amount=${encodeURIComponent(String(o.totalAmount || 0))}`}
                                                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-colors cursor-pointer"
@@ -536,7 +547,7 @@ function UserOrdersHubContent() {
                                                         </Link>
                                                         <Link
                                                             href={`/user/warranty?orderCode=${encodeURIComponent(o.orderCode)}${firstSerial ? `&serial=${encodeURIComponent(firstSerial)}` : ''}`}
-                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-semibold transition-colors cursor-pointer"
+                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4F3FF] hover:bg-blue-100 text-blue-800 border border-[#DDD6FE] text-xs font-semibold transition-colors cursor-pointer"
                                                         >
                                                             <Shield size={13} />
                                                             <span>Đăng ký bảo hành</span>
@@ -568,17 +579,17 @@ function UserOrdersHubContent() {
                         ) : (
                             <div className="space-y-4">
                                 {filteredRefunds.map((r) => (
-                                    <article key={r.id} className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white space-y-3">
+                                    <article key={r.id} className="p-4 sm:p-5 rounded-2xl border border-[#EAECEF] bg-white space-y-3">
                                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                                             <div className="space-y-1.5">
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="font-mono text-sm font-bold text-slate-900">{r.refundCode}</span>
+                                                    <span className="font-mono text-sm font-bold text-[#0F1115]">{r.refundCode}</span>
                                                     <StatusBadge
                                                         status={r.status}
                                                         label={REFUND_STATUS_LABEL[r.status] || r.status}
                                                     />
                                                 </div>
-                                                <p className="text-xs text-slate-600">
+                                                <p className="text-xs text-[#5C606C]">
                                                     Đơn hàng: <strong className="font-mono text-slate-800">{r.orderCode || 'Chưa gắn'}</strong>
                                                     {' • '}Ngày tạo: {formatDateVi(r.createdAt, true)}
                                                 </p>
@@ -592,20 +603,20 @@ function UserOrdersHubContent() {
                                         </div>
 
                                         {r.reason && (
-                                            <p className="text-xs sm:text-sm text-slate-700 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                                            <p className="text-xs sm:text-sm text-slate-700 bg-[#FCFCFD] rounded-xl p-3 border border-[#F0F1F3]">
                                                 {r.reason}
                                             </p>
                                         )}
 
                                         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                                            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                                            <div className="flex flex-wrap items-center gap-3 text-xs text-[#5C606C]">
                                                 {r.staffName && <span>Phụ trách: <strong>{r.staffName}</strong></span>}
                                                 {r.evidenceUrl && (
                                                     <a
                                                         href={r.evidenceUrl}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"
+                                                        className="inline-flex items-center gap-1 text-[#5B3DF5] hover:underline font-medium"
                                                     >
                                                         <ExternalLink size={12} /> Xem bằng chứng
                                                     </a>
@@ -639,7 +650,7 @@ function UserOrdersHubContent() {
                                                 {r.ticketCode && (
                                                     <Link
                                                         href={`/user/tickets?q=${encodeURIComponent(r.ticketCode)}`}
-                                                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
+                                                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#5B3DF5] hover:underline"
                                                     >
                                                         <span>Vé {r.ticketCode}</span>
                                                         <ArrowRight size={12} />
@@ -677,7 +688,7 @@ function UserOrdersHubContent() {
                                                     <button
                                                         type="button"
                                                         onClick={() => setSupplementTarget(null)}
-                                                        className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-semibold cursor-pointer"
+                                                        className="px-3 py-2 rounded-lg bg-white border border-[#EAECEF] text-[#5C606C] text-xs font-semibold cursor-pointer"
                                                     >
                                                         Hủy
                                                     </button>
@@ -692,13 +703,13 @@ function UserOrdersHubContent() {
                         <div className="space-y-8">
                             <section className="space-y-3">
                                 <div className="flex items-center justify-between">
-                                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                                        <Shield size={16} className="text-blue-600" />
+                                    <h2 className="text-sm font-bold text-[#0F1115] flex items-center gap-2">
+                                        <Shield size={16} className="text-[#5B3DF5]" />
                                         <span>Thiết bị được bảo hành ({filteredWarranties.length})</span>
                                     </h2>
                                     <Link
                                         href="/user/warranty"
-                                        className="text-xs font-semibold text-blue-600 hover:underline inline-flex items-center gap-1"
+                                        className="text-xs font-semibold text-[#5B3DF5] hover:underline inline-flex items-center gap-1"
                                     >
                                         <span>Đăng ký bảo hành</span>
                                         <ArrowRight size={12} />
@@ -719,11 +730,11 @@ function UserOrdersHubContent() {
                                             return (
                                                 <article
                                                     key={w.id}
-                                                    className="p-4 rounded-2xl border border-slate-200 bg-white flex flex-col justify-between gap-3 hover:border-blue-200 transition-colors"
+                                                    className="p-4 rounded-2xl border border-[#EAECEF] bg-white flex flex-col justify-between gap-3 hover:border-[#DDD6FE] transition-colors"
                                                 >
                                                     <div className="space-y-1.5">
                                                         <div className="flex items-start justify-between gap-2">
-                                                            <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                                                            <span className="font-mono text-xs font-bold text-[#4C30DC] bg-[#F4F3FF] px-2 py-0.5 rounded-md border border-blue-100">
                                                                 {w.serialNumber}
                                                             </span>
                                                             <StatusBadge
@@ -731,8 +742,8 @@ function UserOrdersHubContent() {
                                                                 label={WARRANTY_STATUS_LABEL[w.status] || w.status}
                                                             />
                                                         </div>
-                                                        <p className="text-sm font-bold text-slate-900">{w.productName}</p>
-                                                        <p className="text-xs text-slate-600">
+                                                        <p className="text-sm font-bold text-[#0F1115]">{w.productName}</p>
+                                                        <p className="text-xs text-[#5C606C]">
                                                             Hiệu lực: {formatDateVi(w.startDate)} – {formatDateVi(w.endDate)}
                                                             {daysLeft !== null && (
                                                                 <span className={daysLeft >= 0 ? ' text-emerald-700 font-semibold' : ' text-rose-700 font-semibold'}>
@@ -743,7 +754,7 @@ function UserOrdersHubContent() {
                                                     </div>
                                                     <Link
                                                         href={`/user/warranty?serial=${encodeURIComponent(w.serialNumber)}`}
-                                                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-semibold transition-colors cursor-pointer"
+                                                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4F3FF] hover:bg-blue-100 text-blue-800 border border-[#DDD6FE] text-xs font-semibold transition-colors cursor-pointer"
                                                     >
                                                         <Wrench size={13} />
                                                         <span>Yêu cầu bảo hành thiết bị này</span>
@@ -755,22 +766,22 @@ function UserOrdersHubContent() {
                                 )}
                             </section>
 
-                            <section className="space-y-3 pt-4 border-t border-slate-100">
-                                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                                    <Wrench size={16} className="text-indigo-600" />
+                            <section className="space-y-3 pt-4 border-t border-[#F0F1F3]">
+                                <h2 className="text-sm font-bold text-[#0F1115] flex items-center gap-2">
+                                    <Wrench size={16} className="text-[#5B3DF5]" />
                                     <span>Lịch sử hồ sơ sửa chữa / bảo hành ({filteredCases.length})</span>
                                 </h2>
                                 {filteredCases.length === 0 ? (
-                                    <p className="text-xs text-slate-500 p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200">
+                                    <p className="text-xs text-slate-500 p-4 rounded-xl bg-[#FCFCFD] border border-dashed border-[#EAECEF]">
                                         Bạn chưa có hồ sơ yêu cầu bảo hành nào.
                                     </p>
                                 ) : (
                                     <div className="space-y-3">
                                         {filteredCases.map((wc) => (
-                                            <article key={wc.id} className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white space-y-2.5">
+                                            <article key={wc.id} className="p-4 sm:p-5 rounded-2xl border border-[#EAECEF] bg-white space-y-2.5">
                                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                                     <div className="flex flex-wrap items-center gap-2">
-                                                        <span className="font-mono text-sm font-bold text-slate-900">{wc.caseCode}</span>
+                                                        <span className="font-mono text-sm font-bold text-[#0F1115]">{wc.caseCode}</span>
                                                         <StatusBadge
                                                             status={wc.status}
                                                             label={WARRANTY_STATUS_LABEL[wc.status] || wc.status}
@@ -785,11 +796,11 @@ function UserOrdersHubContent() {
                                                     )}
                                                 </p>
                                                 {wc.issueDescription && (
-                                                    <p className="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                                                    <p className="text-xs text-[#5C606C] bg-[#FCFCFD] rounded-xl p-3 border border-[#F0F1F3]">
                                                         {wc.issueDescription}
                                                     </p>
                                                 )}
-                                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-1">
+                                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C606C] pt-1">
                                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                                                         {wc.serviceCenter && <span>Trung tâm: <strong>{wc.serviceCenter}</strong></span>}
                                                         {wc.staffName && <span>Kỹ thuật viên: <strong>{wc.staffName}</strong></span>}
@@ -800,7 +811,7 @@ function UserOrdersHubContent() {
                                                     {wc.ticketCode && (
                                                         <Link
                                                             href={`/user/tickets?q=${encodeURIComponent(wc.ticketCode)}`}
-                                                            className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
+                                                            className="inline-flex items-center gap-1 font-semibold text-[#5B3DF5] hover:underline"
                                                         >
                                                             <span>Vé {wc.ticketCode}</span>
                                                             <ArrowRight size={12} />
@@ -825,10 +836,10 @@ function UserOrdersHubContent() {
                         ) : (
                             <div className="space-y-4">
                                 {filteredComplaints.map((c) => (
-                                    <article key={c.id} className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white space-y-3">
+                                    <article key={c.id} className="p-4 sm:p-5 rounded-2xl border border-[#EAECEF] bg-white space-y-3">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <span className="font-mono text-sm font-bold text-slate-900">{c.complaintCode}</span>
+                                                <span className="font-mono text-sm font-bold text-[#0F1115]">{c.complaintCode}</span>
                                                 <StatusBadge
                                                     status={c.status}
                                                     label={COMPLAINT_STATUS_LABEL[c.status] || c.status}
@@ -838,16 +849,16 @@ function UserOrdersHubContent() {
                                                     label={SEVERITY_LABEL[c.severity] || c.severity}
                                                 />
                                             </div>
-                                            <span className="text-xs font-medium text-slate-600">
+                                            <span className="text-xs font-medium text-[#5C606C]">
                                                 {COMPLAINT_TYPE_LABEL[c.type] || c.type}
                                             </span>
                                         </div>
                                         {c.description && (
-                                            <p className="text-xs sm:text-sm text-slate-700 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                                            <p className="text-xs sm:text-sm text-slate-700 bg-[#FCFCFD] rounded-xl p-3 border border-[#F0F1F3]">
                                                 {c.description}
                                             </p>
                                         )}
-                                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C606C]">
                                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                                                 {c.departmentName && (
                                                     <span className="inline-flex items-center gap-1">
@@ -860,7 +871,7 @@ function UserOrdersHubContent() {
                                             {c.ticketCode && (
                                                 <Link
                                                     href={`/user/tickets?q=${encodeURIComponent(c.ticketCode)}`}
-                                                    className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
+                                                    className="inline-flex items-center gap-1 font-semibold text-[#5B3DF5] hover:underline"
                                                 >
                                                     <span>Vé {c.ticketCode}</span>
                                                     <ArrowRight size={12} />
@@ -883,7 +894,7 @@ function UserOrdersHubContent() {
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-xs sm:text-sm min-w-[640px]">
                                 <thead>
-                                    <tr className="border-b border-slate-200 text-xs text-slate-500">
+                                    <tr className="border-b border-[#EAECEF] text-xs text-slate-500">
                                         <th className="py-2.5 pr-3 font-semibold">Mã vé</th>
                                         <th className="py-2.5 pr-3 font-semibold">Chủ đề</th>
                                         <th className="py-2.5 pr-3 font-semibold">Trạng thái</th>
@@ -891,10 +902,10 @@ function UserOrdersHubContent() {
                                         <th className="py-2.5 text-right font-semibold">Thao tác</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-100">
+                                <tbody className="divide-y divide-[#F0F1F3]">
                                     {filteredTickets.map((t) => (
-                                        <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
-                                            <td className="py-3 pr-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                                        <tr key={t.id} className="hover:bg-[#FCFCFD] transition-colors">
+                                            <td className="py-3 pr-3 font-mono font-bold text-[#0F1115] whitespace-nowrap">
                                                 {t.ticketCode}
                                             </td>
                                             <td className="py-3 pr-3 text-slate-700 max-w-xs truncate">{t.subject}</td>
@@ -910,7 +921,7 @@ function UserOrdersHubContent() {
                                             <td className="py-3 text-right whitespace-nowrap">
                                                 <Link
                                                     href={`/user/tickets?q=${encodeURIComponent(t.ticketCode)}`}
-                                                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
+                                                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#5B3DF5] hover:underline"
                                                 >
                                                     <span>Xem trao đổi</span>
                                                     <ArrowRight size={12} />
@@ -923,6 +934,7 @@ function UserOrdersHubContent() {
                         </div>
                     )}
                 </div>
+            </div>
             </div>
         </div>
     );
@@ -942,16 +954,16 @@ function EmptyState({
     actionLabel: string;
 }) {
     return (
-        <div className="py-12 px-4 text-center space-y-3 rounded-2xl bg-slate-50 border border-dashed border-slate-300">
-            <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 text-slate-500 flex items-center justify-center mx-auto">
+        <div className="py-12 px-4 text-center space-y-3 rounded-2xl bg-[#FCFCFD] border border-dashed border-slate-300">
+            <div className="w-12 h-12 rounded-2xl bg-white border border-[#EAECEF] text-slate-500 flex items-center justify-center mx-auto">
                 <Icon size={22} />
             </div>
-            <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-            <p className="text-xs text-slate-600 max-w-sm mx-auto">{desc}</p>
+            <h3 className="text-sm font-bold text-[#0F1115]">{title}</h3>
+            <p className="text-xs text-[#5C606C] max-w-sm mx-auto">{desc}</p>
             <div className="pt-1">
                 <Link
                     href={actionHref}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-xs font-semibold transition-colors cursor-pointer"
                 >
                     <span>{actionLabel}</span>
                     <ArrowRight size={13} />

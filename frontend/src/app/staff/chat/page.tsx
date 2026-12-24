@@ -2,18 +2,18 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { API_BASE, getAuthHeaders } from '@/utils/api';
-import { 
-    MessageSquare, 
-    Send, 
-    User, 
-    Bot, 
-    Headphones, 
-    RefreshCw, 
-    Copy, 
-    Check, 
-    Search, 
-    Sparkles
+import {
+    MessageSquare,
+    Send,
+    User,
+    Bot,
+    Headphones,
+    RefreshCw,
+    Copy,
+    Check,
+    Search,
 } from 'lucide-react';
+import { PageHeader, StatusBadge, wsBtn } from '@/components/workspace/ui';
 
 export default function StaffChatPage() {
     const [conversations, setConversations] = useState<any[]>([]);
@@ -25,7 +25,6 @@ export default function StaffChatPage() {
     const [copiedId, setCopiedId] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
-    // 1. Tải danh sách các cuộc hội thoại cần Nhân viên hỗ trợ
     const fetchConversations = async () => {
         try {
             const res = await fetch(`${API_BASE}/api/chat/staff/conversations`, { headers: getAuthHeaders() });
@@ -44,7 +43,6 @@ export default function StaffChatPage() {
         return () => clearInterval(interval);
     }, []);
 
-    // 2. Tự động cập nhật lịch sử chat theo thời gian thực (3s/lần)
     const fetchHistory = async (convId: string) => {
         try {
             const res = await fetch(`${API_BASE}/api/chat/history/${convId}`, { headers: getAuthHeaders() });
@@ -64,7 +62,6 @@ export default function StaffChatPage() {
         return () => clearInterval(interval);
     }, [selectedChat]);
 
-    // Tự động cuộn xuống tin nhắn mới nhất
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [chatHistory]);
@@ -74,22 +71,18 @@ export default function StaffChatPage() {
         fetchHistory(chat.conversationId);
     };
 
-    // Sao chép mã hội thoại
     const handleCopyConvId = (id: string) => {
         navigator.clipboard.writeText(id);
         setCopiedId(true);
-        setTimeout(() => setCopiedId(false), 2000);
+        setTimeout(() => setCopiedId(false), 1800);
     };
 
-    // 3. Nhân viên gửi tin nhắn phản hồi tới Khách hàng
     const handleSendReply = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
         if (!replyText.trim() || !selectedChat || loading) return;
-
         const textToSend = replyText.trim();
         setReplyText('');
         setLoading(true);
-
         try {
             const res = await fetch(`${API_BASE}/api/chat/message`, {
                 method: 'POST',
@@ -100,12 +93,8 @@ export default function StaffChatPage() {
                     message: textToSend,
                 }),
             });
-
-            if (res.ok) {
-                await fetchHistory(selectedChat.conversationId);
-            } else {
-                alert('Không thể gửi tin nhắn. Vui lòng kiểm tra lại kết nối!');
-            }
+            if (res.ok) await fetchHistory(selectedChat.conversationId);
+            else alert('Không thể gửi tin nhắn. Vui lòng kiểm tra lại kết nối.');
         } catch (err) {
             console.error('Lỗi khi gửi tin nhắn:', err);
         } finally {
@@ -113,7 +102,6 @@ export default function StaffChatPage() {
         }
     };
 
-    // Phím tắt câu trả lời mẫu
     const quickReplies = [
         'Chào bạn, chuyên viên CSKH đã tiếp nhận. Bạn cần hỗ trợ gì ạ?',
         'Dạ bạn vui lòng chờ giây lát, mình đang kiểm tra hệ thống giúp bạn nhé.',
@@ -133,200 +121,144 @@ export default function StaffChatPage() {
     });
 
     return (
-        <div className="p-4 md:p-6 h-[calc(100vh-2rem)] flex flex-col max-w-7xl mx-auto">
-            {/* TOP HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                <div>
-                    <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-                        <MessageSquare className="text-indigo-600" size={24} />
-                        <span>Live Chat CSKH</span>
-                        <span className="text-xs px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            Thời gian thực
-                        </span>
-                    </h1>
-                    <p className="text-sm text-slate-500 mt-0.5">
-                        Tiếp nhận và tương tác trực tiếp với các khách hàng yêu cầu chuyển tiếp từ AI Bot
-                    </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                    <button
-                        onClick={fetchConversations}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-50 transition shadow-sm active:scale-95"
-                    >
-                        <RefreshCw size={14} className="text-slate-500" />
-                        <span>Làm mới danh sách</span>
+        <div className="max-w-[1380px] mx-auto px-5 sm:px-8 py-6 h-[calc(100vh-1rem)] flex flex-col gap-4">
+            <PageHeader
+                icon={MessageSquare}
+                title="Live Chat CSKH"
+                meta={<StatusBadge dot tone="success">Thời gian thực</StatusBadge>}
+                subtitle="Tiếp nhận và tương tác trực tiếp với khách hàng chuyển tiếp từ AI Bot."
+                actions={
+                    <button type="button" onClick={fetchConversations} className={wsBtn.secondary}>
+                        <RefreshCw size={14} />
+                        <span>Làm mới</span>
                     </button>
-                </div>
-            </div>
+                }
+            />
 
-            {/* DUAL PANE WORKSPACE */}
-            <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-4 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-                {/* LEFT PANE: CONVERSATION LIST */}
-                <div className="w-full md:w-80 lg:w-96 border-b md:border-b-0 md:border-r border-slate-200/80 flex flex-col bg-slate-50/60">
-                    {/* SEARCH & COUNTER */}
-                    <div className="p-4 border-b border-slate-200/80 space-y-3 bg-white">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                                Phiên chờ hỗ trợ
-                            </span>
-                            <span className="px-2.5 py-0.5 bg-indigo-50 text-indigo-700 rounded-full text-xs font-bold border border-indigo-100">
-                                {conversations.length} cuộc hội thoại
-                            </span>
+            <div className="flex-1 min-h-0 flex flex-col md:flex-row bg-white rounded-xl border border-[#E5E7EB] overflow-hidden">
+                {/* Left pane: conversation queue */}
+                <div className="w-full md:w-80 border-b md:border-b-0 md:border-r border-[#E5E7EB] flex flex-col bg-[#FCFCFD]">
+                    <div className="p-3.5 border-b border-[#E5E7EB] space-y-2.5 bg-white">
+                        <div className="flex items-center justify-between text-[12px]">
+                            <span className="font-medium text-[#6B7280]">Phiên chờ hỗ trợ</span>
+                            <span className="font-semibold text-[#111827] tabular-nums">{conversations.length}</span>
                         </div>
-
                         <div className="relative">
-                            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
                             <input
                                 type="text"
-                                placeholder="Tìm mã phiên, ID khách..."
+                                placeholder="Tìm mã phiên, khách hàng..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full bg-slate-100/90 border border-slate-200 rounded-xl pl-10 pr-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                                className="w-full bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg pl-8 pr-3 py-1.5 text-[12.5px] text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#2563EB] focus:bg-white"
                             />
                         </div>
                     </div>
 
-                    {/* LIST ITEMS */}
-                    <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
+                    <div className="flex-1 overflow-y-auto divide-y divide-[#F0F1F3]">
                         {filteredConversations.length === 0 ? (
-                            <div className="py-12 px-4 text-center">
-                                <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-                                    <MessageSquare size={22} />
-                                </div>
-                                <p className="text-sm font-bold text-slate-700">Chưa có phiên chat nào</p>
-                                <p className="text-xs text-slate-400 mt-1">
-                                    Khi khách hàng yêu cầu gặp nhân viên, phiên hội thoại sẽ hiển thị tại đây.
-                                </p>
+                            <div className="py-12 px-4 text-center space-y-1">
+                                <MessageSquare size={22} className="mx-auto text-[#D1D5DB]" />
+                                <p className="text-[13px] font-medium text-[#111827]">Chưa có phiên chat nào</p>
+                                <p className="text-[12px] text-[#6B7280]">Khi khách yêu cầu gặp nhân viên, phiên sẽ hiện ở đây.</p>
                             </div>
                         ) : (
                             filteredConversations.map((chat) => {
                                 const isSelected = selectedChat?.conversationId === chat.conversationId;
                                 return (
-                                    <div
+                                    <button
                                         key={chat.conversationId}
+                                        type="button"
                                         onClick={() => handleSelectChat(chat)}
-                                        className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-                                            isSelected
-                                                ? 'bg-indigo-50/90 border-indigo-500/70 shadow-sm'
-                                                : 'bg-white border-slate-200/80 hover:bg-slate-100/70 hover:border-slate-300'
+                                        className={`w-full text-left px-3.5 py-3 transition-colors cursor-pointer ${
+                                            isSelected ? 'bg-[#EFEFF1]' : 'bg-white hover:bg-[#F9FAFB]'
                                         }`}
                                     >
-                                        <div className="flex items-start justify-between gap-2 mb-1.5">
-                                            <div className="flex items-center gap-2.5 min-w-0">
-                                                <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
-                                                    isSelected ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600'
-                                                }`}>
-                                                    <User size={15} />
-                                                </div>
-                                                <span className="font-bold text-slate-900 truncate font-mono text-xs sm:text-sm">
-                                                    {chat.conversationId}
-                                                </span>
-                                            </div>
-                                            <span className="shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/70">
-                                                Cần hỗ trợ
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="font-mono text-[12.5px] font-semibold text-[#111827] truncate">
+                                                {chat.conversationId}
                                             </span>
+                                            <StatusBadge dot tone="warning">Chờ</StatusBadge>
                                         </div>
-
-                                        <div className="flex items-center justify-between text-xs text-slate-500 pl-10">
+                                        <div className="flex items-center justify-between text-[12px] text-[#6B7280] mt-1">
                                             <span className="truncate">{chat.customerName || chat.customerEmail || 'Khách vãng lai'}</span>
-                                            <span className="text-xs font-semibold text-emerald-600 shrink-0 ml-2">● Live</span>
+                                            <span className="text-[#059669] text-[11px] font-medium shrink-0 ml-2">Live</span>
                                         </div>
-                                    </div>
+                                    </button>
                                 );
                             })
                         )}
                     </div>
                 </div>
 
-                {/* RIGHT PANE: ACTIVE CHAT CONSOLE */}
+                {/* Right pane: chat thread */}
                 <div className="flex-1 flex flex-col bg-white min-w-0">
                     {selectedChat ? (
                         <>
-                            {/* ACTIVE CHAT HEADER */}
-                            <div className="p-4 border-b border-slate-200/80 flex items-center justify-between gap-3 bg-white">
-                                <div className="flex items-center gap-3.5 min-w-0">
-                                    <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
-                                        <User size={20} />
+                            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-2">
+                                        <h3 className="font-semibold text-[#111827] text-[14px] truncate">
+                                            Phiên <span className="font-mono">{selectedChat.conversationId}</span>
+                                        </h3>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleCopyConvId(selectedChat.conversationId)}
+                                            className="p-1 text-[#9CA3AF] hover:text-[#111827] rounded cursor-pointer"
+                                            title="Sao chép ID"
+                                        >
+                                            {copiedId ? <Check size={13} className="text-[#059669]" /> : <Copy size={13} />}
+                                        </button>
                                     </div>
-                                    <div className="min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <h3 className="font-bold text-slate-900 text-sm md:text-base truncate">
-                                                Phiên: <span className="font-mono text-indigo-600">{selectedChat.conversationId}</span>
-                                            </h3>
-                                            <button
-                                                onClick={() => handleCopyConvId(selectedChat.conversationId)}
-                                                className="p-1 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 rounded-lg transition"
-                                                title="Sao chép ID"
-                                            >
-                                                {copiedId ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
-                                            </button>
-                                        </div>
-                                        <p className="text-xs text-slate-500 truncate mt-0.5">
-                                            Khách hàng: <span className="font-semibold text-slate-700">{selectedChat.customerName || 'Khách vãng lai'}</span>
-                                            {selectedChat.customerEmail && <span className="text-slate-400"> • {selectedChat.customerEmail}</span>}
-                                        </p>
-                                    </div>
+                                    <p className="text-[12px] text-[#6B7280] truncate">
+                                        {selectedChat.customerName || 'Khách vãng lai'}
+                                        {selectedChat.customerEmail ? ` • ${selectedChat.customerEmail}` : ''}
+                                    </p>
                                 </div>
-
-                                <div className="flex items-center gap-2 shrink-0">
-                                    <span className="px-3.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded-full text-xs font-bold flex items-center gap-2">
-                                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                                        <span>Đang kết nối</span>
-                                    </span>
-                                </div>
+                                <StatusBadge dot tone="success">Đang kết nối</StatusBadge>
                             </div>
 
-                            {/* MESSAGE STREAM */}
-                            <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 bg-slate-50/50">
+                            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#FCFCFD]">
                                 {chatHistory.length === 0 ? (
-                                    <div className="py-16 text-center">
-                                        <p className="text-sm text-slate-400">Chưa có tin nhắn nào trong phiên này.</p>
+                                    <div className="py-16 text-center text-[13px] text-[#6B7280]">
+                                        Chưa có tin nhắn nào trong phiên này.
                                     </div>
                                 ) : (
                                     chatHistory.map((msg, index) => {
                                         const isAgent = msg.senderType === 'STAFF' || msg.senderType === 'AGENT';
                                         const isAI = msg.senderType === 'AI';
-
                                         return (
                                             <div
                                                 key={msg.id || index}
-                                                className={`flex items-start gap-3 ${isAgent ? 'flex-row-reverse' : 'flex-row'}`}
+                                                className={`flex items-start gap-2.5 ${isAgent ? 'flex-row-reverse' : 'flex-row'}`}
                                             >
-                                                {/* AVATAR */}
                                                 <div
-                                                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${
+                                                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border ${
                                                         isAgent
-                                                            ? 'bg-indigo-600 text-white'
+                                                            ? 'bg-[#111827] border-[#111827] text-white'
                                                             : isAI
-                                                            ? 'bg-purple-100 text-purple-700 border border-purple-200'
-                                                            : 'bg-amber-100 text-amber-700 border border-amber-200'
+                                                                ? 'bg-[#EFF6FF] border-[#DBEAFE] text-[#1D4ED8]'
+                                                                : 'bg-white border-[#E5E7EB] text-[#374151]'
                                                     }`}
                                                 >
-                                                    {isAgent ? <Headphones size={15} /> : isAI ? <Bot size={15} /> : <User size={15} />}
+                                                    {isAgent ? <Headphones size={13} /> : isAI ? <Bot size={13} /> : <User size={13} />}
                                                 </div>
-
-                                                {/* BUBBLE CONTENT */}
-                                                <div className={`max-w-[80%] md:max-w-[70%] flex flex-col ${isAgent ? 'items-end' : 'items-start'}`}>
-                                                    <div className="flex items-center gap-2 mb-1 px-1">
-                                                        <span className="text-xs font-bold text-slate-600">
-                                                            {isAgent ? 'Bạn (Chuyên viên CSKH)' : isAI ? 'Trợ lý AI' : 'Khách hàng'}
+                                                <div className={`max-w-[75%] flex flex-col ${isAgent ? 'items-end' : 'items-start'}`}>
+                                                    <div className="flex items-center gap-2 mb-1 text-[11.5px] text-[#6B7280]">
+                                                        <span className="font-medium text-[#374151]">
+                                                            {isAgent ? 'Bạn (CSKH)' : isAI ? 'Trợ lý AI' : 'Khách hàng'}
                                                         </span>
                                                         {msg.createdAt && (
-                                                            <span className="text-xs text-slate-400">
+                                                            <span className="tabular-nums">
                                                                 {new Date(msg.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                                                             </span>
                                                         )}
                                                     </div>
-
                                                     <div
-                                                        className={`p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap break-words font-medium ${
+                                                        className={`px-3.5 py-2.5 rounded-xl text-[13px] leading-relaxed whitespace-pre-wrap break-words ${
                                                             isAgent
-                                                                ? 'bg-indigo-600 text-white rounded-tr-none shadow-sm shadow-indigo-600/20'
-                                                                : isAI
-                                                                ? 'bg-white text-slate-800 rounded-tl-none border border-purple-200/90 shadow-sm'
-                                                                : 'bg-amber-500 text-white rounded-tl-none shadow-sm shadow-amber-500/20'
+                                                                ? 'bg-[#2563EB] text-white rounded-tr-sm'
+                                                                : 'bg-white text-[#111827] border border-[#E5E7EB] rounded-tl-sm'
                                                         }`}
                                                     >
                                                         {msg.message}
@@ -339,57 +271,43 @@ export default function StaffChatPage() {
                                 <div ref={messagesEndRef} />
                             </div>
 
-                            {/* QUICK REPLIES BAR */}
-                            <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center gap-2 overflow-x-auto text-xs no-scrollbar">
-                                <span className="text-slate-500 font-bold shrink-0 uppercase tracking-wider flex items-center gap-1.5 text-xs">
-                                    <Sparkles size={13} className="text-amber-500" />
-                                    Mẫu nhanh:
-                                </span>
+                            <div className="px-4 py-2 bg-white border-t border-[#F0F1F3] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                                <span className="text-[11.5px] font-medium text-[#6B7280] shrink-0 mr-1">Mẫu nhanh:</span>
                                 {quickReplies.map((reply, i) => (
                                     <button
                                         key={i}
                                         type="button"
                                         onClick={() => setReplyText(reply)}
-                                        className="shrink-0 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-indigo-600 hover:border-indigo-300 transition text-xs font-medium truncate max-w-[260px]"
+                                        className="shrink-0 px-2.5 py-1 rounded-md bg-[#F9FAFB] border border-[#E5E7EB] text-[#374151] hover:bg-[#F3F4F6] text-[12px] truncate max-w-[240px] cursor-pointer"
                                     >
                                         {reply}
                                     </button>
                                 ))}
                             </div>
 
-                            {/* COMPOSER FORM */}
-                            <form onSubmit={handleSendReply} className="p-4 bg-white border-t border-slate-200/80">
-                                <div className="flex gap-2.5">
-                                    <input
-                                        type="text"
-                                        value={replyText}
-                                        onChange={(e) => setReplyText(e.target.value)}
-                                        placeholder="Nhập nội dung tư vấn gửi cho khách hàng..."
-                                        disabled={loading}
-                                        className="flex-1 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:opacity-60"
-                                    />
-                                    <button
-                                        type="submit"
-                                        disabled={loading || !replyText.trim()}
-                                        className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold transition shadow-sm shadow-indigo-600/20 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-                                    >
-                                        <Send size={15} />
-                                        <span>{loading ? 'Đang gửi...' : 'Gửi'}</span>
-                                    </button>
-                                </div>
+                            <form onSubmit={handleSendReply} className="p-3.5 bg-white border-t border-[#E5E7EB] flex gap-2">
+                                <input
+                                    type="text"
+                                    value={replyText}
+                                    onChange={(e) => setReplyText(e.target.value)}
+                                    placeholder="Nhập nội dung tư vấn gửi cho khách hàng..."
+                                    disabled={loading}
+                                    className="flex-1 border border-[#E5E7EB] rounded-lg px-3.5 py-2 text-[13px] text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 disabled:opacity-60"
+                                />
+                                <button type="submit" disabled={loading || !replyText.trim()} className={wsBtn.primary}>
+                                    <Send size={14} />
+                                    <span>{loading ? 'Đang gửi...' : 'Gửi'}</span>
+                                </button>
                             </form>
                         </>
                     ) : (
-                        /* EMPTY WORKSPACE */
-                        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50/40">
-                            <div className="w-16 h-16 rounded-3xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4 shadow-sm border border-indigo-100">
-                                <MessageSquare size={28} />
+                        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[#FCFCFD] space-y-2">
+                            <div className="w-11 h-11 rounded-xl bg-white border border-[#E5E7EB] text-[#6B7280] flex items-center justify-center">
+                                <MessageSquare size={20} />
                             </div>
-                            <h3 className="font-bold text-slate-900 text-base md:text-lg">
-                                Chưa chọn phiên hội thoại
-                            </h3>
-                            <p className="text-sm text-slate-500 mt-1 max-w-sm">
-                                Vui lòng chọn một cuộc hội thoại từ danh sách bên trái để bắt đầu nhắn tin và hỗ trợ khách hàng trực tuyến.
+                            <h3 className="font-semibold text-[#111827] text-[15px]">Chưa chọn phiên hội thoại</h3>
+                            <p className="text-[13px] text-[#6B7280] max-w-sm">
+                                Chọn một cuộc hội thoại ở danh sách bên trái để bắt đầu hỗ trợ trực tuyến.
                             </p>
                         </div>
                     )}

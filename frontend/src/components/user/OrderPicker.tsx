@@ -42,28 +42,28 @@ interface OrderPickerProps {
 
 const ACCENT: Record<OrderPickerMode, { ring: string; bg: string; badge: string; text: string }> = {
     refund: {
-        ring: 'border-emerald-600 ring-2 ring-emerald-500/20',
-        bg: 'bg-emerald-50/70',
-        badge: 'bg-emerald-600 text-white',
-        text: 'text-emerald-700',
+        ring: 'border-[#5B3DF5] ring-2 ring-[#5B3DF5]/15',
+        bg: 'bg-[#F4F3FF]/60',
+        badge: 'bg-[#5B3DF5] text-white',
+        text: 'text-[#5B3DF5]',
     },
     warranty: {
-        ring: 'border-blue-600 ring-2 ring-blue-500/20',
-        bg: 'bg-blue-50/70',
-        badge: 'bg-blue-600 text-white',
-        text: 'text-blue-700',
+        ring: 'border-[#5B3DF5] ring-2 ring-[#5B3DF5]/15',
+        bg: 'bg-[#F4F3FF]/60',
+        badge: 'bg-[#5B3DF5] text-white',
+        text: 'text-[#5B3DF5]',
     },
     complaint: {
-        ring: 'border-rose-600 ring-2 ring-rose-500/20',
-        bg: 'bg-rose-50/70',
-        badge: 'bg-rose-600 text-white',
-        text: 'text-rose-700',
+        ring: 'border-[#5B3DF5] ring-2 ring-[#5B3DF5]/15',
+        bg: 'bg-[#F4F3FF]/60',
+        badge: 'bg-[#5B3DF5] text-white',
+        text: 'text-[#5B3DF5]',
     },
     ticket: {
-        ring: 'border-blue-600 ring-2 ring-blue-500/20',
-        bg: 'bg-blue-50/70',
-        badge: 'bg-blue-600 text-white',
-        text: 'text-blue-700',
+        ring: 'border-[#5B3DF5] ring-2 ring-[#5B3DF5]/15',
+        bg: 'bg-[#F4F3FF]/60',
+        badge: 'bg-[#5B3DF5] text-white',
+        text: 'text-[#5B3DF5]',
     },
 };
 
@@ -198,24 +198,24 @@ export default function OrderPicker({
             : 'Chọn một đơn hàng để nhân viên hỗ trợ nắm ngay ngữ cảnh khi tiếp nhận.';
 
     return (
-        <section className="rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+        <section className="rounded-xl border border-[#EAECEF] bg-[#FCFCFD] overflow-hidden">
             <button
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
-                className="w-full px-4 py-3.5 sm:px-5 flex items-center justify-between gap-3 text-left hover:bg-slate-100/70 transition-colors cursor-pointer"
+                className="w-full px-4 py-3.5 sm:px-5 flex items-center justify-between gap-3 text-left hover:bg-[#F5F6F8] transition-colors cursor-pointer"
                 aria-expanded={expanded}
             >
                 <div className="flex items-start gap-3 min-w-0">
-                    <div className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 shrink-0">
-                        {mode === 'warranty' ? <Shield size={17} /> : <Package size={17} />}
+                    <div className="p-2 rounded-lg bg-[#F4F3FF] text-[#5B3DF5] shrink-0">
+                        {mode === 'warranty' ? <Shield size={16} /> : <Package size={16} />}
                     </div>
                     <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-900 leading-snug">{headerTitle}</p>
-                        <p className="text-xs text-slate-600 mt-0.5">{headerDesc}</p>
+                        <p className="text-[13.5px] font-semibold text-[#0F1115] leading-snug">{headerTitle}</p>
+                        <p className="text-[12px] text-[#5C606C] mt-0.5">{headerDesc}</p>
                     </div>
                 </div>
-                <span className="p-1.5 rounded-lg text-slate-500 shrink-0" aria-hidden="true">
-                    {expanded ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
+                <span className="p-1.5 rounded-lg text-[#6B707B] shrink-0" aria-hidden="true">
+                    {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                 </span>
             </button>
 
@@ -234,7 +234,7 @@ export default function OrderPicker({
                             </div>
                             <Link
                                 href="/login"
-                                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold whitespace-nowrap transition-colors shrink-0 cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-xs font-semibold whitespace-nowrap transition-colors shrink-0 cursor-pointer"
                             >
                                 <LogIn size={14} />
                                 <span>Đăng nhập</span>
@@ -266,8 +266,8 @@ export default function OrderPicker({
                                             onClick={() => setComplaintSource('orders')}
                                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                                                 complaintSource === 'orders'
-                                                    ? 'bg-rose-600 text-white'
-                                                    : 'text-slate-600 hover:text-slate-900'
+                                                    ? 'bg-[#5B3DF5] text-white'
+                                                    : 'text-[#5C606C] hover:text-[#0F1115]'
                                             }`}
                                         >
                                             <Package size={13} />
@@ -278,8 +278,8 @@ export default function OrderPicker({
                                             onClick={() => setComplaintSource('tickets')}
                                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                                                 complaintSource === 'tickets'
-                                                    ? 'bg-rose-600 text-white'
-                                                    : 'text-slate-600 hover:text-slate-900'
+                                                    ? 'bg-[#5B3DF5] text-white'
+                                                    : 'text-[#5C606C] hover:text-[#0F1115]'
                                             }`}
                                         >
                                             <Ticket size={13} />
@@ -303,7 +303,7 @@ export default function OrderPicker({
                                                     ? 'Lọc theo mã vé hoặc tiêu đề...'
                                                     : 'Lọc theo mã đơn hoặc tên sản phẩm...'
                                             }
-                                            className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                                            className="w-full pl-9 pr-3 py-2 bg-white border border-[#E5E7EB] rounded-lg text-xs text-[#0F1115] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#5B3DF5]/15 focus:border-[#5B3DF5]"
                                         />
                                     </div>
                                 )}
@@ -462,7 +462,7 @@ export default function OrderPicker({
 
                             <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500">
                                 <span>Không thấy đơn cần tìm? Nhập mã thủ công vào ô bên dưới.</span>
-                                <Link href="/user/orders" className="font-semibold text-blue-600 hover:underline whitespace-nowrap">
+                                <Link href="/user/orders" className="font-semibold text-[#5B3DF5] hover:underline whitespace-nowrap">
                                     Xem tất cả lịch sử
                                 </Link>
                             </div>

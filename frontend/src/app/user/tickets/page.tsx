@@ -3,6 +3,7 @@ import { API_BASE } from '@/utils/api';
 
 import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import { useSearchParams } from 'next/navigation';
 import { 
     Clock, 
@@ -260,7 +261,7 @@ function UserTicketsContent() {
     const getStatusBadge = (status: string) => {
         switch (status) {
             case 'NEW':
-                return { label: 'Mới tiếp nhận', class: 'bg-blue-50 text-blue-700 border-blue-200' };
+                return { label: 'Mới tiếp nhận', class: 'bg-[#F4F3FF] text-[#4C30DC] border-[#DDD6FE]' };
             case 'OPEN':
                 return { label: 'Đang xử lý', class: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
             case 'PENDING_CUSTOMER':
@@ -273,68 +274,68 @@ function UserTicketsContent() {
             case 'CLOSED':
                 return { label: 'Đã hoàn tất', class: 'bg-purple-50 text-purple-700 border-purple-200' };
             default:
-                return { label: status, class: 'bg-slate-50 text-slate-700 border-slate-200' };
+                return { label: status, class: 'bg-[#FCFCFD] text-slate-700 border-[#EAECEF]' };
         }
     };
 
     return (
-        <div className="space-y-6">
-            {/* HERO & TÌM KIẾM VÉ */}
-            <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-                <div className="relative z-10 max-w-2xl space-y-3">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-white backdrop-blur-md">
-                        <Clock size={13} />
-                        <span>Lịch Sử Vé Hỗ Trợ Của Bạn</span>
+        <div className="pb-14">
+            <EditorialPageHeader
+                crumb="Vé hỗ trợ"
+                badge="Theo dõi tiến trình"
+                badgeIcon={Clock}
+                title="Lịch sử &"
+                accentTitle="tiến trình vé hỗ trợ."
+                description="Theo dõi toàn bộ phiếu hỗ trợ của bạn, hạn xử lý SLA và trao đổi trực tiếp với chuyên viên phụ trách."
+                actions={
+                    <Link
+                        href="/user/new"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[13px] font-semibold transition-colors"
+                    >
+                        <span>Gửi yêu cầu mới</span>
+                    </Link>
+                }
+            />
+
+            <div className="px-6 sm:px-10 lg:px-14 pt-8 space-y-6">
+                {/* THANH TÌM KIẾM TỨC THÌ */}
+                <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row items-center gap-2.5 max-w-2xl">
+                    <div className="relative flex-1 w-full">
+                        <Search size={15} className="text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                            type="text"
+                            value={searchCode}
+                            onChange={(e) => setSearchCode(e.target.value)}
+                            placeholder="Tìm kiếm theo mã vé (TK-...), tiêu đề, kênh..."
+                            className="w-full h-10 pl-9 pr-8 bg-white border border-[#E5E7EB] rounded-lg text-[13.5px] text-[#0F1115] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B3DF5] focus:ring-2 focus:ring-[#5B3DF5]/15 transition-colors"
+                        />
+                        {searchCode && (
+                            <button
+                                type="button"
+                                onClick={handleClearSearch}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#0F1115] p-0.5 rounded-full cursor-pointer"
+                                title="Xóa tìm kiếm"
+                            >
+                                <X size={14} />
+                            </button>
+                        )}
                     </div>
-
-                    <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-snug">
-                        Lịch Sử & Tiến Trình Vé Hỗ Trợ
-                    </h1>
-
-                    <p className="text-sky-100 text-xs sm:text-sm leading-relaxed">
-                        Theo dõi toàn bộ lịch sử các vé hỗ trợ được tạo từ tài khoản của bạn, tiến trình xử lý SLA và trao đổi trực tiếp với nhân viên phụ trách.
-                    </p>
-
-                    {/* THANH TÌM KIẾM TỨC THÌ (SEARCHABLE) */}
-                    <form onSubmit={handleSearchSubmit} className="pt-2 flex flex-col sm:flex-row items-center gap-2 bg-white/10 p-2 rounded-2xl backdrop-blur-md border border-white/20">
-                        <div className="relative flex-1 w-full">
-                            <Search size={16} className="text-slate-400 absolute left-3 top-3" />
-                            <input
-                                type="text"
-                                value={searchCode}
-                                onChange={(e) => setSearchCode(e.target.value)}
-                                placeholder="Tìm kiếm theo mã vé (TK-...), tiêu đề, kênh..."
-                                className="w-full pl-9 pr-8 py-2 bg-white rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none font-medium"
-                            />
-                            {searchCode && (
-                                <button
-                                    type="button"
-                                    onClick={handleClearSearch}
-                                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 p-0.5 rounded-full"
-                                    title="Xóa tìm kiếm"
-                                >
-                                    <X size={14} />
-                                </button>
-                            )}
-                        </div>
-                        <button
-                            type="submit"
-                            className="w-full sm:w-auto py-2.5 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer shadow-xs shrink-0"
-                        >
-                            Tìm kiếm
-                        </button>
-                    </form>
-                </div>
-            </div>
+                    <button
+                        type="submit"
+                        className="w-full sm:w-auto h-10 px-5 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-semibold text-[13px] transition-colors cursor-pointer shrink-0"
+                    >
+                        Tìm kiếm
+                    </button>
+                </form>
 
             {/* TRƯỜNG HỢP CHƯA ĐĂNG NHẬP */}
             {!isLoggedIn && (
-                <div className="p-8 sm:p-10 rounded-3xl bg-white border border-slate-200 shadow-sm text-center space-y-4">
-                    <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+                <div className="p-8 sm:p-10 rounded-[18px] bg-white border border-[#EAECEF] shadow-sm text-center space-y-4">
+                    <div className="w-14 h-14 rounded-2xl bg-[#F4F3FF] text-[#5B3DF5] flex items-center justify-center mx-auto">
                         <User size={28} />
                     </div>
                     <div className="max-w-md mx-auto space-y-1">
-                        <h3 className="text-base sm:text-lg font-black text-slate-900">
+                        <h3 className="text-base sm:text-lg font-semibold text-[#0F1115]">
                             Vui lòng đăng nhập tài khoản
                         </h3>
                         <p className="text-xs sm:text-sm text-slate-500">
@@ -344,7 +345,7 @@ function UserTicketsContent() {
                     <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                         <Link
                             href="/login"
-                            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5"
+                            className="px-5 py-2.5 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5"
                         >
                             <LogIn size={14} />
                             <span>Đăng nhập ngay</span>
@@ -357,7 +358,7 @@ function UserTicketsContent() {
                         </Link>
                         <Link
                             href="/user/new"
-                            className="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold transition"
+                            className="px-5 py-2.5 rounded-xl border border-[#EAECEF] hover:bg-[#FCFCFD] text-[#5C606C] text-xs font-bold transition"
                         >
                             Gửi phiếu hỗ trợ
                         </Link>
@@ -369,17 +370,17 @@ function UserTicketsContent() {
             {isLoggedIn && (
                 <>
                     {/* BANNER THÔNG TIN TÀI KHOẢN */}
-                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="p-3.5 rounded-2xl bg-[#FCFCFD] border border-[#EAECEF] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                         <div className="flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                            <span className="text-slate-600">
-                                Lịch sử ticket của tài khoản: <strong className="text-slate-900 font-mono">{user?.email}</strong>
+                            <span className="text-[#5C606C]">
+                                Lịch sử ticket của tài khoản: <strong className="text-[#0F1115] font-mono">{user?.email}</strong>
                             </span>
                         </div>
                         <div className="text-slate-500 text-[11px]">
                             Tổng số vé: <strong className="text-slate-800">{tickets.length}</strong>
                             {searchCode && (
-                                <span className="ml-2 text-indigo-600 font-semibold">
+                                <span className="ml-2 text-[#5B3DF5] font-semibold">
                                     (Khớp tìm kiếm: {filteredTickets.length})
                                 </span>
                             )}
@@ -388,22 +389,22 @@ function UserTicketsContent() {
 
                     {/* XEM CHI TIẾT VÉ ĐƯỢC CHỌN */}
                     {selectedTicket && (
-                        <div className="bg-white rounded-3xl border border-indigo-200 p-6 shadow-md space-y-5 animate-in fade-in duration-200">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                        <div className="bg-white rounded-[18px] border border-[#DDD6FE] p-6 shadow-md space-y-5 animate-in fade-in duration-200">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#F0F1F3]">
                                 <div className="space-y-1">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="font-mono text-base font-black text-indigo-700">{selectedTicket.ticketCode}</span>
+                                        <span className="font-mono text-base font-semibold text-[#4C30DC]">{selectedTicket.ticketCode}</span>
                                         <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${getStatusBadge(selectedTicket.status).class}`}>
                                             {getStatusBadge(selectedTicket.status).label}
                                         </span>
-                                        <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-xs font-bold">
+                                        <span className="px-2 py-0.5 rounded bg-[#F4F3FF] text-[#4C30DC] font-mono text-xs font-bold">
                                             Ưu tiên: {selectedTicket.priority || 'P2'}
                                         </span>
-                                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-xs font-semibold">
+                                        <span className="px-2 py-0.5 rounded bg-slate-100 text-[#5C606C] font-mono text-xs font-semibold">
                                             Kênh: {selectedTicket.channel}
                                         </span>
                                     </div>
-                                    <h3 className="font-bold text-base text-slate-900">{selectedTicket.subject}</h3>
+                                    <h3 className="font-bold text-base text-[#0F1115]">{selectedTicket.subject}</h3>
                                 </div>
 
                                 <div className="flex items-center gap-2 self-start">
@@ -416,7 +417,7 @@ function UserTicketsContent() {
                                     <button
                                         type="button"
                                         onClick={() => setSelectedTicket(null)}
-                                        className="text-xs font-bold text-slate-500 hover:text-slate-700 px-3 py-1.5 rounded-xl border border-slate-200 cursor-pointer"
+                                        className="text-xs font-bold text-slate-500 hover:text-slate-700 px-3 py-1.5 rounded-xl border border-[#EAECEF] cursor-pointer"
                                     >
                                         Đóng xem chi tiết
                                     </button>
@@ -424,7 +425,7 @@ function UserTicketsContent() {
                             </div>
 
                             {/* THÔNG TIN XỬ LÝ */}
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-[#FCFCFD] border border-[#EAECEF] text-xs">
                                 <div>
                                     <span className="text-slate-400 block mb-0.5">Khởi tạo lúc:</span>
                                     <strong className="text-slate-800">
@@ -451,14 +452,14 @@ function UserTicketsContent() {
                                     <button
                                         type="button"
                                         onClick={() => fetchMessages(selectedTicket.id)}
-                                        className="text-xs text-indigo-600 hover:text-indigo-700 font-semibold flex items-center gap-1 cursor-pointer"
+                                        className="text-xs text-[#5B3DF5] hover:text-[#4C30DC] font-semibold flex items-center gap-1 cursor-pointer"
                                     >
                                         <RefreshCw size={12} className={loadingMessages ? 'animate-spin' : ''} />
                                         <span>Cập nhật</span>
                                     </button>
                                 </div>
 
-                                <div className="p-4 rounded-2xl bg-slate-50/70 border border-slate-200 space-y-3 max-h-72 overflow-y-auto">
+                                <div className="p-4 rounded-2xl bg-[#FCFCFD] border border-[#EAECEF] space-y-3 max-h-72 overflow-y-auto">
                                     {loadingMessages ? (
                                         <p className="text-xs text-slate-400 text-center py-4">Đang tải lịch sử tin nhắn...</p>
                                     ) : ticketMessages.length === 0 ? (
@@ -473,8 +474,8 @@ function UserTicketsContent() {
                                                         isCustomer 
                                                             ? 'bg-slate-900 text-white' 
                                                             : isAI 
-                                                                ? 'bg-indigo-50 border border-indigo-200 text-indigo-950'
-                                                                : 'bg-white border border-slate-200 text-slate-800'
+                                                                ? 'bg-[#F4F3FF] border border-[#DDD6FE] text-indigo-950'
+                                                                : 'bg-white border border-[#EAECEF] text-slate-800'
                                                     }`}>
                                                         <div className="flex items-center justify-between gap-4 text-[10px] opacity-75 mb-1">
                                                             <span className="font-bold">
@@ -493,7 +494,7 @@ function UserTicketsContent() {
                                 </div>
 
                                 {/* FORM PHẢN HỒI / BỔ SUNG */}
-                                <form onSubmit={handleSendReply} className="pt-3 border-t border-slate-200 space-y-2">
+                                <form onSubmit={handleSendReply} className="pt-3 border-t border-[#EAECEF] space-y-2">
                                     <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                                         <span>Phản hồi / Bổ sung thông tin cho yêu cầu:</span>
                                         {selectedTicket.status === 'PENDING_CUSTOMER' && (
@@ -509,12 +510,12 @@ function UserTicketsContent() {
                                             value={replyText}
                                             onChange={(e) => setReplyText(e.target.value)}
                                             placeholder="Nhập nội dung phản hồi hoặc thông tin bổ sung..."
-                                            className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-600 font-medium transition"
+                                            className="flex-1 px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-xs sm:text-sm text-[#0F1115] focus:outline-none focus:bg-white focus:border-[#5B3DF5] font-medium transition"
                                         />
                                         <button
                                             type="submit"
                                             disabled={sendingReply || !replyText.trim()}
-                                            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer shrink-0"
+                                            className="px-5 py-2.5 bg-[#5B3DF5] hover:bg-[#4C30DC] active:bg-indigo-800 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer shrink-0"
                                         >
                                             <span>{sendingReply ? 'Đang gửi...' : 'Gửi bổ sung'}</span>
                                             <Send size={13} />
@@ -535,8 +536,8 @@ function UserTicketsContent() {
                                     onClick={() => setFilterStatus(st)}
                                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                                         filterStatus === st 
-                                            ? 'bg-indigo-600 text-white shadow-xs' 
-                                            : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
+                                            ? 'bg-[#5B3DF5] text-white shadow-xs' 
+                                            : 'bg-white border border-[#EAECEF] text-[#5C606C] hover:border-slate-300'
                                     }`}
                                 >
                                     {st === 'ALL' ? 'Tất cả vé' : getStatusBadge(st).label}
@@ -548,7 +549,7 @@ function UserTicketsContent() {
                             <button
                                 type="button"
                                 onClick={() => fetchTicketsFromBackend(user)}
-                                className="px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                                className="px-3 py-2 bg-white border border-[#EAECEF] hover:bg-[#FCFCFD] text-[#5C606C] text-xs font-bold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
                                 title="Làm mới danh sách"
                             >
                                 <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
@@ -556,7 +557,7 @@ function UserTicketsContent() {
                             </button>
                             <Link
                                 href="/user/new"
-                                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition shadow-xs whitespace-nowrap"
+                                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-xs font-bold rounded-xl transition shadow-xs whitespace-nowrap"
                             >
                                 <PlusCircle size={14} />
                                 <span>Gửi phiếu mới</span>
@@ -566,11 +567,11 @@ function UserTicketsContent() {
 
                     {/* DANH SÁCH CÁC PHIẾU HỖ TRỢ CỦA TÀI KHOẢN */}
                     {loading ? (
-                        <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 text-xs text-slate-400">
+                        <div className="p-12 text-center bg-white rounded-[18px] border border-[#EAECEF] text-xs text-slate-400">
                             Đang tải danh sách phiếu hỗ trợ của bạn...
                         </div>
                     ) : filteredTickets.length === 0 ? (
-                        <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 space-y-4">
+                        <div className="p-12 text-center bg-white rounded-[18px] border border-[#EAECEF] space-y-4">
                             <Clock className="w-10 h-10 text-slate-300 mx-auto" />
                             <div>
                                 <p className="text-sm font-bold text-slate-700">
@@ -585,14 +586,14 @@ function UserTicketsContent() {
                                     <button
                                         type="button"
                                         onClick={handleClearSearch}
-                                        className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-xs cursor-pointer"
+                                        className="px-4 py-2 rounded-xl border border-[#EAECEF] bg-white hover:bg-[#FCFCFD] text-slate-700 text-xs font-bold transition shadow-xs cursor-pointer"
                                     >
                                         Xem Tất Cả Vé
                                     </button>
                                 )}
                                 <Link
                                     href="/user/new"
-                                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs"
+                                    className="px-4 py-2 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-xs font-bold transition shadow-xs"
                                 >
                                     Gửi Phiếu Hỗ Trợ Mới
                                 </Link>
@@ -615,7 +616,7 @@ function UserTicketsContent() {
                                         key={ticket.id} 
                                         onClick={() => handleSelectTicket(ticket)}
                                         className={`bg-white rounded-2xl border p-5 shadow-xs hover:border-indigo-300 transition space-y-3 cursor-pointer ${
-                                            isCurrent ? 'border-indigo-500 ring-2 ring-indigo-50' : 'border-slate-200'
+                                            isCurrent ? 'border-indigo-500 ring-2 ring-indigo-50' : 'border-[#EAECEF]'
                                         }`}
                                     >
                                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -623,7 +624,7 @@ function UserTicketsContent() {
                                                 <button
                                                     type="button"
                                                     onClick={(e) => { e.stopPropagation(); handleCopy(ticket.ticketCode); }}
-                                                    className="font-mono text-sm font-black text-slate-900 hover:text-indigo-600 transition flex items-center gap-1 cursor-pointer"
+                                                    className="font-mono text-sm font-semibold text-[#0F1115] hover:text-[#5B3DF5] transition flex items-center gap-1 cursor-pointer"
                                                     title="Bấm để copy mã ticket"
                                                 >
                                                     <span>{ticket.ticketCode}</span>
@@ -638,28 +639,28 @@ function UserTicketsContent() {
                                                     {badge.label}
                                                 </span>
 
-                                                <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-[10px] font-bold">
+                                                <span className="px-1.5 py-0.5 rounded bg-[#F4F3FF] text-[#4C30DC] font-mono text-[10px] font-bold">
                                                     {ticket.priority || 'P2'}
                                                 </span>
                                             </div>
 
                                             <div className="text-[11px] text-slate-400">
-                                                Kênh: <strong className="text-slate-600">{ticket.channel}</strong>
+                                                Kênh: <strong className="text-[#5C606C]">{ticket.channel}</strong>
                                             </div>
                                         </div>
 
-                                        <h3 className="text-sm font-bold text-slate-900 leading-snug">
+                                        <h3 className="text-sm font-bold text-[#0F1115] leading-snug">
                                             {ticket.subject || 'Phiếu hỗ trợ khách hàng'}
                                         </h3>
 
-                                        <div className="pt-2.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
+                                        <div className="pt-2.5 border-t border-[#F0F1F3] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
                                             <div>
                                                 Người phụ trách: <strong className="text-slate-800">{ticket.assignee || ticket.assigneeName || 'Đang tự động điều phối'}</strong>
                                                 <span className="mx-2 text-slate-300">|</span>
                                                 Khởi tạo: {ticket.createdAt ? new Date(ticket.createdAt).toLocaleDateString('vi-VN') : 'Hôm nay'}
                                             </div>
 
-                                            <span className="text-indigo-600 font-bold flex items-center gap-1">
+                                            <span className="text-[#5B3DF5] font-bold flex items-center gap-1">
                                                 <span>Xem chi tiết trao đổi</span>
                                                 <ChevronRight size={13} />
                                             </span>
@@ -671,6 +672,7 @@ function UserTicketsContent() {
                     )}
                 </>
             )}
+            </div>
         </div>
     );
 }

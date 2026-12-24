@@ -1,594 +1,530 @@
-"use client";
+'use client';
 
-import { useState, useEffect } from "react";
-import Link from "next/link";
-import ProtectedRoute from "@/components/ProtectedRoute";
+import { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
+import ProtectedRoute from '@/components/ProtectedRoute';
 import { API_BASE, getAuthHeaders } from '@/utils/api';
 import {
-  Inbox,
-  AlertCircle,
-  Clock,
-  CheckCircle2,
-  RefreshCw,
-  Ticket,
-  MessageSquare,
-  BarChart3,
-  Users,
-  BookOpen,
-  ArrowUpRight,
-  Bot,
-  ChevronRight,
-  Sparkles,
-  ShieldAlert,
-  RotateCcw,
-  Shield
-} from "lucide-react";
+    RefreshCw,
+    Ticket,
+    MessageSquare,
+    BookOpen,
+    ChevronRight,
+    ShieldAlert,
+    RotateCcw,
+    Shield,
+    LayoutDashboard,
+    ArrowUpRight,
+    Bot,
+} from 'lucide-react';
+import {
+    PageHeader,
+    UnderlineTabs,
+    SectionHeading,
+    SplitAnalyticsCard,
+    KpiMetric,
+    RankList,
+    wsBtn,
+    wsSelectClass,
+} from '@/components/workspace/ui';
+import { TrendChart } from '@/components/workspace/TrendChart';
+import { buildTicketTrend, groupCounts } from '@/components/workspace/analytics';
+
+type DashTab = 'overview' | 'channels' | 'modules';
 
 export default function StaffDashboardPage() {
-  const [stats, setStats] = useState({
-    totalTickets: 0,
-    openTickets: 0,
-    inProgressTickets: 0,
-    resolvedTickets: 0,
-  });
-  const [aiResolutionRate, setAiResolutionRate] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [lastUpdated, setLastUpdated] = useState<string>("");
-  const [allowedQuickPaths, setAllowedQuickPaths] = useState<string[] | "ALL">("ALL");
+    const [activeTab, setActiveTab] = useState<DashTab>('overview');
+    const [rangeDays, setRangeDays] = useState<number>(7);
+    const [channelFilter, setChannelFilter] = useState<string>('ALL');
+    const [stats, setStats] = useState({
+        totalTickets: 0,
+        openTickets: 0,
+        inProgressTickets: 0,
+        resolvedTickets: 0,
+    });
+    const [tickets, setTickets] = useState<any[]>([]);
+    const [aiResolutionRate, setAiResolutionRate] = useState<number | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [lastUpdated, setLastUpdated] = useState<string>('');
+    const [allowedQuickPaths, setAllowedQuickPaths] = useState<string[] | 'ALL'>('ALL');
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("user_account") || localStorage.getItem("user_info");
-      if (!saved) return;
-      const u = JSON.parse(saved);
-      const r = String(u?.role || "").toUpperCase();
-      const rawDept = String(u?.departmentCode || "").toUpperCase();
-      const email = String(u?.email || "").toLowerCase();
-      const d = rawDept
-        || (r.includes("TECH") || email.includes("tech") ? "TECH"
-          : r.includes("LEGAL") || email.includes("legal") ? "LEGAL"
-          : email.includes("accounting") ? "ACCOUNTING"
-          : email.includes("delivery") ? "DELIVERY"
-          : email.includes("warehouse") ? "WAREHOUSE"
-          : email.includes("sales") ? "SALES"
-          : "SUPPORT");
-      if (r.includes("ADMIN") || r.includes("MANAGER")) {
-        setAllowedQuickPaths("ALL");
-      } else {
-        const set = new Set<string>(["/staff/tickets"]);
-        if (r.includes("TEAM_LEAD") && d === "SUPPORT") {
-          set.add("/staff/chat");
-          set.add("/staff/complaints");
-        } else if (d === "TECH" || r.includes("TECH")) {
-          set.add("/staff/warranty");
-        } else if (d === "ACCOUNTING") {
-          set.add("/staff/refunds");
-        } else if (d === "DELIVERY" || d === "WAREHOUSE" || d === "LEGAL" || r.includes("LEGAL")) {
-          set.add("/staff/complaints");
-        } else {
-          set.add("/staff/chat");
-        }
-        setAllowedQuickPaths(Array.from(set));
-      }
-    } catch {
-      setAllowedQuickPaths(["/staff/tickets"]);
-    }
-  }, []);
-
-  const canAccess = (path: string) =>
-    allowedQuickPaths === "ALL" || allowedQuickPaths.includes(path);
-
-  const fetchStats = async () => {
-    try {
-      setLoading(true);
-      const [resStats, resReports] = await Promise.all([
-        fetch(`${API_BASE}/api/support/dashboard/stats`, { headers: getAuthHeaders() }),
-        fetch(`${API_BASE}/api/staff/reports`, { headers: getAuthHeaders() }).catch(() => null),
-      ]);
-      if (resStats.ok) {
-        const data = await resStats.json();
-        setStats({
-          totalTickets: data.totalTickets ?? 0,
-          openTickets: data.openTickets ?? 0,
-          inProgressTickets: data.inProgressTickets ?? 0,
-          resolvedTickets: data.resolvedTickets ?? 0,
-        });
-        setLastUpdated(
-          new Date().toLocaleTimeString("vi-VN", {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-          }),
-        );
-      }
-      if (resReports && resReports.ok) {
-        const rep = await resReports.json();
-        setAiResolutionRate(typeof rep.aiResolutionRate === "number" ? rep.aiResolutionRate : null);
-      } else {
-        setAiResolutionRate(null);
-      }
-    } catch (err) {
-      console.error("Không thể tải thống kê thời gian thực:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchStats();
-  }, []);
-
-  const total = stats.totalTickets || 1;
-  const newPercent = Math.round((stats.openTickets / total) * 100);
-  const inProgressPercent = Math.round((stats.inProgressTickets / total) * 100);
-  const resolvedPercent = Math.round((stats.resolvedTickets / total) * 100);
-
-  return (
-    <ProtectedRoute>
-      <div className="p-6 md:p-8 space-y-8 max-w-7xl mx-auto">
-        {/* TOP HEADER & ACTIONS */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/90">
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
-                Trung tâm Điều phối CSKH
-              </span>
-              {lastUpdated && (
-                <span className="text-xs text-slate-400 font-medium">
-                  Cập nhật lúc: {lastUpdated}
-                </span>
-              )}
-            </div>
-            <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">
-              Tổng quan hoạt động Contact Center
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Theo dõi tiến độ yêu cầu, tải công việc chuyên viên và chỉ số chất lượng dịch vụ
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              onClick={fetchStats}
-              disabled={loading}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-700 border border-slate-200/90 hover:bg-slate-50 shadow-2xs transition active:scale-95 disabled:opacity-60 cursor-pointer"
-            >
-              <RefreshCw
-                size={15}
-                className={
-                  loading ? "animate-spin text-blue-600" : "text-slate-400"
+    useEffect(() => {
+        try {
+            const saved = localStorage.getItem('user_account') || localStorage.getItem('user_info');
+            if (!saved) return;
+            const u = JSON.parse(saved);
+            const r = String(u?.role || '').toUpperCase();
+            const rawDept = String(u?.departmentCode || '').toUpperCase();
+            const email = String(u?.email || '').toLowerCase();
+            const d =
+                rawDept ||
+                (r.includes('TECH') || email.includes('tech')
+                    ? 'TECH'
+                    : r.includes('LEGAL') || email.includes('legal')
+                        ? 'LEGAL'
+                        : email.includes('accounting')
+                            ? 'ACCOUNTING'
+                            : email.includes('delivery')
+                                ? 'DELIVERY'
+                                : email.includes('warehouse')
+                                    ? 'WAREHOUSE'
+                                    : email.includes('sales')
+                                        ? 'SALES'
+                                        : 'SUPPORT');
+            if (r.includes('ADMIN') || r.includes('MANAGER')) {
+                setAllowedQuickPaths('ALL');
+            } else {
+                const set = new Set<string>(['/staff/tickets']);
+                if (r.includes('TEAM_LEAD') && d === 'SUPPORT') {
+                    set.add('/staff/chat');
+                    set.add('/staff/complaints');
+                } else if (d === 'TECH' || r.includes('TECH')) {
+                    set.add('/staff/warranty');
+                } else if (d === 'ACCOUNTING') {
+                    set.add('/staff/refunds');
+                } else if (d === 'DELIVERY' || d === 'WAREHOUSE' || d === 'LEGAL' || r.includes('LEGAL')) {
+                    set.add('/staff/complaints');
+                } else {
+                    set.add('/staff/chat');
                 }
-              />
-              <span>{loading ? "Đang đồng bộ..." : "Đồng bộ dữ liệu"}</span>
-            </button>
-            <Link
-              href="/staff/tickets"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-2xs transition active:scale-95"
-            >
-              <Ticket size={15} />
-              <span>Xem Hộp Thư Ticket</span>
-            </Link>
-          </div>
-        </div>
+                setAllowedQuickPaths(Array.from(set));
+            }
+        } catch {
+            setAllowedQuickPaths(['/staff/tickets']);
+        }
+    }, []);
 
-        {/* 4 STAT METRICS CARDS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {/* THẺ 1: Tổng Ticket */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs hover:border-blue-200 hover:shadow-sm transition group relative overflow-hidden">
-            <div className="flex items-center justify-between relative z-10 mb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Tổng yêu cầu
-              </span>
-              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-105 transition">
-                <Inbox size={20} />
-              </div>
-            </div>
-            <div className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">
-              {loading ? (
-                <span className="inline-block w-14 h-9 bg-slate-100 animate-pulse rounded-lg" />
-              ) : (
-                stats.totalTickets
-              )}
-            </div>
-            <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-              <span>Toàn bộ các kênh hỗ trợ</span>
-              <span className="font-bold text-blue-600">100%</span>
-            </div>
-          </div>
+    const canAccess = (path: string) => allowedQuickPaths === 'ALL' || allowedQuickPaths.includes(path);
 
-          {/* THẺ 2: Mới tiếp nhận */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs hover:border-blue-200 hover:shadow-sm transition group relative overflow-hidden">
-            <div className="flex items-center justify-between relative z-10 mb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Mới / Chờ xử lý
-              </span>
-              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center group-hover:scale-105 transition">
-                <AlertCircle size={20} />
-              </div>
-            </div>
-            <div className="text-3xl md:text-4xl font-black text-blue-700 tracking-tight">
-              {loading ? (
-                <span className="inline-block w-14 h-9 bg-slate-100 animate-pulse rounded-lg" />
-              ) : (
-                stats.openTickets
-              )}
-            </div>
-            <div className="mt-3 flex items-center justify-between text-xs">
-              <span className="text-slate-500">Cần phân công xử lý</span>
-              <span className="font-bold text-blue-700">{newPercent}%</span>
-            </div>
-          </div>
+    const fetchStats = async () => {
+        try {
+            setLoading(true);
+            const [resStats, resReports, resTickets] = await Promise.all([
+                fetch(`${API_BASE}/api/support/dashboard/stats`, { headers: getAuthHeaders() }),
+                fetch(`${API_BASE}/api/staff/reports`, { headers: getAuthHeaders() }).catch(() => null),
+                fetch(`${API_BASE}/api/staff/tickets`, { headers: getAuthHeaders() }).catch(() => null),
+            ]);
+            if (resStats.ok) {
+                const data = await resStats.json();
+                setStats({
+                    totalTickets: data.totalTickets ?? 0,
+                    openTickets: data.openTickets ?? 0,
+                    inProgressTickets: data.inProgressTickets ?? 0,
+                    resolvedTickets: data.resolvedTickets ?? 0,
+                });
+                setLastUpdated(
+                    new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+                );
+            }
+            if (resReports && resReports.ok) {
+                const rep = await resReports.json();
+                setAiResolutionRate(typeof rep.aiResolutionRate === 'number' ? rep.aiResolutionRate : null);
+            } else {
+                setAiResolutionRate(null);
+            }
+            if (resTickets && resTickets.ok) {
+                const tks = await resTickets.json();
+                setTickets(Array.isArray(tks) ? tks : []);
+            }
+        } catch (err) {
+            console.error('Không thể tải thống kê:', err);
+        } finally {
+            setLoading(false);
+        }
+    };
 
-          {/* THẺ 3: Đang xử lý */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs hover:border-blue-200 hover:shadow-sm transition group relative overflow-hidden">
-            <div className="flex items-center justify-between relative z-10 mb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Đang xử lý
-              </span>
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-105 transition">
-                <Clock size={20} />
-              </div>
-            </div>
-            <div className="text-3xl md:text-4xl font-black text-amber-600 tracking-tight">
-              {loading ? (
-                <span className="inline-block w-14 h-9 bg-slate-100 animate-pulse rounded-lg" />
-              ) : (
-                stats.inProgressTickets
-              )}
-            </div>
-            <div className="mt-3 flex items-center justify-between text-xs">
-              <span className="text-slate-500">Chuyên viên đang tư vấn</span>
-              <span className="font-bold text-amber-600">
-                {inProgressPercent}%
-              </span>
-            </div>
-          </div>
+    useEffect(() => {
+        fetchStats();
+    }, []);
 
-          {/* THẺ 4: Đã hoàn tất */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs hover:border-blue-200 hover:shadow-sm transition group relative overflow-hidden">
-            <div className="flex items-center justify-between relative z-10 mb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Đã giải quyết
-              </span>
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition">
-                <CheckCircle2 size={20} />
-              </div>
-            </div>
-            <div className="text-3xl md:text-4xl font-black text-emerald-600 tracking-tight">
-              {loading ? (
-                <span className="inline-block w-14 h-9 bg-slate-100 animate-pulse rounded-lg" />
-              ) : (
-                stats.resolvedTickets
-              )}
-            </div>
-            <div className="mt-3 flex items-center justify-between text-xs">
-              <span className="text-slate-500">Tỷ lệ hoàn thành</span>
-              <span className="font-bold text-emerald-600">
-                {resolvedPercent}%
-              </span>
-            </div>
-          </div>
-        </div>
+    const total = stats.totalTickets || 1;
+    const newPercent = Math.round((stats.openTickets / total) * 100);
+    const inProgressPercent = Math.round((stats.inProgressTickets / total) * 100);
+    const resolvedPercent = Math.round((stats.resolvedTickets / total) * 100);
 
-        {/* HÀNG 2: TIẾN ĐỘ XỬ LÝ & TRUY CẬP NHANH */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* CỘT 1 & 2: PHÂN BỐ VÀ TIẾN ĐỘ XỬ LÝ */}
-          <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 md:p-8 space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base md:text-lg">
-                  Phân bố trạng thái và Tỷ lệ xử lý
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                  Tỷ lệ hoàn thành trên tổng số {stats.totalTickets} yêu cầu đã tiếp nhận
-                </p>
-              </div>
-              <span className="px-3.5 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold">
-                {stats.totalTickets} Ticket
-              </span>
-            </div>
+    const availableChannels = useMemo(
+        () => Array.from(new Set(tickets.map((t) => String(t.channel || 'WEB').toUpperCase()))),
+        [tickets]
+    );
 
-            {/* THANH SEGMENTED TOÀN CẢNH */}
-            <div className="space-y-2.5">
-              <div className="flex justify-between text-xs sm:text-sm font-semibold text-slate-700">
-                <span>Tiến trình giải quyết chung</span>
-                <span className="font-bold text-blue-700">
-                  {resolvedPercent}% hoàn thành
+    const filteredTickets = useMemo(
+        () =>
+            channelFilter === 'ALL'
+                ? tickets
+                : tickets.filter((t) => String(t.channel || '').toUpperCase() === channelFilter),
+        [tickets, channelFilter]
+    );
+
+    const trend = useMemo(() => buildTicketTrend(filteredTickets, rangeDays), [filteredTickets, rangeDays]);
+
+    const channelRanks = useMemo(() => {
+        const grouped = groupCounts(tickets, (t) => String(t.channel || 'WEB').toUpperCase());
+        const denom = Math.max(tickets.length, 1);
+        return grouped.slice(0, 5).map((g, i) => ({
+            id: g.key,
+            label: g.key,
+            tag: i === 0 ? 'Chính' : undefined,
+            value: g.count,
+            delta: `${Math.round((g.count / denom) * 100)}%`,
+            deltaTone: 'neutral' as const,
+            icon: (
+                <span className="w-5 h-5 rounded bg-[#F3F4F6] border border-[#E5E7EB] text-[10px] font-semibold text-[#111827] inline-flex items-center justify-center">
+                    {g.key.slice(0, 2)}
                 </span>
-              </div>
-              <div className="h-3.5 w-full bg-slate-100 rounded-full overflow-hidden flex p-0.5 gap-0.5">
-                <div
-                  className="bg-emerald-500 rounded-l-full transition-all duration-500"
-                  style={{ width: `${Math.max(0, resolvedPercent)}%` }}
-                  title={`Đã giải quyết: ${stats.resolvedTickets}`}
+            ),
+        }));
+    }, [tickets]);
+
+    const intentRanks = useMemo(() => {
+        const grouped = groupCounts(tickets, (t) => String(t.intent || 'CHƯA PHÂN LOẠI').toUpperCase());
+        const denom = Math.max(tickets.length, 1);
+        return grouped.slice(0, 6).map((g) => ({
+            id: g.key,
+            label: g.key,
+            value: g.count,
+            delta: `${Math.round((g.count / denom) * 100)}%`,
+            deltaTone: 'neutral' as const,
+        }));
+    }, [tickets]);
+
+    const quickModules = [
+        { path: '/staff/tickets', label: 'Hộp thư Ticket', desc: 'L01, L02, L07, L14', icon: Ticket },
+        { path: '/staff/chat', label: 'Live Chat CSKH', desc: 'Phiên chat thời gian thực', icon: MessageSquare },
+        { path: '/staff/complaints', label: 'Khiếu nại', desc: 'Phối hợp phòng ban L08', icon: ShieldAlert },
+        { path: '/staff/refunds', label: 'Hoàn tiền', desc: 'Thẩm định & duyệt L09', icon: RotateCcw },
+        { path: '/staff/warranty', label: 'Bảo hành', desc: 'Serial & sửa chữa L10', icon: Shield },
+        { path: '/staff/knowledge', label: 'Kho tri thức RAG', desc: 'Vector Qdrant L04', icon: BookOpen },
+    ].filter((m) => canAccess(m.path));
+
+    return (
+        <ProtectedRoute>
+            <div className="max-w-[1380px] mx-auto px-5 sm:px-8 py-6 sm:py-7 space-y-6">
+                {/* Page Header (Image 1) */}
+                <PageHeader
+                    icon={LayoutDashboard}
+                    title="Tổng quan CSKH"
+                    subtitle={
+                        lastUpdated
+                            ? `Theo dõi tiến độ yêu cầu, lưu lượng đa kênh và hiệu suất AI. Cập nhật lúc ${lastUpdated}.`
+                            : 'Theo dõi tiến độ yêu cầu, lưu lượng đa kênh và hiệu suất AI.'
+                    }
+                    actions={
+                        <>
+                            <button type="button" onClick={fetchStats} disabled={loading} className={wsBtn.secondary}>
+                                <RefreshCw size={14} className={loading ? 'animate-spin text-[#2563EB]' : ''} />
+                                <span>{loading ? 'Đang tải...' : 'Đồng bộ'}</span>
+                            </button>
+                            <Link href="/staff/tickets" className={wsBtn.primary}>
+                                <Ticket size={14} />
+                                <span>Xem hộp thư Ticket</span>
+                            </Link>
+                        </>
+                    }
                 />
-                <div
-                  className="bg-amber-400 transition-all duration-500"
-                  style={{ width: `${Math.max(0, inProgressPercent)}%` }}
-                  title={`Đang xử lý: ${stats.inProgressTickets}`}
+
+                {/* Underline Tabs (Image 1) */}
+                <UnderlineTabs
+                    tabs={[
+                        { id: 'overview', label: 'Tổng quan' },
+                        { id: 'channels', label: 'Kênh & Ý định', badge: availableChannels.length || undefined },
+                        { id: 'modules', label: 'Phân hệ nghiệp vụ', badge: quickModules.length },
+                    ]}
+                    activeTab={activeTab}
+                    onChange={setActiveTab}
                 />
-                <div
-                  className="bg-blue-500 rounded-r-full transition-all duration-500"
-                  style={{ width: `${Math.max(0, newPercent)}%` }}
-                  title={`Chờ xử lý: ${stats.openTickets}`}
-                />
-              </div>
-              <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <span>Đã xử lý ({stats.resolvedTickets})</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                  <span>Đang hỗ trợ ({stats.inProgressTickets})</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-                  <span>Chờ tiếp nhận ({stats.openTickets})</span>
-                </div>
-              </div>
+
+                {/* Filter Bar (Image 1) */}
+                {activeTab === 'overview' && (
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[#6B7280]">
+                            <select
+                                aria-label="Khoảng thời gian"
+                                value={rangeDays}
+                                onChange={(e) => setRangeDays(Number(e.target.value))}
+                                className={wsSelectClass}
+                            >
+                                <option value={7}>7 ngày qua</option>
+                                <option value={14}>14 ngày qua</option>
+                                <option value={30}>30 ngày qua</option>
+                            </select>
+                            <span>so với kỳ trước</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <select
+                                aria-label="Lọc kênh"
+                                value={channelFilter}
+                                onChange={(e) => setChannelFilter(e.target.value)}
+                                className={wsSelectClass}
+                            >
+                                <option value="ALL">Tất cả kênh</option>
+                                {availableChannels.map((ch) => (
+                                    <option key={ch} value={ch}>
+                                        {ch}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === 'overview' && (
+                    <div className="space-y-6">
+                        {/* 4 KPI Strip */}
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                            <KpiMetric
+                                label="Tổng yêu cầu"
+                                value={loading ? '—' : stats.totalTickets}
+                                sublabel="Toàn bộ các kênh hỗ trợ"
+                            />
+                            <KpiMetric
+                                label="Mới / Chờ xử lý"
+                                value={loading ? '—' : stats.openTickets}
+                                delta={`${newPercent}%`}
+                                deltaTone="warning"
+                                sublabel="Cần phân công xử lý"
+                            />
+                            <KpiMetric
+                                label="Đang xử lý"
+                                value={loading ? '—' : stats.inProgressTickets}
+                                delta={`${inProgressPercent}%`}
+                                deltaTone="neutral"
+                                sublabel="Chuyên viên đang trao đổi"
+                            />
+                            <KpiMetric
+                                label="Đã giải quyết"
+                                value={loading ? '—' : stats.resolvedTickets}
+                                delta={`${resolvedPercent}%`}
+                                deltaTone="positive"
+                                sublabel="Hoàn tất & đóng ticket"
+                            />
+                        </div>
+
+                        {/* Signature Image 1 Split Analytics Card */}
+                        <div className="space-y-3">
+                            <SectionHeading
+                                title="Tỷ lệ xử lý & Lưu lượng Ticket"
+                                info="Dữ liệu tổng hợp trực tiếp từ API /api/staff/tickets"
+                                subtitle={`Số lượng ticket tạo mới theo ngày trong ${rangeDays} ngày qua`}
+                                action={
+                                    <Link href="/staff/reports" className={wsBtn.secondary}>
+                                        <span>Báo cáo L12</span>
+                                        <ArrowUpRight size={13} />
+                                    </Link>
+                                }
+                            />
+                            <SplitAnalyticsCard
+                                left={
+                                    <div className="space-y-4">
+                                        <div>
+                                            <div className="text-[12px] font-medium text-[#6B7280]">
+                                                Ticket phát sinh ({rangeDays} ngày)
+                                            </div>
+                                            <div className="mt-1 flex items-baseline gap-2">
+                                                <span className="text-[28px] font-semibold text-[#111827] tracking-[-0.025em] tabular-nums leading-none">
+                                                    {trend.currentTotal}
+                                                </span>
+                                                {trend.deltaPct !== null && (
+                                                    <span
+                                                        className={`text-[13px] font-medium tabular-nums ${
+                                                            trend.deltaPct > 0
+                                                                ? 'text-[#059669]'
+                                                                : trend.deltaPct < 0
+                                                                    ? 'text-[#DC2626]'
+                                                                    : 'text-[#6B7280]'
+                                                        }`}
+                                                    >
+                                                        {trend.deltaPct > 0 ? '+' : ''}
+                                                        {trend.deltaPct}%
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <TrendChart
+                                            data={trend.points}
+                                            primaryLabel="Kỳ hiện tại"
+                                            secondaryLabel="Kỳ trước"
+                                            height={200}
+                                        />
+                                    </div>
+                                }
+                                right={
+                                    <div className="space-y-3 flex-1 flex flex-col">
+                                        <div>
+                                            <div className="text-[12px] font-medium text-[#6B7280]">
+                                                Phân bố theo kênh
+                                            </div>
+                                            <div className="mt-1 flex items-baseline gap-2">
+                                                <span className="text-[28px] font-semibold text-[#111827] tracking-[-0.025em] tabular-nums leading-none">
+                                                    {resolvedPercent}%
+                                                </span>
+                                                <span className="text-[12.5px] text-[#6B7280]">đã giải quyết</span>
+                                            </div>
+                                        </div>
+                                        <RankList
+                                            headerLeft="Kênh tiếp nhận"
+                                            headerRight="Ticket"
+                                            items={channelRanks}
+                                            emptyText="Chưa có ticket để xếp hạng kênh."
+                                            footerAction={
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setActiveTab('channels')}
+                                                    className={wsBtn.secondary}
+                                                >
+                                                    Mở rộng
+                                                </button>
+                                            }
+                                        />
+                                    </div>
+                                }
+                            />
+                        </div>
+
+                        {/* Status Distribution + AI Summary Row */}
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                            <div className="lg:col-span-8 bg-white border border-[#E5E7EB] rounded-xl p-5 sm:p-6 space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <h3 className="text-[15px] font-semibold text-[#111827]">
+                                            Tiến độ giải quyết chung
+                                        </h3>
+                                        <p className="text-[12.5px] text-[#6B7280] mt-0.5">
+                                            Tỷ trọng trên {stats.totalTickets} yêu cầu đã tiếp nhận
+                                        </p>
+                                    </div>
+                                    <span className="text-[12.5px] font-semibold text-[#111827] tabular-nums">
+                                        {resolvedPercent}% hoàn thành
+                                    </span>
+                                </div>
+                                <div className="h-2.5 w-full bg-[#F3F4F6] rounded-full overflow-hidden flex gap-0.5">
+                                    <div
+                                        className="bg-[#10B981] transition-all duration-500"
+                                        style={{ width: `${Math.max(0, resolvedPercent)}%` }}
+                                        title={`Đã giải quyết: ${stats.resolvedTickets}`}
+                                    />
+                                    <div
+                                        className="bg-[#F59E0B] transition-all duration-500"
+                                        style={{ width: `${Math.max(0, inProgressPercent)}%` }}
+                                        title={`Đang xử lý: ${stats.inProgressTickets}`}
+                                    />
+                                    <div
+                                        className="bg-[#2563EB] transition-all duration-500"
+                                        style={{ width: `${Math.max(0, newPercent)}%` }}
+                                        title={`Chờ xử lý: ${stats.openTickets}`}
+                                    />
+                                </div>
+                                <div className="grid grid-cols-3 gap-3 pt-1 text-[12.5px]">
+                                    <div className="flex items-center gap-2">
+                                        <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
+                                        <span className="text-[#4B5563]">Đã xử lý</span>
+                                        <span className="font-semibold text-[#111827] tabular-nums ml-auto">
+                                            {stats.resolvedTickets}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0" />
+                                        <span className="text-[#4B5563]">Đang xử lý</span>
+                                        <span className="font-semibold text-[#111827] tabular-nums ml-auto">
+                                            {stats.inProgressTickets}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="w-2 h-2 rounded-full bg-[#2563EB] shrink-0" />
+                                        <span className="text-[#4B5563]">Chờ tiếp nhận</span>
+                                        <span className="font-semibold text-[#111827] tabular-nums ml-auto">
+                                            {stats.openTickets}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="lg:col-span-4 bg-white border border-[#E5E7EB] rounded-xl p-5 sm:p-6 flex flex-col justify-between gap-4">
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#111827]">
+                                            <Bot size={15} className="text-[#2563EB]" />
+                                            Tỷ lệ AI tự xử lý
+                                        </span>
+                                        <span className="px-2 py-0.5 rounded bg-[#F3F4F6] text-[11px] font-medium text-[#4B5563]">
+                                            L02 • L04
+                                        </span>
+                                    </div>
+                                    <div className="text-[28px] font-semibold text-[#111827] tabular-nums tracking-[-0.02em]">
+                                        {aiResolutionRate !== null ? `${aiResolutionRate}%` : '—'}
+                                    </div>
+                                    <p className="text-[12.5px] text-[#6B7280] leading-relaxed">
+                                        Tự động phân loại ý định, điều phối phòng ban và phản hồi FAQ qua kho tri thức RAG.
+                                    </p>
+                                </div>
+                                {canAccess('/staff/knowledge') && (
+                                    <Link
+                                        href="/staff/knowledge"
+                                        className="inline-flex items-center justify-between text-[13px] font-medium text-[#2563EB] hover:text-[#1D4ED8] pt-3 border-t border-[#F3F4F6]"
+                                    >
+                                        <span>Quản lý kho tri thức RAG</span>
+                                        <ChevronRight size={14} />
+                                    </Link>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === 'channels' && (
+                    <SplitAnalyticsCard
+                        left={
+                            <div className="space-y-3">
+                                <h3 className="text-[15px] font-semibold text-[#111827]">Xếp hạng kênh tiếp nhận</h3>
+                                <RankList
+                                    headerLeft="Kênh"
+                                    headerRight="Số lượng"
+                                    items={channelRanks}
+                                    emptyText="Chưa có dữ liệu kênh."
+                                />
+                            </div>
+                        }
+                        right={
+                            <div className="space-y-3">
+                                <h3 className="text-[15px] font-semibold text-[#111827]">Phân loại ý định (L02)</h3>
+                                <RankList
+                                    headerLeft="Ý định"
+                                    headerRight="Số lượng"
+                                    items={intentRanks}
+                                    emptyText="Chưa có dữ liệu ý định."
+                                />
+                            </div>
+                        }
+                    />
+                )}
+
+                {activeTab === 'modules' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                        {quickModules.map((m) => {
+                            const Icon = m.icon;
+                            return (
+                                <Link
+                                    key={m.path}
+                                    href={m.path}
+                                    className="bg-white border border-[#E5E7EB] hover:border-[#D1D5DB] hover:bg-[#FCFCFD] rounded-xl p-4 flex items-center justify-between gap-3 transition-colors group"
+                                >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="w-9 h-9 rounded-lg bg-[#F3F4F6] text-[#111827] flex items-center justify-center shrink-0">
+                                            <Icon size={17} />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <div className="text-[13.5px] font-semibold text-[#111827] truncate">
+                                                {m.label}
+                                            </div>
+                                            <div className="text-[12px] text-[#6B7280] truncate">{m.desc}</div>
+                                        </div>
+                                    </div>
+                                    <ChevronRight size={15} className="text-[#9CA3AF] group-hover:text-[#111827] shrink-0" />
+                                </Link>
+                            );
+                        })}
+                    </div>
+                )}
             </div>
-
-            {/* CÁC THANH CHI TIẾT */}
-            <div className="space-y-3.5 pt-2">
-              {/* NEW */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-                    <span className="font-bold text-slate-800">
-                      Mới tiếp nhận (Chờ điều phối L14)
-                    </span>
-                  </div>
-                  <span className="font-extrabold text-blue-700">
-                    {stats.openTickets} ({newPercent}%)
-                  </span>
-                </div>
-                <div className="w-full bg-slate-200/70 rounded-full h-2">
-                  <div
-                    className="bg-blue-600 h-2 rounded-full transition-all duration-500"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, newPercent))}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* IN PROGRESS */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                    <span className="font-bold text-slate-800">
-                      Đang trao đổi & xử lý
-                    </span>
-                  </div>
-                  <span className="font-extrabold text-amber-600">
-                    {stats.inProgressTickets} ({inProgressPercent}%)
-                  </span>
-                </div>
-                <div className="w-full bg-slate-200/70 rounded-full h-2">
-                  <div
-                    className="bg-amber-500 h-2 rounded-full transition-all duration-500"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, inProgressPercent))}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* RESOLVED */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
-                    <span className="font-bold text-slate-800">
-                      Đã giải quyết hoàn tất (L13 / Đóng ticket)
-                    </span>
-                  </div>
-                  <span className="font-extrabold text-emerald-600">
-                    {stats.resolvedTickets} ({resolvedPercent}%)
-                  </span>
-                </div>
-                <div className="w-full bg-slate-200/70 rounded-full h-2">
-                  <div
-                    className="bg-emerald-600 h-2 rounded-full transition-all duration-500"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, resolvedPercent))}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* CỘT 3: TRUY CẬP NHANH VÀ HỆ THỐNG */}
-          <div className="space-y-6">
-            {/* TRUY CẬP NHANH */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h3 className="font-bold text-slate-900 text-sm md:text-base">
-                  Phân hệ Nghiệp vụ Chính
-                </h3>
-                <span className="text-[11px] text-blue-600 font-semibold">Theo quyền tài khoản</span>
-              </div>
-
-              <div className="space-y-2.5">
-                {canAccess("/staff/complaints") && (
-                  <Link
-                    href="/staff/complaints"
-                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                        <ShieldAlert size={18} />
-                      </div>
-                      <div>
-                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
-                          Xử lý Khiếu nại (L08)
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          Phối hợp phòng ban & đánh thức n8n
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
-                  </Link>
-                )}
-
-                {canAccess("/staff/refunds") && (
-                  <Link
-                    href="/staff/refunds"
-                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                        <RotateCcw size={18} />
-                      </div>
-                      <div>
-                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
-                          Phê duyệt Hoàn tiền (L09)
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          Thẩm định & kích hoạt cổng chi trả
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
-                  </Link>
-                )}
-
-                {canAccess("/staff/warranty") && (
-                  <Link
-                    href="/staff/warranty"
-                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                        <Shield size={18} />
-                      </div>
-                      <div>
-                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
-                          Tiếp nhận Bảo hành (L10)
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          Tra cứu serial & cập nhật tiến độ sửa
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
-                  </Link>
-                )}
-
-                {canAccess("/staff/chat") && (
-                  <Link
-                    href="/staff/chat"
-                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                        <MessageSquare size={18} />
-                      </div>
-                      <div>
-                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
-                          Live Chat CSKH
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          Tư vấn trực tiếp theo phiên
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
-                  </Link>
-                )}
-
-                {canAccess("/staff/knowledge") && (
-                  <Link
-                    href="/staff/knowledge"
-                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                        <BookOpen size={18} />
-                      </div>
-                      <div>
-                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
-                          Kho Tri Thức AI RAG (L04)
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          Cơ sở dữ liệu Vector Qdrant
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
-                  </Link>
-                )}
-
-                {canAccess("/staff/tickets") && (
-                  <Link
-                    href="/staff/tickets"
-                    className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/50 transition-colors group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                        <Ticket size={18} />
-                      </div>
-                      <div>
-                        <div className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-blue-700">
-                          Hộp thư Ticket (L01, L02)
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          Theo dõi và xử lý yêu cầu được giao
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight size={15} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
-                  </Link>
-                )}
-              </div>
-            </div>
-
-            {/* TRẠNG THÁI HỆ THỐNG / AI BOT */}
-            <div className="bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-950 rounded-2xl p-6 text-white shadow-md space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-white/10 text-white flex items-center justify-center">
-                    <Bot size={18} />
-                  </div>
-                  <span className="font-bold text-xs uppercase tracking-wider text-blue-100">
-                    Trợ lý AI & Điều phối n8n
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-white/10 text-blue-100 border border-white/20">
-                  {aiResolutionRate !== null ? "Đã đồng bộ" : "Chưa có số liệu"}
-                </span>
-              </div>
-
-              <p className="text-xs text-blue-100/90 leading-relaxed">
-                Tự động phân loại ý định (L02), điều phối phòng ban (L14), giám sát SLA (L07) và phản hồi tự động cho các thắc mắc thường gặp.
-              </p>
-
-              <div className="pt-3 border-t border-blue-700/60 flex items-center justify-between text-xs text-blue-200">
-                <span>
-                  Tỷ lệ AI tự giải quyết:{" "}
-                  <strong className="text-white font-bold">
-                    {aiResolutionRate !== null ? `${aiResolutionRate}%` : "—"}
-                  </strong>
-                </span>
-                {canAccess("/staff/knowledge") && (
-                  <Link
-                    href="/staff/knowledge"
-                    className="text-white hover:underline inline-flex items-center gap-1 font-semibold transition"
-                  >
-                    Cấu hình RAG <ArrowUpRight size={14} />
-                  </Link>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </ProtectedRoute>
-  );
+        </ProtectedRoute>
+    );
 }

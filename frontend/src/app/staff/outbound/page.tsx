@@ -1,22 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { API_BASE, getAuthHeaders } from '@/utils/api';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import {
-    Send,
-    RefreshCw,
-    Clock,
-    CheckCircle2,
-    AlertCircle,
-    XCircle,
-    ExternalLink,
-    RotateCw,
-    MessageSquare,
-    Mail,
-    Globe,
-    Smartphone
-} from 'lucide-react';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
+import { Send, RefreshCw, ExternalLink, RotateCw } from 'lucide-react';
+import { PageHeader, UnderlineTabs, KpiMetric, StatusBadge, wsBtn } from '@/components/workspace/ui';
+import { DataTableCard, wsTable, exportRowsToCsv } from '@/components/workspace/DataTableCard';
 
 interface OutboundMessage {
     id: number;
@@ -40,6 +29,9 @@ export default function OutboundMonitorPage() {
     const [refreshing, setRefreshing] = useState(false);
     const [retryingId, setRetryingId] = useState<number | null>(null);
     const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'FAILED' | 'SENT'>('ALL');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [page, setPage] = useState(1);
+    const pageSize = 15;
     const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
     const fetchMessages = useCallback(async (isManual = false) => {
@@ -72,14 +64,12 @@ export default function OutboundMonitorPage() {
                 method: 'POST',
                 headers: getAuthHeaders(true),
             });
-            if (res.ok) {
-                await fetchMessages(true);
-            } else {
+            if (res.ok) await fetchMessages(true);
+            else {
                 const err = await res.json().catch(() => null);
                 alert(err?.error || 'Không thể gửi lại tin nhắn.');
             }
-        } catch (err) {
-            console.error('Lỗi thử lại gửi tin:', err);
+        } catch {
             alert('Lỗi kết nối khi thử lại gửi tin nhắn.');
         } finally {
             setRetryingId(null);
@@ -87,287 +77,183 @@ export default function OutboundMonitorPage() {
     };
 
     const stats = {
-        pending: messages.filter(m => m.deliveryStatus === 'PENDING').length,
-        sent: messages.filter(m => m.deliveryStatus === 'SENT').length,
-        failed: messages.filter(m => m.deliveryStatus === 'FAILED').length,
-        cancelled: messages.filter(m => m.deliveryStatus === 'CANCELLED').length,
+        pending: messages.filter((m) => m.deliveryStatus === 'PENDING').length,
+        sent: messages.filter((m) => m.deliveryStatus === 'SENT').length,
+        failed: messages.filter((m) => m.deliveryStatus === 'FAILED').length,
+        cancelled: messages.filter((m) => m.deliveryStatus === 'CANCELLED').length,
     };
 
-    const filteredMessages = messages.filter(m => {
-        if (filter === 'ALL') return true;
-        return m.deliveryStatus === filter;
-    });
+    const filteredMessages = useMemo(() => {
+        return messages.filter((m) => {
+            if (filter !== 'ALL' && m.deliveryStatus !== filter) return false;
+            if (!searchQuery.trim()) return true;
+            const q = searchQuery.toLowerCase();
+            return (
+                String(m.ticketCode || m.ticketId || '').toLowerCase().includes(q) ||
+                String(m.customerName || '').toLowerCase().includes(q) ||
+                String(m.content || '').toLowerCase().includes(q) ||
+                String(m.channel || '').toLowerCase().includes(q)
+            );
+        });
+    }, [messages, filter, searchQuery]);
 
-    const getChannelBadge = (channel: string) => {
-        const ch = (channel || '').toUpperCase();
-        if (ch === 'TELEGRAM') {
-            return (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200/80 text-xs font-medium">
-                    <Send size={12} /> Telegram
-                </span>
-            );
-        }
-        if (ch === 'EMAIL') {
-            return (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-medium">
-                    <Mail size={12} /> Email
-                </span>
-            );
-        }
-        if (ch === 'ZALO' || ch === 'MESSENGER') {
-            return (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-medium">
-                    <MessageSquare size={12} /> {ch}
-                </span>
-            );
-        }
-        if (ch === 'LIVECHAT' || ch === 'WEB') {
-            return (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-xs font-medium">
-                    <Globe size={12} /> {ch}
-                </span>
-            );
-        }
-        return (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium">
-                <Smartphone size={12} /> {ch || 'KHÁC'}
-            </span>
+    const paged = filteredMessages.slice((page - 1) * pageSize, page * pageSize);
+
+    const getStatusBadge = (status: string) => {
+        if (status === 'PENDING') return <StatusBadge dot tone="warning">PENDING</StatusBadge>;
+        if (status === 'SENT') return <StatusBadge dot tone="success">SENT</StatusBadge>;
+        if (status === 'FAILED') return <StatusBadge dot tone="danger">FAILED</StatusBadge>;
+        return <StatusBadge tone="neutral">CANCELLED</StatusBadge>;
+    };
+
+    const handleExport = () => {
+        exportRowsToCsv(
+            'lotuscare-outbound.csv',
+            ['ID', 'Ticket', 'Kênh', 'Nội dung', 'Trạng thái', 'Số lần thử', 'Thời gian'],
+            filteredMessages.map((m) => [
+                m.id,
+                m.ticketCode || m.ticketId,
+                m.channel,
+                m.content,
+                m.deliveryStatus,
+                m.deliveryAttempts ?? 0,
+                m.createdAt ? new Date(m.createdAt).toLocaleString('vi-VN') : '',
+            ])
         );
     };
 
-    const getStatusBadge = (status: string) => {
-        switch (status) {
-            case 'PENDING':
-                return (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold">
-                        <Clock size={12} /> PENDING
-                    </span>
-                );
-            case 'SENT':
-                return (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
-                        <CheckCircle2 size={12} /> SENT
-                    </span>
-                );
-            case 'FAILED':
-                return (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold">
-                        <AlertCircle size={12} /> FAILED
-                    </span>
-                );
-            default:
-                return (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold">
-                        <XCircle size={12} /> CANCELLED
-                    </span>
-                );
-        }
-    };
-
     return (
-        <div className="p-6 max-w-7xl mx-auto space-y-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2.5">
-                        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                            Cổng Gửi Tin Đa Kênh (L15)
-                        </h1>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            Live
-                        </span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-1">
-                        Giám sát hàng đợi giao tin phản hồi từ CSKH/AI qua Telegram, Email, Zalo, Messenger & Livechat
-                        {lastUpdated && ` • Cập nhật lúc ${lastUpdated.toLocaleTimeString('vi-VN')}`}
-                    </p>
-                </div>
+        <div className="max-w-[1380px] mx-auto px-5 sm:px-8 py-6 sm:py-7 space-y-6">
+            <PageHeader
+                icon={Send}
+                title="Giám sát gửi tin đa kênh"
+                meta={<StatusBadge dot tone="success">Live</StatusBadge>}
+                subtitle={`Hàng đợi giao tin phản hồi qua Telegram, Email, Zalo, Messenger & Livechat (L15)${lastUpdated ? ` • Cập nhật ${lastUpdated.toLocaleTimeString('vi-VN')}` : ''}`}
+                actions={
+                    <button type="button" onClick={() => fetchMessages(true)} disabled={refreshing} className={wsBtn.primary}>
+                        <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+                        <span>Làm mới</span>
+                    </button>
+                }
+            />
 
-                <button
-                    onClick={() => fetchMessages(true)}
-                    disabled={refreshing}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
-                >
-                    <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
-                    Làm mới
-                </button>
+            <UnderlineTabs
+                tabs={[
+                    { id: 'ALL', label: 'Tất cả', badge: messages.length },
+                    { id: 'PENDING', label: 'Đang chờ', badge: stats.pending },
+                    { id: 'FAILED', label: 'Thất bại', badge: stats.failed, badgeTone: stats.failed > 0 ? 'blue' : 'neutral' },
+                    { id: 'SENT', label: 'Đã gửi', badge: stats.sent },
+                ]}
+                activeTab={filter}
+                onChange={(t) => {
+                    setFilter(t);
+                    setPage(1);
+                }}
+            />
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <KpiMetric label="Đang chờ gửi" value={stats.pending} deltaTone="warning" />
+                <KpiMetric label="Đã gửi thành công" value={stats.sent} deltaTone="positive" />
+                <KpiMetric label="Gửi thất bại" value={stats.failed} deltaTone="negative" />
+                <KpiMetric label="Đã hủy" value={stats.cancelled} />
             </div>
 
-            {/* Stats Row */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-slate-500">Đang chờ gửi</span>
-                        <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                            <Clock size={16} />
-                        </div>
+            <DataTableCard
+                searchValue={searchQuery}
+                onSearchChange={(v) => {
+                    setSearchQuery(v);
+                    setPage(1);
+                }}
+                searchPlaceholder="Tìm ticket, khách hàng, kênh, nội dung..."
+                onExport={handleExport}
+                onRefresh={() => fetchMessages(true)}
+                refreshing={refreshing}
+                loading={loading}
+                totalCount={filteredMessages.length}
+                page={page}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                unitLabel="tin nhắn"
+                summaryLabel="Lỗi cần thử lại"
+                summaryValue={stats.failed}
+                emptyState={
+                    <div className="py-16 text-center space-y-1.5">
+                        <Send size={26} className="mx-auto text-[#D1D5DB]" />
+                        <p className="text-[14px] font-medium text-[#111827]">Không có tin nhắn nào</p>
                     </div>
-                    <p className="text-2xl font-bold text-slate-900 mt-2">{stats.pending}</p>
-                </div>
-
-                <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-slate-500">Đã gửi thành công</span>
-                        <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                            <CheckCircle2 size={16} />
-                        </div>
-                    </div>
-                    <p className="text-2xl font-bold text-slate-900 mt-2">{stats.sent}</p>
-                </div>
-
-                <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-slate-500">Gửi thất bại</span>
-                        <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-                            <AlertCircle size={16} />
-                        </div>
-                    </div>
-                    <p className="text-2xl font-bold text-slate-900 mt-2">{stats.failed}</p>
-                </div>
-
-                <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-slate-500">Đã hủy</span>
-                        <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
-                            <XCircle size={16} />
-                        </div>
-                    </div>
-                    <p className="text-2xl font-bold text-slate-900 mt-2">{stats.cancelled}</p>
-                </div>
-            </div>
-
-            {/* Filter Tabs & Table */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-2xs overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
-                    <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
-                        {(['ALL', 'PENDING', 'FAILED', 'SENT'] as const).map(tab => (
-                            <button
-                                key={tab}
-                                onClick={() => setFilter(tab)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                                    filter === tab
-                                        ? 'bg-white text-blue-600 shadow-xs'
-                                        : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                            >
-                                {tab === 'ALL' ? 'Tất cả' : tab}
-                            </button>
+                }
+            >
+                <table className={wsTable.table}>
+                    <thead>
+                        <tr className={wsTable.theadRow}>
+                            <th className={wsTable.th}>ID</th>
+                            <th className={wsTable.th}>Ticket</th>
+                            <th className={wsTable.th}>Kênh</th>
+                            <th className={wsTable.th}>Nội dung</th>
+                            <th className={wsTable.th}>Trạng thái</th>
+                            <th className={wsTable.thCenter}>Thử lại</th>
+                            <th className={wsTable.th}>Thời gian</th>
+                            <th className={wsTable.thRight}>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody className={wsTable.tbody}>
+                        {paged.map((msg) => (
+                            <tr key={msg.id} className={wsTable.tr}>
+                                <td className={`${wsTable.td} font-mono text-[#6B7280]`}>#{msg.id}</td>
+                                <td className={wsTable.td}>
+                                    <Link href={`/staff/tickets/${msg.ticketId}`} className="font-semibold text-[#111827] hover:text-[#2563EB]">
+                                        {msg.ticketCode || `#${msg.ticketId}`}
+                                    </Link>
+                                    {msg.customerName && (
+                                        <div className="text-[11.5px] text-[#6B7280]">{msg.customerName}</div>
+                                    )}
+                                </td>
+                                <td className={wsTable.td}>
+                                    <StatusBadge tone="neutral">{msg.channel || 'KHÁC'}</StatusBadge>
+                                </td>
+                                <td className={`${wsTable.td} max-w-[260px]`}>
+                                    <div className="truncate text-[#374151]" title={msg.content}>
+                                        {msg.content || '—'}
+                                    </div>
+                                    {msg.deliveryError && (
+                                        <div className="text-[11.5px] text-[#DC2626] truncate" title={msg.deliveryError}>
+                                            Lỗi: {msg.deliveryError}
+                                        </div>
+                                    )}
+                                </td>
+                                <td className={wsTable.td}>{getStatusBadge(msg.deliveryStatus)}</td>
+                                <td className={`${wsTable.tdCenter} tabular-nums text-[#4B5563]`}>
+                                    {msg.deliveryAttempts ?? 0}/3
+                                </td>
+                                <td className={`${wsTable.td} text-[#6B7280] whitespace-nowrap tabular-nums`}>
+                                    {msg.createdAt ? new Date(msg.createdAt).toLocaleString('vi-VN') : '—'}
+                                </td>
+                                <td className={`${wsTable.tdRight} whitespace-nowrap`}>
+                                    <div className="inline-flex items-center gap-1.5">
+                                        {msg.deliveryStatus !== 'SENT' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRetry(msg)}
+                                                disabled={retryingId === msg.id}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-[12px] font-medium disabled:opacity-50 cursor-pointer"
+                                            >
+                                                <RotateCw size={11} className={retryingId === msg.id ? 'animate-spin' : ''} />
+                                                Thử lại
+                                            </button>
+                                        )}
+                                        <Link
+                                            href={`/staff/tickets/${msg.ticketId}`}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-[#374151] text-[12px] font-medium"
+                                        >
+                                            Ticket <ExternalLink size={11} />
+                                        </Link>
+                                    </div>
+                                </td>
+                            </tr>
                         ))}
-                    </div>
-                    <span className="text-xs text-slate-500">
-                        Hiển thị {filteredMessages.length} tin nhắn
-                    </span>
-                </div>
-
-                {loading ? (
-                    <div className="p-12 text-center text-xs text-slate-500">
-                        Đang tải dữ liệu hàng đợi...
-                    </div>
-                ) : filteredMessages.length === 0 ? (
-                    <div className="p-12 text-center">
-                        <Send size={28} className="mx-auto text-slate-300 mb-2" />
-                        <p className="text-sm font-medium text-slate-600">Không có tin nhắn nào</p>
-                        <p className="text-xs text-slate-400 mt-1">
-                            Hàng đợi gửi tin hiện đang trống hoặc không khớp bộ lọc.
-                        </p>
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                            <thead>
-                                <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                                    <th className="py-3 px-4">ID</th>
-                                    <th className="py-3 px-4">Ticket</th>
-                                    <th className="py-3 px-4">Kênh</th>
-                                    <th className="py-3 px-4">Nội dung</th>
-                                    <th className="py-3 px-4">Trạng thái</th>
-                                    <th className="py-3 px-4 text-center">Số lần thử</th>
-                                    <th className="py-3 px-4">Thời gian</th>
-                                    <th className="py-3 px-4 text-right">Hành động</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 text-xs">
-                                {filteredMessages.map(msg => {
-                                    const truncatedContent =
-                                        msg.content && msg.content.length > 60
-                                            ? msg.content.slice(0, 60) + '...'
-                                            : msg.content || '—';
-
-                                    return (
-                                        <tr key={msg.id} className="hover:bg-slate-50/80 transition-colors">
-                                            <td className="py-3.5 px-4 font-mono text-slate-500">
-                                                #{msg.id}
-                                            </td>
-                                            <td className="py-3.5 px-4">
-                                                <Link
-                                                    href={`/staff/tickets/${msg.ticketId}`}
-                                                    className="font-semibold text-blue-600 hover:underline"
-                                                >
-                                                    {msg.ticketCode || `#${msg.ticketId}`}
-                                                </Link>
-                                                {msg.customerName && (
-                                                    <div className="text-[11px] text-slate-400 mt-0.5">
-                                                        {msg.customerName}
-                                                    </div>
-                                                )}
-                                            </td>
-                                            <td className="py-3.5 px-4">
-                                                {getChannelBadge(msg.channel)}
-                                            </td>
-                                            <td className="py-3.5 px-4 max-w-xs">
-                                                <p className="text-slate-700 truncate" title={msg.content}>
-                                                    {truncatedContent}
-                                                </p>
-                                                {msg.deliveryError && (
-                                                    <p className="text-[11px] text-rose-500 mt-0.5 truncate" title={msg.deliveryError}>
-                                                        Lỗi: {msg.deliveryError}
-                                                    </p>
-                                                )}
-                                            </td>
-                                            <td className="py-3.5 px-4">
-                                                {getStatusBadge(msg.deliveryStatus)}
-                                            </td>
-                                            <td className="py-3.5 px-4 text-center font-medium text-slate-700">
-                                                {msg.deliveryAttempts ?? 0} / 3
-                                            </td>
-                                            <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">
-                                                {msg.createdAt
-                                                    ? new Date(msg.createdAt).toLocaleString('vi-VN')
-                                                    : '—'}
-                                            </td>
-                                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                                                <div className="inline-flex items-center gap-2">
-                                                    {msg.deliveryStatus !== 'SENT' && (
-                                                        <button
-                                                            onClick={() => handleRetry(msg)}
-                                                            disabled={retryingId === msg.id}
-                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium transition-colors disabled:opacity-50 cursor-pointer"
-                                                        >
-                                                            <RotateCw
-                                                                size={12}
-                                                                className={retryingId === msg.id ? 'animate-spin' : ''}
-                                                            />
-                                                            Thử lại
-                                                        </button>
-                                                    )}
-                                                    <Link
-                                                        href={`/staff/tickets/${msg.ticketId}`}
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-colors"
-                                                    >
-                                                        Xem Ticket
-                                                        <ExternalLink size={12} />
-                                                    </Link>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </div>
+                    </tbody>
+                </table>
+            </DataTableCard>
         </div>
     );
 }

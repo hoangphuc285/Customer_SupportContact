@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import { API_BASE, getAuthHeaders } from '@/utils/api';
 import { 
     Bell, 
@@ -122,14 +123,14 @@ export default function UserNotificationsPage() {
                     setUser(updated);
                 }
                 showToast(nextState 
-                    ? '🔕 Đã tắt nhận thông báo chủ động. Bạn sẽ không nhận tin nhắn tự động nữa.' 
-                    : '🔔 Đã bật nhận thông báo chủ động về đơn hàng, bảo hành & hoàn tiền.');
+                    ? 'Đã tắt nhận thông báo chủ động. Bạn sẽ không nhận tin nhắn tự động nữa.' 
+                    : 'Đã bật nhận thông báo chủ động về đơn hàng, bảo hành & hoàn tiền.');
             } else {
-                showToast('❌ Không thể cập nhật tùy chọn thông báo. Vui lòng thử lại!');
+                showToast('Không thể cập nhật tùy chọn thông báo. Vui lòng thử lại!');
             }
         } catch (e) {
             console.error(e);
-            showToast('❌ Lỗi kết nối máy chủ.');
+            showToast('Lỗi kết nối máy chủ.');
         } finally {
             setUpdatingOptOut(false);
         }
@@ -144,7 +145,7 @@ export default function UserNotificationsPage() {
             });
             if (res.ok) {
                 setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
-                showToast('✅ Đã đánh dấu thông báo là đã đọc');
+                showToast('Đã đánh dấu thông báo là đã đọc');
             }
         } catch (e) {
             console.error(e);
@@ -177,9 +178,9 @@ export default function UserNotificationsPage() {
             case 'WARRANTY_STATUS':
                 return {
                     label: 'Tiến độ bảo hành',
-                    color: 'bg-blue-50 text-blue-700 border-blue-200',
+                    color: 'bg-[#F4F3FF] text-[#4C30DC] border-[#DDD6FE]',
                     icon: ShieldCheck,
-                    iconBg: 'bg-blue-500/10 text-blue-600'
+                    iconBg: 'bg-[#F4F3FF]0/10 text-[#5B3DF5]'
                 };
             case 'REFUND_RESULT':
                 return {
@@ -191,9 +192,9 @@ export default function UserNotificationsPage() {
             default:
                 return {
                     label: 'Thông báo',
-                    color: 'bg-slate-50 text-slate-700 border-slate-200',
+                    color: 'bg-[#FCFCFD] text-slate-700 border-[#EAECEF]',
                     icon: Bell,
-                    iconBg: 'bg-slate-500/10 text-slate-600'
+                    iconBg: 'bg-[#FCFCFD]0/10 text-[#5C606C]'
                 };
         }
     };
@@ -207,58 +208,50 @@ export default function UserNotificationsPage() {
     const unreadCount = notifications.filter(n => !n.isRead).length;
 
     return (
-        <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
-            
+        <div className="pb-14">
             {/* TOAST THÔNG BÁO TỨC THÌ */}
             {toastMessage && (
-                <div className="fixed top-24 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl border border-slate-700 text-sm font-medium animate-in fade-in slide-in-from-top-4 flex items-center gap-2">
-                    <Sparkles size={16} className="text-amber-400 shrink-0" />
+                <div className="fixed top-20 right-6 z-50 bg-[#0F1115] text-white px-4 py-2.5 rounded-xl shadow-[0_20px_50px_-24px_rgba(15,17,21,0.14)] border border-white/10 text-[13px] font-medium flex items-center gap-2">
+                    <Sparkles size={15} className="text-[#A78BFA] shrink-0" />
                     <span>{toastMessage}</span>
                 </div>
             )}
 
-            {/* HEADER TIÊU ĐỀ TRANG */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
-                <div>
-                    <div className="flex items-center gap-2.5">
-                        <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
-                            <Bell size={20} />
-                        </div>
-                        <div>
-                            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                                Thông Báo Của Tôi
-                            </h1>
-                            <p className="text-xs text-slate-500 font-medium">
-                                Theo dõi thông báo chủ động về tiến độ đơn hàng, bảo hành & kết quả hoàn tiền
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                    <button
-                        onClick={() => { setRefreshing(true); fetchNotifications(); }}
-                        disabled={refreshing}
-                        className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
-                    >
-                        <RefreshCw size={14} className={refreshing ? 'animate-spin text-blue-600' : 'text-slate-500'} />
-                        <span>Làm mới</span>
-                    </button>
-
-                    {unreadCount > 0 && (
+            <EditorialPageHeader
+                crumb="Thông báo"
+                badge="Cập nhật chủ động"
+                badgeIcon={Bell}
+                title="Thông báo"
+                accentTitle="của tôi."
+                description="Theo dõi cập nhật tự động về tiến độ đơn hàng, bảo hành và kết quả hoàn tiền."
+                actions={
+                    <>
                         <button
-                            onClick={handleMarkAllAsRead}
-                            className="px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-700 text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+                            onClick={() => { setRefreshing(true); fetchNotifications(); }}
+                            disabled={refreshing}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F6F7F9] text-[#0F1115] text-[13px] font-medium transition-colors cursor-pointer"
                         >
-                            <Check size={14} />
-                            <span>Đọc tất cả ({unreadCount})</span>
+                            <RefreshCw size={14} className={refreshing ? 'animate-spin text-[#5B3DF5]' : 'text-[#6B707B]'} />
+                            <span>Làm mới</span>
                         </button>
-                    )}
-                </div>
-            </div>
+
+                        {unreadCount > 0 && (
+                            <button
+                                onClick={handleMarkAllAsRead}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                            >
+                                <Check size={14} />
+                                <span>Đọc tất cả ({unreadCount})</span>
+                            </button>
+                        )}
+                    </>
+                }
+            />
+
+            <div className="px-6 sm:px-10 lg:px-14 pt-8 space-y-6">
 
             {/* CARD CÀI ĐẶT BẬT/TẮT NHẬN THÔNG BÁO CHỦ ĐỘNG (PROACTIVE PREFERENCES) */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-slate-50 border border-blue-100 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-slate-50 border border-blue-100  flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start sm:items-center gap-3.5">
                     <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-xs transition-colors ${
                         optOut ? 'bg-amber-100 text-amber-700 border border-amber-200' : 'bg-emerald-100 text-emerald-700 border border-emerald-200'
@@ -267,7 +260,7 @@ export default function UserNotificationsPage() {
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-900 text-sm">
+                            <span className="font-bold text-[#0F1115] text-sm">
                                 Nhận thông báo chủ động
                             </span>
                             <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
@@ -278,14 +271,14 @@ export default function UserNotificationsPage() {
                                 {optOut ? 'Đã tắt nhận tin' : 'Đang bật nhận tin'}
                             </span>
                         </div>
-                        <p className="text-xs text-slate-600 mt-0.5 max-w-xl">
+                        <p className="text-xs text-[#5C606C] mt-0.5 max-w-xl">
                             Hệ thống sẽ chủ động nhắn tin khi đơn hàng được giao, đơn bị chậm trễ, phiếu bảo hành sửa xong hoặc tiền hoàn đã chuyển.
                         </p>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
-                    <span className="text-xs font-semibold text-slate-600">
+                    <span className="text-xs font-semibold text-[#5C606C]">
                         {optOut ? 'Từ chối nhận' : 'Đồng ý nhận'}
                     </span>
                     <button
@@ -295,7 +288,7 @@ export default function UserNotificationsPage() {
                         disabled={updatingOptOut}
                         onClick={handleToggleOptOut}
                         className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-50 ${
-                            !optOut ? 'bg-blue-600' : 'bg-slate-300'
+                            !optOut ? 'bg-[#5B3DF5]' : 'bg-slate-300'
                         }`}
                     >
                         <span
@@ -323,7 +316,7 @@ export default function UserNotificationsPage() {
                             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                                 filterType === tab.key
                                     ? 'bg-slate-900 text-white shadow-xs'
-                                    : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                                    : 'bg-white text-[#5C606C] hover:bg-slate-100 border border-[#EAECEF]'
                             }`}
                         >
                             {tab.label}
@@ -335,8 +328,8 @@ export default function UserNotificationsPage() {
                     onClick={() => setFilterUnread(!filterUnread)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${
                         filterUnread
-                            ? 'bg-blue-50 text-blue-700 border-blue-300 font-bold'
-                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                            ? 'bg-[#F4F3FF] text-[#4C30DC] border-[#C4B5FD] font-bold'
+                            : 'bg-white text-[#5C606C] border-[#EAECEF] hover:bg-[#FCFCFD]'
                     }`}
                 >
                     <Filter size={12} />
@@ -346,13 +339,13 @@ export default function UserNotificationsPage() {
 
             {/* DANH SÁCH THÔNG BÁO */}
             {loading ? (
-                <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 space-y-3">
+                <div className="p-12 text-center bg-white rounded-[18px] border border-[#EAECEF] space-y-3">
                     <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
                     <p className="text-xs text-slate-500 font-medium">Đang tải thông báo từ máy chủ...</p>
                 </div>
             ) : filtered.length === 0 ? (
-                <div className="p-12 text-center bg-white rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
-                    <div className="w-14 h-14 rounded-2xl bg-slate-50 text-slate-400 flex items-center justify-center mx-auto border border-slate-100">
+                <div className="p-12 text-center bg-white rounded-[18px] border border-[#EAECEF]  space-y-3">
+                    <div className="w-14 h-14 rounded-2xl bg-[#FCFCFD] text-slate-400 flex items-center justify-center mx-auto border border-[#F0F1F3]">
                         <Bell size={26} />
                     </div>
                     <h3 className="text-base font-bold text-slate-800">
@@ -373,8 +366,8 @@ export default function UserNotificationsPage() {
                                 key={item.id}
                                 className={`p-4 sm:p-5 rounded-2xl border transition-all duration-200 flex flex-col sm:flex-row sm:items-start justify-between gap-4 ${
                                     !item.isRead
-                                        ? 'bg-white border-blue-200 shadow-sm ring-1 ring-blue-500/10'
-                                        : 'bg-white/70 border-slate-200/80 hover:bg-white'
+                                        ? 'bg-white border-[#DDD6FE] shadow-sm ring-1 ring-blue-500/10'
+                                        : 'bg-white/70 border-[#EAECEF] hover:bg-white'
                                 }`}
                             >
                                 <div className="flex items-start gap-3.5 min-w-0">
@@ -383,22 +376,22 @@ export default function UserNotificationsPage() {
                                     </div>
                                     <div className="space-y-1 min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${badge.color}`}>
+                                            <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border ${badge.color}`}>
                                                 {badge.label}
                                             </span>
                                             {!item.isRead && (
-                                                <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" title="Chưa đọc" />
+                                                <span className="w-2 h-2 rounded-full bg-[#5B3DF5] animate-pulse" title="Chưa đọc" />
                                             )}
                                             <span className="text-[11px] text-slate-400 font-mono">
                                                 #{item.refId}
                                             </span>
                                         </div>
 
-                                        <h3 className={`text-sm font-bold text-slate-900 leading-snug ${!item.isRead ? 'font-extrabold' : ''}`}>
+                                        <h3 className={`text-sm font-bold text-[#0F1115] leading-snug ${!item.isRead ? 'font-semibold' : ''}`}>
                                             {item.title}
                                         </h3>
 
-                                        <p className="text-xs text-slate-600 leading-relaxed">
+                                        <p className="text-xs text-[#5C606C] leading-relaxed">
                                             {item.content}
                                         </p>
 
@@ -417,11 +410,11 @@ export default function UserNotificationsPage() {
                                     </div>
                                 </div>
 
-                                <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                                <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#F0F1F3]">
                                     {!item.isRead && (
                                         <button
                                             onClick={() => handleMarkAsRead(item.id)}
-                                            className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                                            className="px-3 py-1.5 rounded-xl bg-[#F4F3FF] text-[#4C30DC] hover:bg-blue-100 text-xs font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
                                         >
                                             <CheckCircle2 size={13} />
                                             <span>Đã đọc</span>
@@ -431,7 +424,7 @@ export default function UserNotificationsPage() {
                                     {item.ticketId && (
                                         <Link
                                             href={`/user/tickets`}
-                                            className="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 whitespace-nowrap"
+                                            className="text-xs font-semibold text-[#5B3DF5] hover:text-blue-800 flex items-center gap-1 whitespace-nowrap"
                                         >
                                             <span>Xem vé hỗ trợ</span>
                                             <ArrowRight size={12} />
@@ -443,6 +436,7 @@ export default function UserNotificationsPage() {
                     })}
                 </div>
             )}
+            </div>
         </div>
     );
 }

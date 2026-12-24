@@ -402,17 +402,17 @@ export default function StaffWarrantyPage() {
     });
 
     return (
-        <div className="p-6 sm:p-8 space-y-6 max-w-7xl mx-auto">
+        <div className="p-6 sm:p-8 space-y-6 max-w-[1380px] mx-auto">
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/90">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E5E7EB]">
                 <div>
                     <div className="flex items-center gap-2 mb-1">
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wide uppercase bg-blue-50 text-blue-700 border border-blue-200">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide uppercase bg-blue-50 text-blue-700 border border-blue-200">
                             Luồng L10 • Kỹ Thuật & Bảo Hành
                         </span>
                         <span className="text-xs text-slate-400 font-medium">Trung tâm dịch vụ</span>
                     </div>
-                    <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+                    <h1 className="text-[22px] sm:text-[24px] font-semibold text-[#111827] tracking-tight flex items-center gap-2.5">
                         <Shield className="text-blue-600 shrink-0" size={26} />
                         <span>Tiếp Nhận & Xử Lý Bảo Hành Kỹ Thuật</span>
                     </h1>
@@ -425,7 +425,7 @@ export default function StaffWarrantyPage() {
                     <button
                         onClick={fetchData}
                         disabled={loading}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold shadow-2xs transition active:scale-95 cursor-pointer disabled:opacity-60"
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-60"
                         title="Làm mới dữ liệu"
                     >
                         <RefreshCw size={15} className={loading ? 'animate-spin text-blue-600' : 'text-slate-400'} />
@@ -439,7 +439,7 @@ export default function StaffWarrantyPage() {
 
             {/* ACTION ALERT */}
             {actionMsg && (
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2 shadow-xs animate-in fade-in">
+                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2 shadow-xs animate-in fade-in">
                     <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
                     <span>{actionMsg}</span>
                 </div>
@@ -447,31 +447,31 @@ export default function StaffWarrantyPage() {
 
             {/* STATS OVERVIEW */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="p-4.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-blue-200 transition">
+                <div className="p-4.5 rounded-xl bg-white border border-[#E5E7EB] hover:border-blue-200 transition">
                     <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">PHIẾU BẢO HÀNH</span>
-                    <span className="text-xl sm:text-2xl font-black text-slate-900 mt-1 block">{warrantyCases.length} phiếu</span>
+                    <span className="text-xl sm:text-2xl font-semibold text-slate-900 mt-1 block">{warrantyCases.length} phiếu</span>
                     <span className="text-[11px] text-blue-600 font-semibold mt-1 block">Toàn bộ tiếp nhận</span>
                 </div>
 
-                <div className="p-4.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-blue-200 transition">
+                <div className="p-4.5 rounded-xl bg-white border border-[#E5E7EB] hover:border-blue-200 transition">
                     <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">CHỜ TIẾP NHẬN</span>
-                    <span className="text-xl sm:text-2xl font-black text-amber-600 mt-1 block">
+                    <span className="text-xl sm:text-2xl font-semibold text-amber-600 mt-1 block">
                         {warrantyCases.filter(c => c.status === 'CREATED').length} phiếu
                     </span>
                     <span className="text-[11px] text-amber-600 font-semibold mt-1 block">Cần kỹ thuật kiểm tra</span>
                 </div>
 
-                <div className="p-4.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-blue-200 transition">
+                <div className="p-4.5 rounded-xl bg-white border border-[#E5E7EB] hover:border-blue-200 transition">
                     <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">THIẾT BỊ CSDL</span>
-                    <span className="text-xl sm:text-2xl font-black text-blue-700 mt-1 block">
+                    <span className="text-xl sm:text-2xl font-semibold text-blue-700 mt-1 block">
                         {warranties.length} máy
                     </span>
                     <span className="text-[11px] text-blue-600 font-semibold mt-1 block">Serial đã đăng ký</span>
                 </div>
 
-                <div className="p-4.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-blue-200 transition">
+                <div className="p-4.5 rounded-xl bg-white border border-[#E5E7EB] hover:border-blue-200 transition">
                     <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">CÒN BẢO HÀNH (ACTIVE)</span>
-                    <span className="text-xl sm:text-2xl font-black text-emerald-600 mt-1 block">
+                    <span className="text-xl sm:text-2xl font-semibold text-emerald-600 mt-1 block">
                         {warranties.filter(w => w.status === 'ACTIVE').length} máy
                     </span>
                     <span className="text-[11px] text-emerald-600 font-semibold mt-1 block">Chính hãng LotusCare</span>
@@ -481,7 +481,7 @@ export default function StaffWarrantyPage() {
             {/* NAVIGATION TABS & SEARCH */}
             <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between">
                 {/* TABS */}
-                <div className="flex bg-slate-100 p-1 rounded-2xl gap-1">
+                <div className="flex bg-slate-100 p-1 rounded-xl gap-1">
                     <button
                         onClick={() => setActiveTab('cases')}
                         className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
@@ -522,14 +522,14 @@ export default function StaffWarrantyPage() {
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             placeholder={activeTab === 'cases' ? "Tìm theo mã phiếu, serial, tên khách, ticket..." : "Tìm theo serial, sản phẩm, khách hàng..."}
-                            className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200/90 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 font-medium transition"
+                            className="w-full pl-10 pr-4 py-2 bg-white border border-[#E5E7EB] rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 font-medium transition"
                         />
                     </div>
 
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="px-3.5 py-2 bg-white border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none focus:border-blue-500"
+                        className="px-3.5 py-2 bg-white border border-[#E5E7EB] rounded-xl text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none focus:border-blue-500"
                     >
                         <option value="ALL">Tất cả</option>
                         {activeTab === 'cases' ? (
@@ -555,11 +555,11 @@ export default function StaffWarrantyPage() {
 
             {/* TAB CONTENT: WARRANTY CASES (LUỒNG L10) */}
             {activeTab === 'cases' && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+                <div className="bg-white rounded-xl border border-[#E5E7EB]  overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse text-xs">
                             <thead>
-                                <tr className="bg-slate-50/80 border-b border-slate-200/90 text-slate-500 uppercase tracking-wider font-bold text-[11px]">
+                                <tr className="bg-[#FCFCFD] border-b border-[#E5E7EB] text-slate-500 uppercase tracking-wider font-bold text-[11px]">
                                     <th className="py-3.5 px-4">Mã Phiếu & Ticket</th>
                                     <th className="py-3.5 px-4">Sản Phẩm & Serial</th>
                                     <th className="py-3.5 px-4">Khách Hàng</th>
@@ -570,7 +570,7 @@ export default function StaffWarrantyPage() {
                                     <th className="py-3.5 px-4 text-right">Thao Tác</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-[#F3F4F6]">
                                 {filteredCases.length === 0 ? (
                                     <tr>
                                         <td colSpan={8} className="p-10 text-center text-slate-400">
@@ -663,11 +663,11 @@ export default function StaffWarrantyPage() {
 
             {/* TAB CONTENT: WARRANTY DEVICES DATABASE */}
             {activeTab === 'devices' && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+                <div className="bg-white rounded-xl border border-[#E5E7EB]  overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse text-xs">
                             <thead>
-                                <tr className="bg-slate-50/80 border-b border-slate-200/90 text-slate-500 uppercase tracking-wider font-bold text-[11px]">
+                                <tr className="bg-[#FCFCFD] border-b border-[#E5E7EB] text-slate-500 uppercase tracking-wider font-bold text-[11px]">
                                     <th className="py-3.5 px-4">Số Serial</th>
                                     <th className="py-3.5 px-4">Tên Thiết Bị</th>
                                     <th className="py-3.5 px-4">Khách Hàng</th>
@@ -677,7 +677,7 @@ export default function StaffWarrantyPage() {
                                     <th className="py-3.5 px-4 text-right">Hành Động</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-[#F3F4F6]">
                                 {filteredWarranties.length === 0 ? (
                                     <tr>
                                         <td colSpan={7} className="p-10 text-center text-slate-400">
@@ -703,7 +703,7 @@ export default function StaffWarrantyPage() {
                                             <td className="py-3.5 px-4 text-right">
                                                 <button
                                                     onClick={() => handleAssignTech(item.serialNumber)}
-                                                    className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer flex items-center gap-1.5 ml-auto shadow-2xs"
+                                                    className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer flex items-center gap-1.5 ml-auto "
                                                 >
                                                     <Wrench size={13} />
                                                     <span>Tạo Phiếu Xử Lý</span>
@@ -721,26 +721,27 @@ export default function StaffWarrantyPage() {
             {/* MODAL CHAT VỚI KHÁCH HÀNG (LUỒNG L10) */}
             {chatModalOpen && selectedCase && (
                 <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 pb-8 px-4 overflow-y-auto animate-in fade-in">
-                    <div className="bg-white border border-slate-200/90 rounded-3xl max-w-2xl w-full flex flex-col max-h-[85vh] shadow-2xl overflow-hidden">
+                    <div className="bg-white border border-[#E5E7EB] rounded-xl max-w-2xl w-full flex flex-col max-h-[85vh] shadow-xl overflow-hidden">
                         {/* MODAL HEADER */}
-                        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-blue-700 to-blue-600 text-white">
+                        <div className="p-4 sm:p-5 flex items-center justify-between bg-white text-[#111827] border-b border-[#E5E7EB]">
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/20 text-white border border-white/30 uppercase tracking-wide">
-                                        Luồng L10 • Bảo hành
+                                    <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-[#F3F4F6] text-[#374151] border border-[#E5E7EB]">
+                                        L10 • Bảo hành
                                     </span>
-                                    <h3 className="font-extrabold text-white text-base">
+                                    <h3 className="font-semibold text-[#111827] text-[15px]">
                                         Trao đổi phiếu #{selectedCase.caseCode}
                                     </h3>
                                 </div>
-                                <p className="text-xs text-blue-100 mt-1">
-                                    Khách hàng: <strong className="text-white">{chatCustomerName}</strong> &bull; Thiết bị: <strong className="text-white">{selectedCase.productName}</strong> <span className="font-mono text-blue-200">({selectedCase.serialNumber})</span>
+                                <p className="text-xs text-[#6B7280] mt-1">
+                                    Khách hàng: <strong className="text-[#111827]">{chatCustomerName}</strong> &bull; Thiết bị: <strong className="text-[#111827]">{selectedCase.productName}</strong> <span className="font-mono text-[#4B5563]">({selectedCase.serialNumber})</span>
                                 </p>
                             </div>
 
                             <button
                                 onClick={() => setChatModalOpen(false)}
-                                className="p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition cursor-pointer"
+                                className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] rounded-lg transition cursor-pointer"
+                                aria-label="Đóng"
                             >
                                 <X size={18} />
                             </button>
@@ -788,9 +789,9 @@ export default function StaffWarrantyPage() {
                                             </div>
 
                                             <div
-                                                className={`p-3 rounded-2xl text-xs max-w-[85%] leading-relaxed ${
+                                                className={`p-3 rounded-xl text-xs max-w-[85%] leading-relaxed ${
                                                     isCustomer
-                                                        ? 'bg-white text-slate-800 rounded-tl-xs border border-slate-200 shadow-2xs'
+                                                        ? 'bg-white text-slate-800 rounded-tl-xs border border-slate-200 '
                                                         : isAi
                                                         ? 'bg-sky-50 text-sky-900 border border-sky-200 text-center font-medium'
                                                         : 'bg-blue-600 text-white rounded-tr-xs shadow-xs font-medium'
@@ -805,7 +806,7 @@ export default function StaffWarrantyPage() {
                         </div>
 
                         {/* QUICK ACTION BAR */}
-                        <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200/90 flex items-center justify-between text-xs">
+                        <div className="px-4 py-2.5 bg-slate-50 border-t border-[#E5E7EB] flex items-center justify-between text-xs">
                             <span className="text-slate-500">
                                 Trạng thái: <strong className={selectedCase.status === 'COMPLETED' || selectedCase.status === 'CLOSED' ? 'text-emerald-700' : 'text-amber-700'}>{selectedCase.status}</strong>
                             </span>
@@ -866,10 +867,10 @@ export default function StaffWarrantyPage() {
                     onClick={() => setStatusModalCase(null)}
                 >
                     <div
-                        className="bg-white border border-slate-200 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden"
+                        className="bg-white border border-slate-200 rounded-xl max-w-md w-full shadow-xl overflow-hidden"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                        <div className="px-5 py-4 border-b border-[#F0F1F3] flex items-center justify-between bg-slate-50">
                             <div>
                                 <h3 id="warranty-status-modal-title" className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                     <Wrench size={16} className="text-blue-600" />
