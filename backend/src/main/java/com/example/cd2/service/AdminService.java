@@ -15,6 +15,7 @@ import com.example.cd2.repository.SlaRuleRepository;
 import com.example.cd2.repository.StaffRepository;
 import com.example.cd2.repository.TicketRepository;
 import com.example.cd2.repository.UserAccountRepository;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -58,7 +59,7 @@ public class AdminService {
     // ==========================================
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getAllStaff() {
-        List<Staff> staffList = staffRepo.findAll();
+        List<Staff> staffList = staffRepo.findAll(Sort.by(Sort.Direction.DESC, "id"));
         List<Map<String, Object>> result = new ArrayList<>();
 
         for (Staff s : staffList) {
@@ -211,7 +212,7 @@ public class AdminService {
     // ==========================================
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getDepartments() {
-        return departments.findAll().stream().map(d -> {
+        return departments.findAll(Sort.by(Sort.Direction.DESC, "id")).stream().map(d -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", d.getId());
             m.put("code", d.getCode());
@@ -248,8 +249,7 @@ public class AdminService {
     // ==========================================
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getSlaRules() {
-        return slaRules.findAll().stream()
-                .sorted(Comparator.comparing(r -> r.getPriority().name() + ":" + r.getCategory()))
+        return slaRules.findAll(Sort.by(Sort.Direction.DESC, "id")).stream()
                 .map(this::toSlaRuleMap)
                 .toList();
     }

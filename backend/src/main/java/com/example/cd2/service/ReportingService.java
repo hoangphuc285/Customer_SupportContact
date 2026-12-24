@@ -104,7 +104,7 @@ public class ReportingService {
                 ? csatByTicket.values().stream().mapToInt(Integer::intValue).average().orElse(0.0)
                 : 0.0;
 
-        List<KnowledgeGap> gapEntities = knowledgeGapRepo.findAllByOrderByCreatedAtDesc();
+        List<KnowledgeGap> gapEntities = knowledgeGapRepo.findAllByOrderByIdDesc();
         long newGapCount = gapEntities.stream().filter(g -> g.getStatus() == GapStatus.NEW).count();
         long addedGapCount = gapEntities.stream().filter(g -> g.getStatus() == GapStatus.ADDED_TO_KB).count();
         long ignoredGapCount = gapEntities.stream().filter(g -> g.getStatus() == GapStatus.IGNORED).count();
@@ -120,7 +120,7 @@ public class ReportingService {
             return gm;
         }).toList();
 
-        List<Map<String, Object>> recentLogs = auditLogRepo.findTop10ByWorkflowOrderByCreatedAtDesc("L12_Reporting")
+        List<Map<String, Object>> recentLogs = auditLogRepo.findTop10ByWorkflowOrderByIdDesc("L12_Reporting")
                 .stream()
                 .map(a -> {
                     Map<String, Object> am = new LinkedHashMap<>();

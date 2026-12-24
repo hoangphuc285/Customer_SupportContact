@@ -6,6 +6,7 @@ import com.example.cd2.enums.*;
 import com.example.cd2.exception.ApiException;
 import com.example.cd2.repository.*;
 import com.example.cd2.security.AccountPrincipal;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -549,7 +550,7 @@ public class StaffSupportService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getConversations(AccountPrincipal principal) {
-        List<Ticket> all = tickets.findAll().stream()
+        List<Ticket> all = tickets.findAllByOrderByIdDesc().stream()
                 .filter(t -> {
                     if (isUnrestricted(principal)) return true;
                     Long myStaffId = principal.getStaffId();
@@ -735,7 +736,7 @@ public class StaffSupportService {
     // ==========================================
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getCustomers() {
-        List<Customer> list = customers.findAll();
+        List<Customer> list = customers.findAll(Sort.by(Sort.Direction.DESC, "id"));
         return list.stream().map(c -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", c.getId());
@@ -771,7 +772,7 @@ public class StaffSupportService {
     // ==========================================
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getStaffList() {
-        return staffRepo.findAll().stream().map(s -> {
+        return staffRepo.findAll(Sort.by(Sort.Direction.DESC, "id")).stream().map(s -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", s.getId());
             m.put("fullName", s.getFullName());
@@ -785,7 +786,7 @@ public class StaffSupportService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getKnowledgeBase() {
-        return kbDocuments.findAll().stream().map(kb -> {
+        return kbDocuments.findAllByOrderByIdDesc().stream().map(kb -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", kb.getId());
             m.put("title", kb.getTitle());
@@ -804,7 +805,7 @@ public class StaffSupportService {
 
     @Transactional(readOnly = true)
     public List<WarrantyCaseDto> getWarrantyCases(AccountPrincipal principal) {
-        return warrantyCases.findAllByOrderByCreatedAtDesc().stream()
+        return warrantyCases.findAllByOrderByIdDesc().stream()
                 .filter(wc -> {
                     if (isUnrestricted(principal)) return true;
                     Staff s = wc.getStaff() != null ? wc.getStaff() : (wc.getTicket() != null ? wc.getTicket().getAssignee() : null);

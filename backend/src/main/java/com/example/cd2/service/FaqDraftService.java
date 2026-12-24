@@ -128,13 +128,13 @@ public class FaqDraftService {
         List<FaqDraft> list;
         if (statusStr != null && !statusStr.isBlank() && !"ALL".equalsIgnoreCase(statusStr)) {
             try {
-                list = draftRepository.findByStatusOrderByCreatedAtDesc(
+                list = draftRepository.findByStatusOrderByIdDesc(
                         FaqDraftStatus.valueOf(statusStr.trim().toUpperCase()));
             } catch (IllegalArgumentException e) {
-                list = draftRepository.findAllByOrderByCreatedAtDesc();
+                list = draftRepository.findAllByOrderByIdDesc();
             }
         } else {
-            list = draftRepository.findAllByOrderByCreatedAtDesc();
+            list = draftRepository.findAllByOrderByIdDesc();
         }
         List<Map<String, Object>> res = new ArrayList<>();
         for (FaqDraft d : list) {

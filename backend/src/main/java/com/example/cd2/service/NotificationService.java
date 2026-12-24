@@ -418,13 +418,13 @@ public class NotificationService {
     public Map<String, Object> getStaffNotificationsOverview(NotificationStatus statusFilter, NotificationEventType eventFilter) {
         List<Notification> list;
         if (statusFilter != null && eventFilter != null) {
-            list = notificationRepo.findByStatusAndEventTypeOrderByCreatedAtDesc(statusFilter, eventFilter);
+            list = notificationRepo.findByStatusAndEventTypeOrderByIdDesc(statusFilter, eventFilter);
         } else if (statusFilter != null) {
-            list = notificationRepo.findByStatusOrderByCreatedAtDesc(statusFilter);
+            list = notificationRepo.findByStatusOrderByIdDesc(statusFilter);
         } else if (eventFilter != null) {
-            list = notificationRepo.findByEventTypeOrderByCreatedAtDesc(eventFilter);
+            list = notificationRepo.findByEventTypeOrderByIdDesc(eventFilter);
         } else {
-            list = notificationRepo.findAllByOrderByCreatedAtDesc();
+            list = notificationRepo.findAllByOrderByIdDesc();
         }
 
         Map<String, Object> res = new LinkedHashMap<>();

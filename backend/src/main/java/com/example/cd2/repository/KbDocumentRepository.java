@@ -14,4 +14,8 @@ public interface KbDocumentRepository extends JpaRepository<KbDocument, Long> {
     List<KbDocument> findByStatusOrderByUpdatedAtDesc(KbStatus status);
 
     List<KbDocument> findAllByOrderByUpdatedAtDesc();
+
+    List<KbDocument> findByStatusOrderByIdDesc(KbStatus status);
+
+    List<KbDocument> findAllByOrderByIdDesc();
 }

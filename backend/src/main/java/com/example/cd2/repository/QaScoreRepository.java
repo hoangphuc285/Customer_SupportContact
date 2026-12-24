@@ -12,6 +12,8 @@ import java.util.Optional;
 public interface QaScoreRepository extends JpaRepository<QaScore, Long> {
     List<QaScore> findAllByOrderByCreatedAtDesc();
 
+    List<QaScore> findAllByOrderByIdDesc();
+
     Optional<QaScore> findFirstByTicketIdOrderByCreatedAtDesc(Long ticketId);
 
     boolean existsByTicketId(Long ticketId);

@@ -12,4 +12,10 @@ public interface FraudSignalRepository extends JpaRepository<FraudSignal, Long> 
     List<FraudSignal> findByRefundIdOrderByCreatedAtDescIdDesc(Long refundId);
 
     List<FraudSignal> findAllByOrderByCreatedAtDescIdDesc();
+
+    List<FraudSignal> findByCustomerIdOrderByIdDesc(Long customerId);
+
+    List<FraudSignal> findByRefundIdOrderByIdDesc(Long refundId);
+
+    List<FraudSignal> findAllByOrderByIdDesc();
 }

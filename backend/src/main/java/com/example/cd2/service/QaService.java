@@ -53,7 +53,7 @@ public class QaService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getAllQaScores() {
-        return qaScoreRepo.findAllByOrderByCreatedAtDesc().stream()
+        return qaScoreRepo.findAllByOrderByIdDesc().stream()
                 .map(this::toQaMap)
                 .toList();
     }
