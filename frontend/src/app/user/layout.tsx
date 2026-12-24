@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import FloatingContactDock from '@/components/FloatingContactDock';
+import { LotusLogoMark } from '@/components/BrandLogo';
 import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
 import {
     Package,
@@ -24,14 +25,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 
-const BRAND_MARK = (
-    <div className="w-7 h-7 rounded-[8px] bg-[#5B3DF5] text-white flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 3.5C12 7.8 7.8 12 3.5 12C7.8 12 12 16.2 12 20.5C12 16.2 16.2 12 20.5 12C16.2 12 12 7.8 12 3.5Z" fill="currentColor" fillOpacity="0.22" />
-            <circle cx="12" cy="12" r="2.1" fill="currentColor" />
-        </svg>
-    </div>
-);
+const BRAND_MARK = <LotusLogoMark className="w-10 h-10 group-hover:brightness-110 transition-all" iconClassName="w-[26px] h-[26px]" />;
 
 interface DropdownItem {
     href: string;
@@ -148,18 +142,18 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
     }
 
     return (
-        <div className="min-h-screen bg-[#FCFCFD] text-[#0F1115] font-sans flex flex-col antialiased selection:bg-[#5B3DF5]/15 selection:text-[#3A22B8]">
-            {/* EDITORIAL STICKY NAVBAR (MATCHES HOMEPAGE) */}
-            <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-[#EAECEF]">
-                <div className="max-w-[1160px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] font-sans flex flex-col antialiased">
+            {/* STICKY NAVBAR (MATCHES HOMEPAGE) */}
+            <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
                     {/* Brand */}
                     <Link
                         href="/user"
-                        className="inline-flex items-center gap-2.5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3DF5]/40 rounded-lg"
+                        className="inline-flex items-center gap-3 shrink-0 group focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 rounded-lg"
                     >
                         {BRAND_MARK}
-                        <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-[#0F1115]">
-                            LotusCare
+                        <span className="text-[20px] font-extrabold tracking-tight leading-none text-slate-900">
+                            Lotus<span className="text-blue-600">Care</span>
                         </span>
                     </Link>
 
@@ -175,17 +169,17 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                                         type="button"
                                         aria-expanded={isOpen}
                                         onClick={() => setOpenDropdown(isOpen ? null : key)}
-                                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-medium transition-colors cursor-pointer ${
-                                            hasActiveChild
-                                                ? 'text-[#5B3DF5] bg-[#F4F3FF]'
-                                                : 'text-[#4B4F5A] hover:text-[#0F1115] hover:bg-[#F5F6F8]'
+                                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-bold transition-colors cursor-pointer ${
+                                            hasActiveChild || isOpen
+                                                ? 'text-blue-600 bg-blue-50'
+                                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                         }`}
                                     >
                                         <span>{dd.label}</span>
                                         <ChevronDown size={13} className={`transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
                                     </button>
                                     {isOpen && (
-                                        <div className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-white border border-[#EAECEF] shadow-[0_18px_40px_-14px_rgba(15,17,21,0.16)] p-2 z-50">
+                                        <div className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-2 z-50">
                                             {dd.items.map((item) => {
                                                 const Icon = item.icon;
                                                 const active = pathname.startsWith(item.href);
@@ -195,17 +189,17 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                                                         href={item.href}
                                                         onClick={() => setOpenDropdown(null)}
                                                         className={`flex items-start gap-3 p-2.5 rounded-lg transition-colors ${
-                                                            active ? 'bg-[#F4F3FF]' : 'hover:bg-[#F6F7F9]'
+                                                            active ? 'bg-blue-50' : 'hover:bg-slate-50'
                                                         }`}
                                                     >
-                                                        <div className="w-8 h-8 rounded-lg bg-[#F4F3FF] text-[#5B3DF5] flex items-center justify-center shrink-0 mt-0.5">
+                                                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
                                                             <Icon size={15} />
                                                         </div>
                                                         <div className="min-w-0">
-                                                            <div className={`text-[13px] font-semibold ${active ? 'text-[#5B3DF5]' : 'text-[#0F1115]'}`}>
+                                                            <div className={`text-[13px] font-semibold ${active ? 'text-blue-600' : 'text-slate-900'}`}>
                                                                 {item.label}
                                                             </div>
-                                                            <div className="text-[11.5px] text-[#6B707B] leading-snug">{item.desc}</div>
+                                                            <div className="text-[11.5px] text-slate-500 leading-snug">{item.desc}</div>
                                                         </div>
                                                     </Link>
                                                 );
@@ -218,10 +212,10 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
 
                         <Link
                             href="/user/tickets"
-                            className={`px-3 py-1.5 rounded-lg text-[13.5px] font-medium transition-colors ${
+                            className={`px-3 py-1.5 rounded-lg text-[13.5px] font-bold transition-colors ${
                                 pathname.startsWith('/user/tickets')
-                                    ? 'text-[#5B3DF5] bg-[#F4F3FF]'
-                                    : 'text-[#4B4F5A] hover:text-[#0F1115] hover:bg-[#F5F6F8]'
+                                    ? 'text-blue-600 bg-blue-50'
+                                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                             }`}
                         >
                             Tra cứu
@@ -232,17 +226,17 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                                 type="button"
                                 aria-expanded={openDropdown === 'resources'}
                                 onClick={() => setOpenDropdown(openDropdown === 'resources' ? null : 'resources')}
-                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-medium transition-colors cursor-pointer ${
-                                    pathname.startsWith('/user/faq') || pathname.startsWith('/user/feedback')
-                                        ? 'text-[#5B3DF5] bg-[#F4F3FF]'
-                                        : 'text-[#4B4F5A] hover:text-[#0F1115] hover:bg-[#F5F6F8]'
+                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-bold transition-colors cursor-pointer ${
+                                    pathname.startsWith('/user/faq') || pathname.startsWith('/user/feedback') || openDropdown === 'resources'
+                                        ? 'text-blue-600 bg-blue-50'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                 }`}
                             >
                                 <span>{NAV_DROPDOWNS.resources.label}</span>
                                 <ChevronDown size={13} className={`transition-transform duration-150 ${openDropdown === 'resources' ? 'rotate-180' : ''}`} />
                             </button>
                             {openDropdown === 'resources' && (
-                                <div className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-white border border-[#EAECEF] shadow-[0_18px_40px_-14px_rgba(15,17,21,0.16)] p-2 z-50">
+                                <div className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-2 z-50">
                                     {NAV_DROPDOWNS.resources.items.map((item) => {
                                         const Icon = item.icon;
                                         return (
@@ -250,14 +244,14 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                                                 key={item.href}
                                                 href={item.href}
                                                 onClick={() => setOpenDropdown(null)}
-                                                className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-[#F6F7F9] transition-colors"
+                                                className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-slate-50 transition-colors"
                                             >
-                                                <div className="w-8 h-8 rounded-lg bg-[#F4F3FF] text-[#5B3DF5] flex items-center justify-center shrink-0 mt-0.5">
+                                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
                                                     <Icon size={15} />
                                                 </div>
                                                 <div className="min-w-0">
-                                                    <div className="text-[13px] font-semibold text-[#0F1115]">{item.label}</div>
-                                                    <div className="text-[11.5px] text-[#6B707B] leading-snug">{item.desc}</div>
+                                                    <div className="text-[13px] font-semibold text-slate-900">{item.label}</div>
+                                                    <div className="text-[11.5px] text-slate-500 leading-snug">{item.desc}</div>
                                                 </div>
                                             </Link>
                                         );
@@ -275,13 +269,13 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                             aria-label={`Thông báo của tôi${unreadCount > 0 ? ` (${unreadCount} chưa đọc)` : ''}`}
                             className={`relative p-2 rounded-lg transition-colors cursor-pointer ${
                                 pathname.startsWith('/user/notifications')
-                                    ? 'bg-[#F4F3FF] text-[#5B3DF5]'
-                                    : 'text-[#4B4F5A] hover:text-[#0F1115] hover:bg-[#F5F6F8]'
+                                    ? 'bg-blue-50 text-blue-600'
+                                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                             }`}
                         >
                             <Bell size={17} />
                             {unreadCount > 0 && (
-                                <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 bg-[#5B3DF5] text-white text-[9.5px] font-semibold rounded-full flex items-center justify-center border-2 border-white">
+                                <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 bg-blue-600 text-white text-[9.5px] font-semibold rounded-full flex items-center justify-center border-2 border-white">
                                     {unreadCount > 9 ? '9+' : unreadCount}
                                 </span>
                             )}
@@ -291,10 +285,10 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                             <div className="hidden sm:flex items-center gap-1.5">
                                 <Link
                                     href="/user/orders"
-                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] text-[13px] font-medium text-[#0F1115] transition-colors max-w-[160px]"
+                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-slate-800 transition-colors max-w-[160px]"
                                     title="Xem đơn hàng & lịch sử"
                                 >
-                                    <span className="w-5 h-5 rounded-full bg-[#F4F3FF] text-[#5B3DF5] text-[10.5px] font-semibold flex items-center justify-center shrink-0">
+                                    <span className="w-5 h-5 rounded-full bg-blue-50 text-blue-600 text-[10.5px] font-semibold flex items-center justify-center shrink-0">
                                         {(user.fullName || user.name || user.email || 'K').charAt(0).toUpperCase()}
                                     </span>
                                     <span className="truncate">
@@ -306,7 +300,7 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                                     onClick={handleLogout}
                                     title="Đăng xuất"
                                     aria-label="Đăng xuất"
-                                    className="p-2 rounded-lg text-[#6B707B] hover:text-[#DC2626] hover:bg-[#FEF2F2] transition-colors cursor-pointer"
+                                    className="p-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                                 >
                                     <LogOut size={15} />
                                 </button>
@@ -314,7 +308,7 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                         ) : (
                             <Link
                                 href="/login"
-                                className="hidden sm:inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F6F7F9] text-[13px] font-medium text-[#0F1115] transition-colors"
+                                className="hidden sm:inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-slate-800 transition-colors"
                             >
                                 Đăng nhập
                             </Link>
@@ -322,16 +316,17 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
 
                         <Link
                             href="/user/chat"
-                            className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[13px] font-semibold transition-colors whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold transition-colors shadow-sm whitespace-nowrap"
                         >
-                            Tư vấn ngay
+                            <MessageSquare size={14} />
+                            <span>Chat 24/7</span>
                         </Link>
 
                         <button
                             type="button"
                             onClick={() => setMobileMenuOpen((v) => !v)}
                             aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu'}
-                            className="md:hidden p-2 rounded-lg text-[#4B4F5A] hover:bg-[#F5F6F8] cursor-pointer"
+                            className="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
                         >
                             {mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}
                         </button>
