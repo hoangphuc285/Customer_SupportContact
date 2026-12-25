@@ -17,7 +17,29 @@ public record RefundDto(
         Instant createdAt,
         Long staffId,
         String staffName,
-        String staffEmail) {
+        String staffEmail,
+        String paymentRef,
+        Instant approvedAt,
+        Instant paidAt) {
+
+    public RefundDto(
+            Long id,
+            String refundCode,
+            String orderCode,
+            BigDecimal amount,
+            String reason,
+            String status,
+            String approvalLevel,
+            String evidenceUrl,
+            String ticketCode,
+            Long ticketId,
+            Instant createdAt,
+            Long staffId,
+            String staffName,
+            String staffEmail) {
+        this(id, refundCode, orderCode, amount, reason, status, approvalLevel, evidenceUrl, ticketCode, ticketId,
+                createdAt, staffId, staffName, staffEmail, null, null, null);
+    }
 
     public RefundDto(
             Long id,
@@ -31,6 +53,7 @@ public record RefundDto(
             String ticketCode,
             Long ticketId,
             Instant createdAt) {
-        this(id, refundCode, orderCode, amount, reason, status, approvalLevel, evidenceUrl, ticketCode, ticketId, createdAt, null, "Đang tự động gán", "");
+        this(id, refundCode, orderCode, amount, reason, status, approvalLevel, evidenceUrl, ticketCode, ticketId,
+                createdAt, null, "Đang tự động gán", "", null, null, null);
     }
 }

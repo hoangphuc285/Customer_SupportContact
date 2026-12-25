@@ -106,6 +106,24 @@ const DEPARTMENTS = [
 function ComplaintFormContent() {
     const searchParams = useSearchParams();
     const initialRelatedCode = searchParams.get('relatedCode') || searchParams.get('orderCode') || '';
+    const initialOrderCode = searchParams.get('orderCode') || '';
+    const initialTypeParam = (searchParams.get('type') || '').toUpperCase();
+    const initialDeptParam = (searchParams.get('departmentCode') || '').toUpperCase();
+    const initialReasonParam = searchParams.get('reason') || '';
+
+    const matchedType = COMPLAINT_TYPES.find((t) => t.id === initialTypeParam);
+    const defaultType = matchedType ? matchedType.id : 'STAFF';
+    const defaultDept = DEPARTMENTS.some((d) => d.code === initialDeptParam)
+        ? initialDeptParam
+        : matchedType
+        ? matchedType.defaultDept
+        : 'SUPPORT';
+    const defaultDescription =
+        initialReasonParam === 'refund_not_received'
+            ? `Tôi đã được xác nhận hoàn tiền cho phiếu ${initialRelatedCode ? '#' + initialRelatedCode : ''}${
+                  initialOrderCode ? ` (đơn hàng ${initialOrderCode})` : ''
+              } nhưng đến nay tiền vẫn chưa về tài khoản. Nhờ Phòng Kế toán kiểm tra và đối soát lại giao dịch chuyển khoản giúp tôi.`
+            : '';
 
     const [user, setUser] = useState<any>(null);
     const [loading, setLoading] = useState(false);
@@ -113,11 +131,11 @@ function ComplaintFormContent() {
     const [needsLogin, setNeedsLogin] = useState(false);
     const [copied, setCopied] = useState(false);
 
-    const [complaintType, setComplaintType] = useState('STAFF');
+    const [complaintType, setComplaintType] = useState(defaultType);
     const [severity, setSeverity] = useState('MAJOR');
-    const [departmentCode, setDepartmentCode] = useState('SUPPORT');
+    const [departmentCode, setDepartmentCode] = useState(defaultDept);
     const [relatedCode, setRelatedCode] = useState(initialRelatedCode);
-    const [description, setDescription] = useState('');
+    const [description, setDescription] = useState(defaultDescription);
     const [customerPhone, setCustomerPhone] = useState('');
     const [evidenceUrl, setEvidenceUrl] = useState('');
 
@@ -133,7 +151,20 @@ function ComplaintFormContent() {
 
     useEffect(() => {
         if (initialRelatedCode) setRelatedCode(initialRelatedCode);
-    }, [initialRelatedCode]);
+        if (matchedType) setComplaintType(matchedType.id);
+        if (DEPARTMENTS.some((d) => d.code === initialDeptParam)) {
+            setDepartmentCode(initialDeptParam);
+        } else if (matchedType) {
+            setDepartmentCode(matchedType.defaultDept);
+        }
+        if (initialReasonParam === 'refund_not_received') {
+            setDescription(
+                `Tôi đã được xác nhận hoàn tiền cho phiếu ${initialRelatedCode ? '#' + initialRelatedCode : ''}${
+                    initialOrderCode ? ` (đơn hàng ${initialOrderCode})` : ''
+                } nhưng đến nay tiền vẫn chưa về tài khoản. Nhờ Phòng Kế toán kiểm tra và đối soát lại giao dịch chuyển khoản giúp tôi.`
+            );
+        }
+    }, [initialRelatedCode, initialOrderCode, initialDeptParam, initialReasonParam, matchedType]);
 
     const copyToClipboard = (text: string) => {
         navigator.clipboard?.writeText(text);

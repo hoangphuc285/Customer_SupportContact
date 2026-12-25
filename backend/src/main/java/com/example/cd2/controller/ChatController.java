@@ -286,6 +286,10 @@ public class ChatController {
             ticket = existing.get();
             assertCanAccessTicket(ticket, p, providedToken);
             customer = ticket.getCustomer();
+            if (ticket.getStatus() == TicketStatus.RESOLVED || ticket.getStatus() == TicketStatus.PENDING_CUSTOMER) {
+                ticket.setStatus(TicketStatus.OPEN);
+                ticket = ticketRepo.save(ticket);
+            }
         } else {
             if (p == null && !convId.startsWith("CHAT-") && !convId.startsWith("WIDGET-")) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Mã phiên chat khách vãng lai phải bắt đầu bằng CHAT- hoặc WIDGET-");
