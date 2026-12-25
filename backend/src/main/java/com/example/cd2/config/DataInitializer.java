@@ -158,7 +158,7 @@ public class DataInitializer implements CommandLineRunner {
             n.setMaxLoad(20);
             n.setCurrentLoad(0);
             n.setSkills("vi");
-            departmentRepo.findByCode(deptCode).ifPresent(n::setDepartment);
+            departmentRepo.findFirstByCodeOrderByIdAsc(deptCode).ifPresent(n::setDepartment);
             return staffRepo.save(n);
         });
         if (!accounts.existsByEmailIgnoreCase(email)) {

@@ -133,7 +133,7 @@ public class AdminService {
         }
         if (body.containsKey("departmentCode") && body.get("departmentCode") != null) {
             String deptCode = body.get("departmentCode").trim();
-            departments.findByCode(deptCode).ifPresent(s::setDepartment);
+            departments.findFirstByCodeOrderByIdAsc(deptCode).ifPresent(s::setDepartment);
         }
         if (body.containsKey("maxLoad") && body.get("maxLoad") != null && !body.get("maxLoad").isBlank()) {
             int maxLoad = parseMaxLoad(body.get("maxLoad"));
