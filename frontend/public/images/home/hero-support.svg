@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 240" width="460" height="240" fill="none">
+  <!-- Soft ambient halo circle matching LotusCare ice-blue theme -->
+  <circle cx="230" cy="126" r="94" fill="#DCE9FD" />
+  <ellipse cx="230" cy="216" rx="146" ry="10" fill="#D4E3FA" opacity="0.7" />
+
+  <!-- Subtle decorative accent dots -->
+  <circle cx="102" cy="76" r="5" fill="#93C5FD" />
+  <circle cx="118" cy="56" r="3" fill="#BFDBFE" />
+  <circle cx="388" cy="128" r="4" fill="#93C5FD" />
+
+  <!-- Support Specialist (Centered) -->
+  <!-- Torso / Shoulders -->
+  <path d="M164 214C164 176 191 154 230 154C269 154 296 176 296 214H164Z" fill="#0B1C34" />
+  <!-- Crisp collar accent -->
+  <path d="M212 156L230 175L248 156" stroke="#2563EB" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M217 154L230 168L243 154H217Z" fill="#FFFFFF" />
+
+  <!-- Neck -->
+  <rect x="220" y="136" width="20" height="22" rx="8" fill="#F2BE98" />
+
+  <!-- Headset Band (behind top of hair) -->
+  <path d="M188 106C188 79 206 60 230 60C254 60 272 79 272 106" stroke="#2563EB" stroke-width="8" stroke-linecap="round" />
+
+  <!-- Hair back -->
+  <circle cx="230" cy="104" r="38" fill="#0F1D36" />
+
+  <!-- Face -->
+  <rect x="198" y="76" width="64" height="68" rx="32" fill="#FBD4B4" />
+
+  <!-- Hair bangs -->
+  <path d="M196 102C196 81 211 67 230 67C249 67 264 81 264 102C256 91 244 86 230 86C216 86 204 91 196 102Z" fill="#0F1D36" />
+
+  <!-- Friendly face details -->
+  <circle cx="218" cy="108" r="3.4" fill="#0B1C34" />
+  <circle cx="242" cy="108" r="3.4" fill="#0B1C34" />
+  <ellipse cx="209" cy="117" rx="5.5" ry="3.2" fill="#F59E9E" opacity="0.45" />
+  <ellipse cx="251" cy="117" rx="5.5" ry="3.2" fill="#F59E9E" opacity="0.45" />
+  <path d="M221 122C224.5 126.5 235.5 126.5 239 122" stroke="#0B1C34" stroke-width="3.2" stroke-linecap="round" />
+
+  <!-- Headset Earcups & Microphone -->
+  <rect x="183" y="96" width="14" height="28" rx="7" fill="#2563EB" />
+  <rect x="187" y="100" width="6" height="20" rx="3" fill="#60A5FA" />
+  <rect x="263" y="96" width="14" height="28" rx="7" fill="#2563EB" />
+  <rect x="267" y="100" width="6" height="20" rx="3" fill="#60A5FA" />
+  <path d="M270 121C270 132 258 135 245 135" stroke="#1D4ED8" stroke-width="3.5" stroke-linecap="round" />
+  <circle cx="243" cy="135" r="4" fill="#0B1C34" />
+
+  <!-- Left Isometric Delivery Parcel Box -->
+  <g transform="translate(88, 128)">
+    <!-- Top face -->
+    <polygon points="40,0 80,19 40,38 0,19" fill="#F5CE99" />
+    <!-- Left face -->
+    <polygon points="0,19 40,38 40,84 0,65" fill="#E3AA68" />
+    <!-- Right face -->
+    <polygon points="80,19 40,38 40,84 80,65" fill="#CB8E4A" />
+    <!-- Royal Blue Tape across top & down left edge -->
+    <polygon points="27,6 54,19 44,24 17,11" fill="#2563EB" />
+    <polygon points="17,11 27,16 27,32 17,27" fill="#1D4ED8" />
+  </g>
+
+  <!-- Upper-Right Floating Speech Bubble -->
+  <g transform="translate(306, 46)">
+    <rect x="0" y="4" width="96" height="58" rx="18" fill="#C7D9F8" opacity="0.45" />
+    <rect x="0" y="0" width="96" height="58" rx="18" fill="#FFFFFF" />
+    <path d="M18 54L8 68L32 56Z" fill="#FFFFFF" />
+    <circle cx="30" cy="29" r="5" fill="#2563EB" />
+    <circle cx="48" cy="29" r="5" fill="#2563EB" />
+    <circle cx="66" cy="29" r="5" fill="#60A5FA" />
+  </g>
+
+  <!-- Lower-Right Protective Warranty Shield -->
+  <g transform="translate(316, 134)">
+    <path d="M34 0L66 12V38C66 58 52 72 34 80C16 72 2 58 2 38V12L34 0Z" fill="#2563EB" />
+    <path d="M34 0L66 12V38C66 58 52 72 34 80V0Z" fill="#1D4ED8" />
+    <path d="M21 40L30 49L48 30" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

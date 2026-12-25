@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" width="360" height="200" fill="none">
+  <!-- Soft pastel mint-sky background -->
+  <rect width="360" height="200" fill="#EBF8F4" />
+
+  <!-- Subtle soft halo -->
+  <circle cx="180" cy="100" r="68" fill="#D5F1E8" />
+
+  <!-- Bold geometric shield (Deep Navy two-tone) -->
+  <g transform="translate(132, 40)">
+    <path d="M48 0L94 17V54C94 84 74 106 48 118C22 106 2 84 2 54V17L48 0Z" fill="#0B1C34" />
+    <path d="M48 0L94 17V54C94 84 74 106 48 118V0Z" fill="#142C4F" />
+    <!-- Emerald-tinted crisp checkmark -->
+    <path d="M29 60L42 73L69 45" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- Subtle emerald verified dot accent -->
+  <circle cx="242" cy="58" r="7" fill="#10B981" />
+  <circle cx="116" cy="138" r="5" fill="#6EE7B7" />
+</svg>
