@@ -2,14 +2,17 @@ package com.example.cd2.service;
 
 import com.example.cd2.entity.Customer;
 import com.example.cd2.entity.CustomerOrder;
+import com.example.cd2.entity.OrderItem;
 import com.example.cd2.entity.Refund;
 import com.example.cd2.entity.Staff;
 import com.example.cd2.entity.Ticket;
 import com.example.cd2.entity.UserAccount;
+import com.example.cd2.entity.Warranty;
 import com.example.cd2.enums.AccountRole;
 import com.example.cd2.enums.OrderStatus;
 import com.example.cd2.enums.RefundStatus;
 import com.example.cd2.enums.TicketStatus;
+import com.example.cd2.enums.WarrantyStatus;
 import com.example.cd2.exception.ApiException;
 import com.example.cd2.repository.*;
 import com.example.cd2.security.AccountPrincipal;
@@ -170,16 +173,93 @@ class PortalRefundGuardTest {
         adminAcc.setEnabled(true);
         adminAcc.setStaff(adminStaff);
         AccountPrincipal admin = new AccountPrincipal(adminAcc);
+        Warranty activeWar = new Warranty();
+        ReflectionTestUtils.setField(activeWar, "id", 800L);
+        activeWar.setSerialNumber("SN-HUONG-2026-01");
+        activeWar.setStatus(WarrantyStatus.ACTIVE);
+
         when(refunds.findById(600L)).thenReturn(Optional.of(refund));
         when(refunds.save(any(Refund.class))).thenAnswer(inv -> inv.getArgument(0));
         when(orders.save(any(CustomerOrder.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(warranties.findByOrderItemOrderId(1L)).thenReturn(List.of(activeWar));
+        when(warranties.save(any(Warranty.class))).thenAnswer(inv -> inv.getArgument(0));
         when(tickets.save(any(Ticket.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Map<String, Object> result = portalService.approveRefund(600L, Map.of(), admin);
 
         assertEquals("APPROVED", result.get("status"));
         assertEquals(OrderStatus.REFUNDED, deliveredOrder.getStatus());
+        assertEquals(WarrantyStatus.VOID, activeWar.getStatus());
         verify(orders, times(1)).save(deliveredOrder);
+        verify(warranties, times(1)).save(activeWar);
+    }
+
+    @Test
+    void createWarrantyClaim_blocksRefundedOrderEvenIfWarrantyStillActive() {
+        CustomerOrder refundedOrder = makeOrder(2L, "DH-2302", OrderStatus.REFUNDED, 490_000);
+        OrderItem item = new OrderItem();
+        item.setOrder(refundedOrder);
+        item.setProductName("Sạc nhanh GaN 65W");
+        Warranty war = new Warranty();
+        war.setSerialNumber("SN-HUONG-2026-02");
+        war.setCustomer(customer);
+        war.setOrderItem(item);
+        war.setStatus(WarrantyStatus.ACTIVE);
+        war.setEndDate(java.time.LocalDate.now().plusMonths(10));
+
+        UserAccount custAcc = new UserAccount();
+        ReflectionTestUtils.setField(custAcc, "id", 2L);
+        custAcc.setEmail(customer.getEmail());
+        custAcc.setRole(AccountRole.CUSTOMER);
+        custAcc.setEnabled(true);
+        custAcc.setCustomer(customer);
+        AccountPrincipal custPrincipal = new AccountPrincipal(custAcc);
+
+        when(warranties.findBySerialNumber("SN-HUONG-2026-02")).thenReturn(Optional.of(war));
+
+        ApiException ex = assertThrows(ApiException.class, () ->
+                portalService.createWarrantyClaim(Map.of("serialNumber", "SN-HUONG-2026-02"), 10L, custPrincipal));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertTrue(ex.getMessage().contains("đã được trả hàng / hoàn tiền"));
+        verify(warrantyCases, never()).save(any());
+    }
+
+    @Test
+    void createWarrantyClaim_blocksOrderWithPendingRefund() {
+        CustomerOrder deliveredOrder = makeOrder(1L, "DH-2301", OrderStatus.DELIVERED, 3_290_000);
+        OrderItem item = new OrderItem();
+        item.setOrder(deliveredOrder);
+        item.setProductName("Đồng hồ thông minh Lotus Watch S2");
+        Warranty war = new Warranty();
+        war.setSerialNumber("SN-HUONG-2026-01");
+        war.setCustomer(customer);
+        war.setOrderItem(item);
+        war.setStatus(WarrantyStatus.ACTIVE);
+        war.setEndDate(java.time.LocalDate.now().plusMonths(10));
+
+        Refund pendingRef = new Refund();
+        pendingRef.setRefundCode("REF-20261226-WAIT");
+        pendingRef.setStatus(RefundStatus.PENDING_APPROVAL);
+
+        UserAccount custAcc = new UserAccount();
+        ReflectionTestUtils.setField(custAcc, "id", 2L);
+        custAcc.setEmail(customer.getEmail());
+        custAcc.setRole(AccountRole.CUSTOMER);
+        custAcc.setEnabled(true);
+        custAcc.setCustomer(customer);
+        AccountPrincipal custPrincipal = new AccountPrincipal(custAcc);
+
+        when(warranties.findBySerialNumber("SN-HUONG-2026-01")).thenReturn(Optional.of(war));
+        when(refunds.findFirstByOrderIdAndStatusInOrderByIdDesc(eq(1L), anyList()))
+                .thenReturn(Optional.of(pendingRef));
+
+        ApiException ex = assertThrows(ApiException.class, () ->
+                portalService.createWarrantyClaim(Map.of("serialNumber", "SN-HUONG-2026-01"), 10L, custPrincipal));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertTrue(ex.getMessage().contains("REF-20261226-WAIT"));
+        verify(warrantyCases, never()).save(any());
     }
 
     @Test

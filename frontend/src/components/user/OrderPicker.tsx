@@ -111,6 +111,7 @@ export default function OrderPicker({
                 }
                 if (mode === 'warranty') {
                     reqs.push(fetch(`${API_BASE}/api/portal/warranties`, { headers }));
+                    reqs.push(fetch(`${API_BASE}/api/portal/refunds`, { headers }));
                 }
                 if (mode === 'complaint') {
                     reqs.push(fetch(`${API_BASE}/api/portal/tickets`, { headers }));
@@ -133,9 +134,15 @@ export default function OrderPicker({
                     const rData = await responses[1].json();
                     if (!cancelled) setRefunds(Array.isArray(rData) ? rData : []);
                 }
-                if (mode === 'warranty' && responses[1]?.ok) {
-                    const wData = await responses[1].json();
-                    if (!cancelled) setWarranties(Array.isArray(wData) ? wData : []);
+                if (mode === 'warranty') {
+                    if (responses[1]?.ok) {
+                        const wData = await responses[1].json();
+                        if (!cancelled) setWarranties(Array.isArray(wData) ? wData : []);
+                    }
+                    if (responses[2]?.ok) {
+                        const rData = await responses[2].json();
+                        if (!cancelled) setRefunds(Array.isArray(rData) ? rData : []);
+                    }
                 }
                 if (mode === 'complaint' && responses[1]?.ok) {
                     const tData = await responses[1].json();
@@ -156,7 +163,7 @@ export default function OrderPicker({
     const q = search.trim().toLowerCase();
 
     const blockingRefundByOrderCode = new Map<string, PortalRefund>();
-    if (mode === 'refund') {
+    if (mode === 'refund' || mode === 'warranty') {
         for (const r of refunds) {
             const st = (r.status || '').toUpperCase();
             if (['PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID'].includes(st) && r.orderCode) {
@@ -214,13 +221,51 @@ export default function OrderPicker({
             return aBlocked - bBlocked;
         });
 
-    const filteredWarranties = warranties.filter((w) => {
-        if (!q) return true;
-        return (
-            w.serialNumber?.toLowerCase().includes(q) ||
-            w.productName?.toLowerCase().includes(q)
+    const findOrderForSerial = (serial: string) =>
+        orders.find((o) =>
+            o.items?.some((it) => it.serialNumber && it.serialNumber.toUpperCase() === serial.toUpperCase())
         );
-    });
+
+    const getWarrantyIneligibleReason = (w: PortalWarranty, matchedOrder?: PortalOrder): string | null => {
+        const orderSt = (matchedOrder?.status || '').toUpperCase();
+        const existingRefund = matchedOrder?.orderCode
+            ? blockingRefundByOrderCode.get(matchedOrder.orderCode.trim().toUpperCase())
+            : undefined;
+        if (orderSt === 'REFUNDED' || existingRefund?.status === 'PAID' || existingRefund?.status === 'APPROVED') {
+            return 'Đơn đã hoàn tiền — bảo hành đã hủy hiệu lực';
+        }
+        if (existingRefund) {
+            return `Đang có yêu cầu hoàn tiền (${existingRefund.refundCode})`;
+        }
+        if (orderSt === 'CANCELLED') {
+            return 'Đơn đã hủy — không đủ điều kiện bảo hành';
+        }
+        if (matchedOrder && orderSt !== 'DELIVERED') {
+            return 'Đơn chưa giao thành công — chưa thể bảo hành';
+        }
+        if (w.status === 'VOID') {
+            return 'Bảo hành mất hiệu lực (đơn đã trả/hoàn tiền)';
+        }
+        const daysLeft = getDaysRemaining(w.endDate);
+        if (w.status === 'EXPIRED' || (daysLeft !== null && daysLeft < 0)) {
+            return 'Thiết bị đã hết hạn bảo hành';
+        }
+        return null;
+    };
+
+    const filteredWarranties = warranties
+        .filter((w) => {
+            if (!q) return true;
+            return (
+                w.serialNumber?.toLowerCase().includes(q) ||
+                w.productName?.toLowerCase().includes(q)
+            );
+        })
+        .sort((a, b) => {
+            const aBlocked = getWarrantyIneligibleReason(a, findOrderForSerial(a.serialNumber)) ? 1 : 0;
+            const bBlocked = getWarrantyIneligibleReason(b, findOrderForSerial(b.serialNumber)) ? 1 : 0;
+            return aBlocked - bBlocked;
+        });
 
     const filteredTickets = tickets.filter((t) => {
         if (!q) return true;
@@ -229,11 +274,6 @@ export default function OrderPicker({
             t.subject?.toLowerCase().includes(q)
         );
     });
-
-    const findOrderForSerial = (serial: string) =>
-        orders.find((o) =>
-            o.items?.some((it) => it.serialNumber && it.serialNumber.toUpperCase() === serial.toUpperCase())
-        );
 
     const headerTitle =
         mode === 'refund'
@@ -381,15 +421,23 @@ export default function OrderPicker({
                                             const isSelected = selectedCode.trim().toUpperCase() === (w.serialNumber || '').toUpperCase();
                                             const daysLeft = getDaysRemaining(w.endDate);
                                             const matchedOrder = findOrderForSerial(w.serialNumber);
+                                            const ineligibleReason = getWarrantyIneligibleReason(w, matchedOrder);
+                                            const isDisabled = Boolean(ineligibleReason);
                                             return (
                                                 <button
                                                     key={w.id}
                                                     type="button"
-                                                    onClick={() => onSelectWarranty?.(w, matchedOrder)}
-                                                    className={`p-3.5 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 ${
-                                                        isSelected
-                                                            ? `${accent.bg} ${accent.ring}`
-                                                            : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-sm'
+                                                    disabled={isDisabled}
+                                                    title={ineligibleReason || undefined}
+                                                    onClick={() => {
+                                                        if (!isDisabled) onSelectWarranty?.(w, matchedOrder);
+                                                    }}
+                                                    className={`p-3.5 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between gap-2 ${
+                                                        isDisabled
+                                                            ? 'bg-slate-50/90 border-slate-200/80 opacity-65 cursor-not-allowed'
+                                                            : isSelected
+                                                            ? `${accent.bg} ${accent.ring} cursor-pointer`
+                                                            : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-sm cursor-pointer'
                                                     }`}
                                                 >
                                                     <div className="space-y-1.5">
@@ -406,14 +454,19 @@ export default function OrderPicker({
                                                         <p className="text-xs font-semibold text-slate-800 line-clamp-2">
                                                             {w.productName}
                                                         </p>
+                                                        {ineligibleReason && (
+                                                            <p className="text-[11px] font-medium text-rose-600 line-clamp-1">
+                                                                {ineligibleReason}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                     <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-[11px] text-slate-600">
                                                         <span className="inline-flex items-center gap-1">
                                                             <Calendar size={11} />
                                                             Hạn: {formatDateVi(w.endDate)}
-                                                            {daysLeft !== null && daysLeft >= 0 ? ` (${daysLeft} ngày)` : ''}
+                                                            {daysLeft !== null && daysLeft >= 0 && !isDisabled ? ` (${daysLeft} ngày)` : ''}
                                                         </span>
-                                                        {isSelected && (
+                                                        {isSelected && !isDisabled && (
                                                             <span className={`inline-flex items-center gap-1 font-bold ${accent.text}`}>
                                                                 <CheckCircle2 size={12} /> Đã chọn
                                                             </span>

@@ -614,8 +614,40 @@ public class PortalService {
                 throw new ApiException(HttpStatus.FORBIDDEN, "Số Serial này không thuộc tài khoản của bạn");
             }
         }
-        if (war.getStatus() == WarrantyStatus.VOID || war.getStatus() == WarrantyStatus.EXPIRED) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Thiết bị không còn hiệu lực bảo hành (trạng thái: " + war.getStatus() + ")");
+        CustomerOrder warrantyOrder = (war.getOrderItem() != null) ? war.getOrderItem().getOrder() : null;
+        if (warrantyOrder != null) {
+            if (warrantyOrder.getStatus() == OrderStatus.REFUNDED) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Đơn hàng " + warrantyOrder.getOrderCode() + " đã được trả hàng / hoàn tiền nên thiết bị không còn hiệu lực bảo hành");
+            }
+            if (warrantyOrder.getStatus() == OrderStatus.CANCELLED) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Đơn hàng " + warrantyOrder.getOrderCode() + " đã bị hủy nên không đủ điều kiện bảo hành");
+            }
+            if (warrantyOrder.getStatus() != OrderStatus.DELIVERED) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Chỉ sản phẩm thuộc đơn hàng đã giao thành công (DELIVERED) mới đủ điều kiện bảo hành (hiện tại: " + warrantyOrder.getStatus() + ")");
+            }
+            Optional<Refund> activeRefund = refunds.findFirstByOrderIdAndStatusInOrderByIdDesc(
+                    warrantyOrder.getId(), BLOCKING_REFUND_STATUSES);
+            if (activeRefund.isPresent()) {
+                Refund ex = activeRefund.get();
+                if (ex.getStatus() == RefundStatus.PAID || ex.getStatus() == RefundStatus.APPROVED) {
+                    throw new ApiException(HttpStatus.CONFLICT,
+                            "Đơn hàng " + warrantyOrder.getOrderCode() + " đã được duyệt hoàn tiền (#" + ex.getRefundCode()
+                                    + ") nên thiết bị không còn hiệu lực bảo hành");
+                }
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Đơn hàng " + warrantyOrder.getOrderCode() + " đang có yêu cầu hoàn tiền #" + ex.getRefundCode()
+                                + " chờ xử lý nên tạm thời không thể đăng ký bảo hành");
+            }
+        }
+        if (war.getStatus() == WarrantyStatus.VOID) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Thiết bị đã mất hiệu lực bảo hành (VOID — đơn hàng đã trả hàng hoặc hoàn tiền)");
+        }
+        if (war.getStatus() == WarrantyStatus.EXPIRED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thiết bị không còn hiệu lực bảo hành (trạng thái: EXPIRED)");
         }
         if (war.getEndDate() != null && war.getEndDate().isBefore(LocalDate.now(java.time.ZoneOffset.UTC))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Thiết bị đã hết hạn bảo hành từ ngày " + war.getEndDate());
@@ -1396,10 +1428,20 @@ public class PortalService {
         }
         refunds.save(r);
 
-        if (r.getOrder() != null && r.getOrder().getStatus() != OrderStatus.REFUNDED) {
+        if (r.getOrder() != null) {
             CustomerOrder ord = r.getOrder();
-            ord.setStatus(OrderStatus.REFUNDED);
-            orders.save(ord);
+            if (ord.getStatus() != OrderStatus.REFUNDED) {
+                ord.setStatus(OrderStatus.REFUNDED);
+                orders.save(ord);
+            }
+            // Hủy hiệu lực bảo hành (VOID) toàn bộ thiết bị thuộc đơn hàng đã hoàn tiền
+            List<Warranty> orderWarranties = warranties.findByOrderItemOrderId(ord.getId());
+            for (Warranty w : orderWarranties) {
+                if (w.getStatus() != WarrantyStatus.VOID) {
+                    w.setStatus(WarrantyStatus.VOID);
+                    warranties.save(w);
+                }
+            }
         }
 
         Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);

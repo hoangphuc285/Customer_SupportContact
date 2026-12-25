@@ -520,7 +520,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE orders SET status = 'REFUNDED', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }};",
+        "query": "UPDATE orders SET status = 'REFUNDED', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }};\nUPDATE warranties w JOIN order_items oi ON w.order_item_id = oi.id SET w.status = 'VOID', w.updated_at = UTC_TIMESTAMP() WHERE oi.order_id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }};",
         "options": {}
       },
       "id": "ab3e0b02-f044-413d-b386-c12fe2a805d7",

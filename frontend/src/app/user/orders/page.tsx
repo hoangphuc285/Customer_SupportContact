@@ -613,13 +613,59 @@ function UserOrdersHubContent() {
                                                                 </Link>
                                                             );
                                                         })()}
-                                                        <Link
-                                                            href={`/user/warranty?orderCode=${encodeURIComponent(o.orderCode)}${firstSerial ? `&serial=${encodeURIComponent(firstSerial)}` : ''}`}
-                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-[#0B1B34] text-[12.5px] font-semibold transition-colors"
-                                                        >
-                                                            <Shield size={13} className="text-[#2563EB]" />
-                                                            <span>Đăng ký bảo hành</span>
-                                                        </Link>
+                                                        {(() => {
+                                                            const st = (o.status || '').toUpperCase();
+                                                            const existingRefund = refunds.find(
+                                                                (r) =>
+                                                                    (r.orderCode || '').trim().toUpperCase() ===
+                                                                        (o.orderCode || '').trim().toUpperCase() &&
+                                                                    ['PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID'].includes(
+                                                                        (r.status || '').toUpperCase()
+                                                                    )
+                                                            );
+                                                            if (st === 'REFUNDED' || existingRefund?.status === 'PAID' || existingRefund?.status === 'APPROVED') {
+                                                                return (
+                                                                    <span
+                                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 text-slate-400 text-[12.5px] font-semibold cursor-not-allowed"
+                                                                        title="Đơn hàng đã trả hàng / hoàn tiền nên quyền bảo hành đã hủy hiệu lực"
+                                                                    >
+                                                                        <Shield size={13} />
+                                                                        <span>Bảo hành đã hủy</span>
+                                                                    </span>
+                                                                );
+                                                            }
+                                                            if (existingRefund) {
+                                                                return (
+                                                                    <span
+                                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 text-slate-400 text-[12.5px] font-semibold cursor-not-allowed"
+                                                                        title={`Đơn hàng đang có yêu cầu hoàn tiền ${existingRefund.refundCode} chờ xử lý`}
+                                                                    >
+                                                                        <Shield size={13} />
+                                                                        <span>Tạm khóa bảo hành</span>
+                                                                    </span>
+                                                                );
+                                                            }
+                                                            if (st !== 'DELIVERED') {
+                                                                return (
+                                                                    <span
+                                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 text-slate-400 text-[12.5px] font-semibold cursor-not-allowed"
+                                                                        title="Chỉ đơn hàng đã giao thành công mới đủ điều kiện bảo hành"
+                                                                    >
+                                                                        <Shield size={13} />
+                                                                        <span>Chưa thể bảo hành</span>
+                                                                    </span>
+                                                                );
+                                                            }
+                                                            return (
+                                                                <Link
+                                                                    href={`/user/warranty?orderCode=${encodeURIComponent(o.orderCode)}${firstSerial ? `&serial=${encodeURIComponent(firstSerial)}` : ''}`}
+                                                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-[#0B1B34] text-[12.5px] font-semibold transition-colors"
+                                                                >
+                                                                    <Shield size={13} className="text-[#2563EB]" />
+                                                                    <span>Đăng ký bảo hành</span>
+                                                                </Link>
+                                                            );
+                                                        })()}
                                                         <Link
                                                             href={`/user/complaint?relatedCode=${encodeURIComponent(o.orderCode)}`}
                                                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-rose-50 border border-slate-200/90 hover:border-rose-200 text-[#64748B] hover:text-rose-700 text-[12.5px] font-semibold transition-colors"
