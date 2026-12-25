@@ -313,8 +313,11 @@
         "fromEmail": "cskh-analytics@support.local",
         "toEmail": "hoangphuc2855@gmail.com",
         "subject": "=📈 [BÁO CÁO ĐIỀU HÀNH & CẢI TIẾN] Tổng hợp chỉ số vận hành CSKH VKU Store ({{ $json.period_type }})",
-        "emailFormat": "text",
-        "options": {}
+        "emailFormat": "html",
+        "options": {
+          "appendAttribution": false
+        },
+        "html": "=<div style=\"font-family:Arial,sans-serif;max-width:700px;margin:0 auto;padding:20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px\"><h2 style=\"color:#1e3a8a;margin-top:0\">📈 Báo cáo Điều hành &amp; Cải tiến CSKH ({{ $json.period_type || \"DAILY\" }})</h2><p style=\"color:#475569;margin-top:0\">Kỳ báo cáo: <b>{{ $json.start_date }} → {{ $json.end_date }}</b></p><table style=\"width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;margin-bottom:16px\"><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\"><b>Tổng Ticket:</b> {{ $json.total_tickets ?? 0 }}</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\"><b>AI tự xử lý:</b> <b style=\"color:#047857\">{{ $json.ai_self_solve_rate ?? 0 }}%</b></td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\"><b>Vi phạm SLA:</b> <b style=\"color:#b91c1c\">{{ $json.sla_breach_rate ?? 0 }}%</b></td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\"><b>CSAT / QA:</b> {{ $json.avg_csat ?? 0 }}/5.0 · {{ $json.avg_qa_score ?? 0 }}/100</td></tr><tr><td style=\"padding:8px 12px\"><b>Hoàn tiền:</b> {{ $json.total_refunds ?? 0 }} ca ({{ Number($json.total_refund_amount || 0).toLocaleString(\"vi-VN\") }} đ)</td><td style=\"padding:8px 12px\"><b>Khiếu nại / Bảo hành:</b> {{ $json.total_complaints ?? 0 }} / {{ $json.total_warranties ?? 0 }} ca</td></tr></table><div style=\"background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:16px;white-space:pre-line;line-height:1.6;color:#1f2937\">{{ $json.report_text || $json.anomaly_analysis || \"Không có báo cáo chi tiết.\" }}</div></div>"
       },
       "id": "11465aa6-94d8-4673-94fe-c9b61b99b85c",
       "name": "Gmail / Email - Báo cáo điều hành cho Quản lý",
