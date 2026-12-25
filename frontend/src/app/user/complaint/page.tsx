@@ -75,21 +75,21 @@ const SEVERITIES = [
     {
         id: 'CRITICAL',
         label: 'Khẩn cấp',
-        sla: 'SLA 2 giờ',
+        sla: 'Xử lý trong 2 giờ',
         desc: 'Sự cố đặc biệt nghiêm trọng cần can thiệp ngay lập tức.',
         badge: 'bg-rose-50 text-rose-700 border-rose-200',
     },
     {
         id: 'MAJOR',
         label: 'Nghiêm trọng',
-        sla: 'SLA 12 giờ',
+        sla: 'Xử lý trong 12 giờ',
         desc: 'Ảnh hưởng lớn tới quyền lợi, giao hàng trễ hoặc hoàn tiền sai lệch.',
         badge: 'bg-amber-50 text-amber-800 border-amber-200',
     },
     {
         id: 'MINOR',
         label: 'Thông thường',
-        sla: 'SLA 24–72 giờ',
+        sla: 'Xử lý trong 24–72 giờ',
         desc: 'Góp ý quy trình, khâu đóng gói hoặc trải nghiệm tra cứu.',
         badge: 'bg-[#EEF4FE] text-[#2563EB] border-[#D2E1FC]',
     },
@@ -224,7 +224,7 @@ function ComplaintFormContent() {
                         Gửi khiếu nại &amp; phản ánh dịch vụ
                     </h1>
                     <p className="text-[14px] text-[#64748B] mt-1">
-                        Ban Pháp chế và Trưởng bộ phận trực tiếp giám sát, xác minh minh bạch theo đúng cam kết thời gian SLA.
+                        Ban Pháp chế và Trưởng bộ phận trực tiếp giám sát, xác minh minh bạch và phản hồi đúng thời hạn cam kết.
                     </p>
                 </div>
 
@@ -247,14 +247,14 @@ function ComplaintFormContent() {
                         <div className="flex justify-center">
                             <StatusBadge
                                 status={complaintResult.status || 'OPEN'}
-                                label={COMPLAINT_STATUS_LABEL[complaintResult.status] || 'Đang thụ lý'}
+                                label={COMPLAINT_STATUS_LABEL[complaintResult.status] || 'Đã tiếp nhận'}
                             />
                         </div>
                         <h2 className="text-[22px] font-extrabold text-[#0B1B34] tracking-tight">
                             Đã ghi nhận khiếu nại của bạn
                         </h2>
                         <p className="text-[14px] text-[#526077] max-w-lg mx-auto leading-relaxed">
-                            Hồ sơ đã được chuyển tới bộ phận phụ trách với mức ưu tiên tương ứng. Chúng tôi cam kết xác minh minh bạch và phản hồi đúng hạn SLA.
+                            Hồ sơ đã được chuyển tới bộ phận phụ trách với mức ưu tiên tương ứng. Chúng tôi cam kết xác minh minh bạch và phản hồi đúng thời hạn.
                         </p>
                     </div>
 
@@ -285,7 +285,7 @@ function ComplaintFormContent() {
                         </div>
 
                         <div className="flex items-center justify-between gap-2">
-                            <span className="text-[#64748B]">Hạn giải quyết (SLA)</span>
+                            <span className="text-[#64748B]">Thời hạn giải quyết dự kiến</span>
                             <span className="font-mono font-bold text-[#0B1B34]">
                                 {complaintResult.dueAt ? formatDateVi(complaintResult.dueAt, true) : selectedSeverityObj.sla}
                             </span>
@@ -416,7 +416,7 @@ function ComplaintFormContent() {
                             <div className="space-y-3 pt-5 border-t border-slate-100">
                                 <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
                                     <Clock size={15} className="text-[#2563EB]" aria-hidden="true" />
-                                    <span>2. Mức độ nghiêm trọng &amp; cam kết SLA</span>
+                                    <span>2. Mức độ nghiêm trọng &amp; thời gian xử lý</span>
                                 </h3>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Mức độ nghiêm trọng">
@@ -452,7 +452,7 @@ function ComplaintFormContent() {
                             <div className="space-y-4 pt-5 border-t border-slate-100">
                                 <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
                                     <Building2 size={15} className="text-[#2563EB]" aria-hidden="true" />
-                                    <span>3. Bộ phận tiếp nhận &amp; mã tham chiếu</span>
+                                    <span>3. Bộ phận tiếp nhận &amp; mã liên quan</span>
                                 </h3>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -537,8 +537,8 @@ function ComplaintFormContent() {
                                             value={evidenceUrl}
                                             onChange={setEvidenceUrl}
                                             accent="violet"
-                                            placeholder="Hoặc dán link ảnh chụp màn hình, hóa đơn..."
-                                            helperText="Tải trực tiếp ảnh (JPG, PNG, WEBP, GIF) hoặc PDF tối đa 5 MB để xác minh khiếu nại."
+                                            placeholder="Hoặc dán đường dẫn ảnh chụp màn hình, hóa đơn..."
+                                            helperText="Hỗ trợ tải trực tiếp ảnh (JPG, PNG) hoặc tệp PDF tối đa 5 MB để xác minh nhanh hơn."
                                         />
                                     </div>
                                 </div>
@@ -591,8 +591,8 @@ function ComplaintFormContent() {
                                     </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-[#64748B]">Cam kết SLA</dt>
-                                    <dd className="font-mono font-bold text-[#2563EB]">{selectedSeverityObj.sla}</dd>
+                                    <dt className="text-[#64748B]">Thời gian xử lý</dt>
+                                    <dd className="font-semibold text-[#2563EB]">{selectedSeverityObj.sla}</dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
                                     <dt className="text-[#64748B]">Bộ phận</dt>

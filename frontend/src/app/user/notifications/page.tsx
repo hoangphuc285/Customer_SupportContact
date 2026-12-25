@@ -284,8 +284,8 @@ export default function UserNotificationsPage() {
             showToast(
                 customToast ||
                     (nextOptOut
-                        ? 'Đã tắt nhận thông báo chủ động.'
-                        : 'Đã bật nhận thông báo chủ động từ LotusCare.')
+                        ? 'Đã tắt nhận thông báo tự động.'
+                        : 'Đã bật nhận thông báo tự động từ LotusCare.')
             );
             return true;
         } catch {

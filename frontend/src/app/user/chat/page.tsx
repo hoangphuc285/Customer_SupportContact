@@ -384,7 +384,7 @@ export default function UserPortalChatPage() {
                         id: Date.now(),
                         senderType: 'SYSTEM',
                         contentOriginal:
-                            'Đã chuyển tiếp yêu cầu tới Chuyên viên CSKH trực ca. Chuyên viên sẽ phản hồi bạn trong giây lát.',
+                            'Đã chuyển tiếp yêu cầu tới Chuyên viên hỗ trợ trực ca. Chuyên viên sẽ phản hồi bạn trong giây lát.',
                         createdAt: new Date().toISOString(),
                     },
                 ]);
@@ -444,7 +444,7 @@ export default function UserPortalChatPage() {
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold shadow-sm transition-colors cursor-pointer"
                     >
                         <Plus size={14} />
-                        <span>Phiên mới</span>
+                        <span>Hội thoại mới</span>
                     </button>
                 </div>
             </div>
@@ -488,11 +488,11 @@ export default function UserPortalChatPage() {
                     <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1.5">
                         {loadingSessions ? (
                             <div className="p-4 text-center text-[13px] text-[#64748B]">
-                                Đang tải danh sách phiên...
+                                Đang tải lịch sử hội thoại...
                             </div>
                         ) : sessions.length === 0 ? (
                             <div className="p-4 text-center text-[13px] text-[#64748B]">
-                                Chưa có phiên trò chuyện nào trước đó.
+                                Chưa có cuộc trò chuyện nào trước đó.
                             </div>
                         ) : (
                             sessions.map((s) => {
@@ -581,14 +581,14 @@ export default function UserPortalChatPage() {
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2">
                                     <h2 className="font-bold text-[14.5px] text-[#0B1B34] truncate">
-                                        {needHumanSupport ? 'Chuyên viên CSKH LotusCare' : 'Trợ lý AI LotusCare'}
+                                        {needHumanSupport ? 'Chuyên viên hỗ trợ LotusCare' : 'Trợ lý AI LotusCare'}
                                     </h2>
                                     <span className="hidden lg:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-[#059669] shrink-0">
-                                        {needHumanSupport ? 'Đang tiếp quản' : 'Trực tuyến'}
+                                        {needHumanSupport ? 'Chuyên viên đang hỗ trợ' : 'Trực tuyến'}
                                     </span>
                                 </div>
                                 <p className="text-[12px] text-[#64748B] truncate">
-                                    Phiên: <span className="font-mono font-semibold text-[#334155]">{conversationId}</span>
+                                    Mã hội thoại: <span className="font-mono font-semibold text-[#334155]">{conversationId}</span>
                                 </p>
                             </div>
                         </div>
@@ -608,7 +608,7 @@ export default function UserPortalChatPage() {
                                     type="button"
                                     onClick={handleEscalateToHuman}
                                     disabled={loading}
-                                    title="Chuyển sang gặp chuyên viên CSKH"
+                                    title="Chuyển sang gặp chuyên viên hỗ trợ"
                                     className="px-2.5 lg:px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-[#EEF4FE] hover:border-blue-200 text-[#0B1B34] hover:text-[#2563EB] text-[12.5px] font-semibold transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                                 >
                                     <Headphones size={13.5} />

@@ -183,7 +183,7 @@ function NewTicketFormContent() {
                         Gửi phiếu yêu cầu hỗ trợ
                     </h1>
                     <p className="text-[14px] text-[#64748B] mt-1">
-                        Hệ thống cấp mã theo dõi ngay lập tức và tự động điều phối tới đúng chuyên viên theo cam kết SLA.
+                        Hệ thống cấp mã theo dõi ngay lập tức và tự động chuyển tới đúng chuyên viên phụ trách trong thời gian sớm nhất.
                     </p>
                 </div>
 
@@ -297,7 +297,7 @@ function NewTicketFormContent() {
                                 Mô tả vấn đề bạn cần hỗ trợ
                             </h2>
                             <p className="text-[13px] text-[#64748B] mt-0.5">
-                                Điền thông tin và đính kèm đơn hàng liên quan (nếu có) để chuyên viên nắm rõ ngữ cảnh ngay khi tiếp nhận.
+                                Điền thông tin và đính kèm đơn hàng liên quan (nếu có) để chuyên viên nắm rõ thông tin và hỗ trợ nhanh hơn.
                             </p>
                         </div>
 
@@ -466,8 +466,8 @@ function NewTicketFormContent() {
                                         value={formData.attachmentUrl}
                                         onChange={(url) => setFormData({ ...formData, attachmentUrl: url })}
                                         accent="violet"
-                                        placeholder="Hoặc dán đường dẫn ảnh lỗi, chứng từ liên quan..."
-                                        helperText="Tải trực tiếp ảnh (JPG, PNG, WEBP, GIF) hoặc PDF tối đa 5 MB."
+                                        placeholder="Hoặc dán đường dẫn ảnh lỗi, hóa đơn liên quan..."
+                                        helperText="Hỗ trợ tải trực tiếp ảnh (JPG, PNG) hoặc tệp PDF tối đa 5 MB."
                                     />
                                 </div>
                             </div>
@@ -522,7 +522,7 @@ function NewTicketFormContent() {
                                     {
                                         href: '/user/complaint',
                                         title: 'Khiếu nại dịch vụ',
-                                        desc: 'Xử lý ưu tiên với cam kết SLA',
+                                        desc: 'Ưu tiên tiếp nhận và giải quyết sớm',
                                         icon: AlertTriangle,
                                     },
                                 ].map((item) => {

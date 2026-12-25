@@ -213,7 +213,7 @@ function RefundFormContent() {
                             Đã tiếp nhận yêu cầu hoàn tiền
                         </h2>
                         <p className="text-[14px] text-[#526077] max-w-lg mx-auto leading-relaxed">
-                            Yêu cầu của bạn đã được chuyển tới bộ phận Kế toán để đối soát và phê duyệt. Tiến độ giải ngân sẽ cập nhật tại Lịch sử hoàn tiền và Thông báo.
+                            Yêu cầu của bạn đã được chuyển tới bộ phận Kế toán để kiểm tra và phê duyệt. Tiến độ chuyển tiền hoàn sẽ được cập nhật tại Lịch sử hoàn tiền và Thông báo.
                         </p>
                     </div>
 
@@ -476,8 +476,8 @@ function RefundFormContent() {
                                     value={evidenceUrl}
                                     onChange={setEvidenceUrl}
                                     accent="violet"
-                                    placeholder="Hoặc dán link ảnh Google Drive, Imgur, video mở hộp..."
-                                    helperText="Hỗ trợ tải trực tiếp ảnh (JPG, PNG, WEBP, GIF) hoặc PDF tối đa 5 MB để Kế toán duyệt nhanh hơn."
+                                    placeholder="Hoặc dán đường dẫn ảnh, video mở hộp sản phẩm..."
+                                    helperText="Hỗ trợ tải trực tiếp ảnh (JPG, PNG) hoặc tệp PDF tối đa 5 MB để Kế toán duyệt nhanh hơn."
                                 />
                             </div>
 

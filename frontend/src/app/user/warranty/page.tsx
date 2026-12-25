@@ -44,7 +44,7 @@ const SERVICE_TYPES = [
     {
         id: 'SEND_IN',
         title: 'Gửi máy qua bưu tá',
-        desc: 'Miễn phí 2 chiều — shipper lấy máy tại nhà và hoàn trả sau sửa chữa.',
+        desc: 'Miễn phí 2 chiều — nhân viên giao nhận lấy máy tại nhà và hoàn trả sau sửa chữa.',
         badge: 'Khuyên dùng',
         icon: Truck,
     },
@@ -149,7 +149,7 @@ function WarrantyFormContent() {
         const payload: Record<string, any> = {
             serialNumber: serialNumber.trim().toUpperCase(),
             serviceType,
-            issueDescription: fullDescription || 'Kiểm tra và thẩm định bảo hành thiết bị',
+            issueDescription: fullDescription || 'Kiểm tra và bảo hành thiết bị',
             orderCode: orderCode.trim().toUpperCase() || undefined,
         };
         if (user?.customerId || user?.id) {
@@ -347,13 +347,13 @@ function WarrantyFormContent() {
                             <div className="space-y-4 pt-2 border-t border-slate-100">
                                 <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
                                     <Tag size={15} className="text-[#2563EB]" aria-hidden="true" />
-                                    <span>1. Định danh thiết bị</span>
+                                    <span>1. Thông tin thiết bị</span>
                                 </h3>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
                                         <label htmlFor="warranty-serial" className="block text-[13px] font-semibold text-[#334155]">
-                                            Số Serial Number (S/N) <span className="text-rose-600">*</span>
+                                            Số Serial / Mã máy (S/N) <span className="text-rose-600">*</span>
                                         </label>
                                         <input
                                             id="warranty-serial"
@@ -371,7 +371,7 @@ function WarrantyFormContent() {
                                             className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] font-mono font-semibold text-[#0B1B34] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors"
                                         />
                                         <p className="text-[12px] text-[#64748B]">
-                                            Xem trên tem barcode mặt lưng máy hoặc hóa đơn mua hàng.
+                                            Xem trên tem mã vạch mặt lưng máy hoặc hóa đơn mua hàng.
                                         </p>
                                     </div>
 

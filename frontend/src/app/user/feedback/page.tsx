@@ -165,7 +165,7 @@ function FeedbackContent() {
                         </h2>
                         <p className="text-[14px] text-[#526077] leading-relaxed">
                             Bạn đã chấm <strong className="text-[#0B1B34]">{rating}/5 sao</strong> ({RATING_LABELS[rating]}) cho phiếu{' '}
-                            <span className="font-mono font-bold text-[#2563EB]">#{ticketInput}</span>. Ý kiến của bạn đã được ghi nhận vào hệ thống CSAT.
+                            <span className="font-mono font-bold text-[#2563EB]">#{ticketInput}</span>. Ý kiến của bạn đã được LotusCare ghi nhận để nâng cao chất lượng phục vụ.
                         </p>
                     </div>
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
@@ -191,7 +191,7 @@ function FeedbackContent() {
                         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
                             <div>
                                 <h2 className="text-[17px] font-bold text-[#0B1B34]">
-                                    Khảo sát mức độ hài lòng (CSAT)
+                                    Khảo sát mức độ hài lòng
                                 </h2>
                                 <p className="text-[13px] text-[#64748B] mt-0.5">
                                     Chọn phiếu đã được hỗ trợ và chia sẻ cảm nhận của bạn.
@@ -331,7 +331,7 @@ function FeedbackContent() {
                                 </li>
                                 <li className="flex items-start gap-2">
                                     <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" />
-                                    <span>Các đánh giá chưa hài lòng sẽ được Trưởng nhóm CSKH rà soát và liên hệ lại.</span>
+                                    <span>Các đánh giá chưa hài lòng sẽ được Trưởng nhóm Chăm sóc khách hàng rà soát và liên hệ lại.</span>
                                 </li>
                                 <li className="flex items-start gap-2">
                                     <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" />

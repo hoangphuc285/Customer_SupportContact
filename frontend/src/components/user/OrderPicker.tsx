@@ -185,7 +185,7 @@ export default function OrderPicker({
             : mode === 'warranty'
             ? 'Chọn thiết bị / đơn hàng bảo hành của bạn'
             : mode === 'complaint'
-            ? 'Chọn đơn hàng hoặc vé hỗ trợ liên quan'
+            ? 'Chọn đơn hàng hoặc phiếu hỗ trợ liên quan'
             : 'Đính kèm đơn hàng của bạn (tùy chọn)';
 
     const headerDesc =
@@ -195,7 +195,7 @@ export default function OrderPicker({
             ? 'Chọn thiết bị đã mua để tự động điền số Serial và mã đơn hàng liên kết.'
             : mode === 'complaint'
             ? 'Giúp bộ phận phụ trách tra cứu đúng giao dịch hoặc phiếu hỗ trợ ngay lập tức.'
-            : 'Chọn một đơn hàng để nhân viên hỗ trợ nắm ngay ngữ cảnh khi tiếp nhận.';
+            : 'Chọn một đơn hàng để chuyên viên nắm rõ thông tin và hỗ trợ nhanh hơn.';
 
     return (
         <section className="rounded-xl border border-slate-200/80 bg-[#F4F7FB] overflow-hidden">
@@ -228,7 +228,7 @@ export default function OrderPicker({
                                 <div>
                                     <p className="font-bold text-slate-900">Đăng nhập để chọn từ danh sách đơn hàng của bạn</p>
                                     <p className="text-slate-600 mt-0.5">
-                                        Bạn vẫn có thể nhập mã thủ công ở form bên dưới, hoặc đăng nhập để tự động điền thông tin.
+                                        Bạn vẫn có thể nhập mã thủ công ở biểu mẫu bên dưới, hoặc đăng nhập để tự động điền thông tin.
                                     </p>
                                 </div>
                             </div>
@@ -283,7 +283,7 @@ export default function OrderPicker({
                                             }`}
                                         >
                                             <Ticket size={13} />
-                                            <span>Vé hỗ trợ ({tickets.length})</span>
+                                            <span>Phiếu hỗ trợ ({tickets.length})</span>
                                         </button>
                                     </div>
                                 )}
@@ -300,7 +300,7 @@ export default function OrderPicker({
                                                 mode === 'warranty'
                                                     ? 'Lọc theo số Serial hoặc tên sản phẩm...'
                                                     : mode === 'complaint' && complaintSource === 'tickets'
-                                                    ? 'Lọc theo mã vé hoặc tiêu đề...'
+                                                    ? 'Lọc theo mã phiếu hoặc tiêu đề...'
                                                     : 'Lọc theo mã đơn hoặc tên sản phẩm...'
                                             }
                                             className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-[#0B1B34] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB]"
@@ -371,7 +371,7 @@ export default function OrderPicker({
                             ) : mode === 'complaint' && complaintSource === 'tickets' ? (
                                 filteredTickets.length === 0 ? (
                                     <div className="p-5 rounded-xl bg-white border border-dashed border-slate-300 text-center text-xs text-slate-600">
-                                        Chưa có vé hỗ trợ nào. Bạn có thể chuyển sang tab Đơn hàng hoặc nhập mã thủ công.
+                                        Chưa có phiếu hỗ trợ nào. Bạn có thể chuyển sang mục Đơn hàng hoặc nhập mã thủ công.
                                     </div>
                                 ) : (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-64 overflow-y-auto pr-0.5">

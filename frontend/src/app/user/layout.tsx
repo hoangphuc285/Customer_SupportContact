@@ -48,7 +48,7 @@ const SERVICE_MENU_ITEMS: DropdownItem[] = [
     {
         href: '/user/complaint',
         label: 'Khiếu nại dịch vụ',
-        desc: 'Tiếp nhận sự cố và xử lý ưu tiên theo SLA',
+        desc: 'Tiếp nhận sự cố và ưu tiên xử lý nhanh chóng',
         icon: AlertTriangle,
     },
 ];

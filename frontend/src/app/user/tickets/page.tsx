@@ -215,7 +215,7 @@ function buildTicketProgressSteps(ticket: TicketItem, messages: TicketMessage[])
         if (ticket.dueAt) {
             return `Dự kiến ${formatDayMonth(ticket.dueAt)}`;
         }
-        return 'Theo cam kết SLA';
+        return 'Đang cập nhật';
     })();
 
     const step5Subtext = status === 'CLOSED' ? 'Đã hoàn tất' : 'Sau khi bạn xác nhận';
@@ -232,7 +232,7 @@ function buildTicketProgressSteps(ticket: TicketItem, messages: TicketMessage[])
             label: 'Đã phân công',
             subtext: assignee
                 ? formatDateDotTime(firstResponseTime || ticket.createdAt) || assignee
-                : 'Đang điều phối',
+                : 'Đang phân công',
             state: getState(1),
         },
         {
@@ -812,7 +812,7 @@ function UserTicketsContent() {
                                     </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-4">
-                                    <dt className="text-[#64748B]">Hạn xử lý (SLA)</dt>
+                                    <dt className="text-[#64748B]">Hạn xử lý dự kiến</dt>
                                     <dd
                                         className={`font-bold text-right ${
                                             selectedTicket.slaBreached ? 'text-rose-600' : 'text-[#0B1B34]'
@@ -820,7 +820,7 @@ function UserTicketsContent() {
                                     >
                                         {selectedTicket.dueAt
                                             ? formatDateDotTime(selectedTicket.dueAt)
-                                            : 'Theo cam kết SLA'}
+                                            : 'Đang cập nhật'}
                                     </dd>
                                 </div>
                             </dl>
@@ -960,7 +960,7 @@ function UserTicketsContent() {
                                     Đăng nhập để xem phiếu hỗ trợ của bạn
                                 </h2>
                                 <p className="text-[13.5px] text-[#64748B] max-w-md mx-auto">
-                                    Theo dõi tiến trình xử lý 5 bước, hạn SLA và trao đổi trực tiếp với chuyên viên phụ trách sau khi đăng nhập.
+                                    Theo dõi tiến trình xử lý 5 bước, thời hạn dự kiến và trao đổi trực tiếp với chuyên viên phụ trách sau khi đăng nhập.
                                 </p>
                             </div>
                             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
@@ -1088,7 +1088,7 @@ function UserTicketsContent() {
                                             <p className="text-[13px] text-[#64748B] mt-0.5 truncate">
                                                 Phụ trách: <span className="font-medium text-[#334155]">{assignee}</span>
                                                 {ticket.dueAt && (
-                                                    <span> · SLA: {formatDateDotTime(ticket.dueAt)}</span>
+                                                    <span> · Hạn xử lý: {formatDateDotTime(ticket.dueAt)}</span>
                                                 )}
                                             </p>
                                         </div>

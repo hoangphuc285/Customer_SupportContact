@@ -71,7 +71,7 @@ const FAQ_ITEMS: FaqItem[] = [
         id: 'sla-time',
         category: 'TICKET',
         question: 'Bao lâu thì yêu cầu của tôi được phản hồi?',
-        answer: 'Theo cam kết SLA của LotusCare: sự cố khẩn cấp (P1) phản hồi trong 15 phút, yêu cầu ưu tiên cao như hoàn tiền (P2) trong 1 giờ, yêu cầu tiêu chuẩn (P3) trong 24 giờ và mức thấp (P4) trong 48 giờ.',
+        answer: 'LotusCare cam kết thời gian phản hồi rõ ràng: sự cố khẩn cấp phản hồi trong 15 phút, yêu cầu ưu tiên cao (như hoàn tiền) trong 1 giờ, yêu cầu thông thường trong 24 giờ và mức thấp trong 48 giờ.',
     },
     {
         id: 'late-order',
@@ -92,8 +92,8 @@ const FAQ_ITEMS: FaqItem[] = [
     {
         id: 'warranty-serial',
         category: 'WARRANTY',
-        question: 'Cách kiểm tra thời hạn bảo hành theo số Serial?',
-        answer: 'Mở mục "Bảo hành chính hãng" hoặc tab Bảo hành trong "Đơn hàng & Lịch sử", chọn thiết bị đã mua hoặc nhập số Serial (SN-...) để kiểm tra hạn 12–24 tháng và đăng ký sửa chữa miễn phí vận chuyển 2 chiều.',
+        question: 'Cách kiểm tra thời hạn bảo hành của thiết bị?',
+        answer: 'Mở mục "Bảo hành chính hãng" hoặc mục Bảo hành trong "Đơn hàng & Lịch sử", chọn thiết bị đã mua hoặc nhập số Serial / mã máy (SN-...) để kiểm tra hạn 12–24 tháng và đăng ký sửa chữa miễn phí vận chuyển 2 chiều.',
         actionHref: '/user/warranty',
         actionLabel: 'Đăng ký bảo hành',
     },
@@ -131,7 +131,7 @@ const FALLBACK_KB_DOCS: KbDocument[] = [
     {
         id: 3,
         sourceKey: 'sla-commitment-rules',
-        title: 'Cam kết thời gian xử lý (SLA)',
+        title: 'Cam kết thời gian xử lý',
         category: 'SLA',
         version: '1',
         language: 'vi',
@@ -150,11 +150,30 @@ const FALLBACK_KB_DOCS: KbDocument[] = [
     },
 ];
 
-function cleanCustomerTitle(rawTitle: string): string {
-    return (rawTitle || '')
+function cleanCustomerTitle(rawTitle: string, category?: string): string {
+    const cleaned = (rawTitle || '')
         .replace(/\s*\((?:Luồng|Flow)\s*L\d+[^)]*\)/gi, '')
+        .replace(/\s*\(SLA\)/gi, '')
         .replace(/\bVKU Store\b/gi, 'LotusCare')
         .trim();
+
+    // If backend returns a raw internal filename (e.g. Tai_Lieu_VKU_V2), present a clear customer-friendly title
+    if (!cleaned || /[_]/.test(cleaned) || /\bVKU\b/i.test(cleaned)) {
+        switch ((category || '').toUpperCase()) {
+            case 'POLICY':
+                return 'Chính sách đổi trả & hoàn tiền 7 ngày';
+            case 'WARRANTY':
+                return 'Chính sách bảo hành thiết bị chính hãng';
+            case 'COMPLAINT':
+                return 'Quy trình tiếp nhận & xử lý khiếu nại';
+            case 'SHIPPING':
+            case 'ORDER_LOOKUP':
+                return 'Chính sách giao hàng & tra cứu đơn';
+            default:
+                return 'Chính sách & Cam kết thời gian hỗ trợ LotusCare';
+        }
+    }
+    return cleaned;
 }
 
 function getPolicySummary(category: string): { short: string; bullets: string[]; modalTab: ModalActionType; actionLabel: string } {
@@ -164,7 +183,7 @@ function getPolicySummary(category: string): { short: string; bullets: string[];
                 short: 'Đổi trả hoặc hoàn tiền 100% trong 7 ngày nếu lỗi từ nhà sản xuất.',
                 bullets: [
                     'Áp dụng đổi mới hoặc hoàn tiền 100% trong vòng 7 ngày kể từ ngày nhận hàng đối với lỗi kỹ thuật.',
-                    'Phân cấp duyệt minh bạch: đơn ≤ 500.000đ duyệt tự động khi hợp lệ; > 500.000đ đến 5.000.000đ Trưởng nhóm CSKH duyệt; > 5.000.000đ Quản lý duyệt.',
+                    'Quy trình duyệt minh bạch: đơn ≤ 500.000đ duyệt tự động khi hợp lệ; > 500.000đ đến 5.000.000đ Trưởng nhóm duyệt; > 5.000.000đ Quản lý duyệt.',
                     'Tiền hoàn về tài khoản trong 24–48 giờ (tối đa 3–5 ngày làm việc tùy ngân hàng).',
                 ],
                 modalTab: 'REFUND',
@@ -174,7 +193,7 @@ function getPolicySummary(category: string): { short: string; bullets: string[];
             return {
                 short: 'Bảo hành tiêu chuẩn 12–24 tháng theo số Serial, miễn phí vận chuyển 2 chiều.',
                 bullets: [
-                    'Thời hạn bảo hành từ 12 đến 24 tháng theo từng sản phẩm và số Serial (SN-...).',
+                    'Thời hạn bảo hành từ 12 đến 24 tháng theo từng sản phẩm và số Serial / mã máy (SN-...).',
                     'Hỗ trợ 3 hình thức: gửi qua bưu điện, mang trực tiếp đến trạm LotusCare hoặc kỹ thuật viên hỗ trợ tận nơi.',
                     'Hỗ trợ 100% phí vận chuyển 2 chiều cho thiết bị đủ điều kiện bảo hành.',
                     'Từ chối bảo hành với thiết bị rơi vỡ, ngấm nước hoặc rách tem bảo hành.',
@@ -184,10 +203,10 @@ function getPolicySummary(category: string): { short: string; bullets: string[];
             };
         case 'COMPLAINT':
             return {
-                short: 'Tiếp nhận phản ánh dịch vụ và chuyển thẳng tới Ban Quản lý theo hạn mức SLA.',
+                short: 'Tiếp nhận phản ánh dịch vụ và chuyển thẳng tới Ban Quản lý để ưu tiên giải quyết.',
                 bullets: [
-                    'Mọi phản ánh về chất lượng phục vụ, giao hàng hoặc sản phẩm được định tuyến tự động đến đúng phòng ban.',
-                    'Khiếu nại mức Khẩn cấp (P1) có thời gian phản hồi mục tiêu ≤ 15 phút và xử lý ≤ 2 giờ.',
+                    'Mọi phản ánh về chất lượng phục vụ, giao hàng hoặc sản phẩm được chuyển tự động đến đúng bộ phận phụ trách.',
+                    'Khiếu nại mức Khẩn cấp được phản hồi trong 15 phút và giải quyết trong 2 giờ.',
                     'Khách hàng theo dõi đầy đủ tiến trình xử lý tại mục Phiếu của tôi.',
                 ],
                 modalTab: 'COMPLAINT',
@@ -200,19 +219,19 @@ function getPolicySummary(category: string): { short: string; bullets: string[];
                 bullets: [
                     'Tra cứu trạng thái đơn hàng và số Serial trực tiếp trong mục Đơn hàng & Lịch sử.',
                     'Nhắn mã đơn (DH-...) vào Live Chat 24/7 để kiểm tra tiến độ vận chuyển tức thì.',
-                    'Đơn trễ dự kiến sẽ được hệ thống chủ động gửi thông báo cập nhật và đôn đốc giao gấp.',
+                    'Đơn trễ dự kiến sẽ được hệ thống tự động gửi thông báo cập nhật và đôn đốc giao gấp.',
                 ],
                 modalTab: 'SHIPPING',
                 actionLabel: 'Hỗ trợ đơn hàng',
             };
         default:
             return {
-                short: 'Phản hồi ưu tiên từ 15 phút đến 1 giờ, giải quyết đúng hạn theo mức độ ưu tiên.',
+                short: 'Phản hồi nhanh từ 15 phút đến 1 giờ, giải quyết đúng hẹn theo mức độ ưu tiên.',
                 bullets: [
-                    'P1 (Khẩn cấp): Phản hồi ≤ 15 phút, giải quyết ≤ 4 giờ (khiếu nại ≤ 2 giờ).',
-                    'P2 (Cao): Phản hồi ≤ 1 giờ, giải quyết ≤ 24 giờ (hoàn tiền ≤ 12 giờ).',
-                    'P3 (Trung bình): Phản hồi ≤ 24 giờ, giải quyết ≤ 72 giờ.',
-                    'P4 (Thấp): Phản hồi ≤ 48 giờ, giải quyết ≤ 120 giờ.',
+                    'Mức Khẩn cấp: Phản hồi trong 15 phút, giải quyết trong 4 giờ (riêng khiếu nại trong 2 giờ).',
+                    'Mức Ưu tiên cao: Phản hồi trong 1 giờ, giải quyết trong 24 giờ (riêng hoàn tiền trong 12 giờ).',
+                    'Mức Thông thường: Phản hồi trong 24 giờ, giải quyết trong 72 giờ.',
+                    'Mức Thấp: Phản hồi trong 48 giờ, giải quyết trong 120 giờ.',
                 ],
                 modalTab: 'SHIPPING',
                 actionLabel: 'Gửi phiếu hỗ trợ',
@@ -405,7 +424,7 @@ function FaqContent() {
                         code: data.refundCode || 'REF-REQ',
                         ticketCode: data.ticketCode,
                         title: 'Đã tiếp nhận yêu cầu đổi trả & hoàn tiền',
-                        staffName: data.staffName || 'Bộ phận Kế toán & CSKH',
+                        staffName: data.staffName || 'Bộ phận Kế toán & Hỗ trợ',
                         description: `Yêu cầu đổi trả đơn hàng #${refundForm.orderCode} đã được tạo thành công.`,
                     });
                 } else {
@@ -433,8 +452,8 @@ function FaqContent() {
                         code: data.complaintCode || 'CP-INTAKE',
                         ticketCode: data.ticketCode,
                         title: 'Đã tiếp nhận khiếu nại dịch vụ',
-                        staffName: data.staffName || 'Trưởng nhóm CSKH',
-                        description: 'Khiếu nại của bạn đã được chuyển tới bộ phận chuyên trách theo cam kết SLA.',
+                        staffName: data.staffName || 'Trưởng nhóm Chăm sóc khách hàng',
+                        description: 'Khiếu nại của bạn đã được chuyển tới bộ phận chuyên trách để ưu tiên xử lý sớm nhất.',
                     });
                 } else {
                     setSubmitError(data.message || data.error || 'Vui lòng đăng nhập để gửi khiếu nại.');
@@ -455,7 +474,7 @@ function FaqContent() {
                         code: data.ticketCode || 'TK-SHIP',
                         ticketCode: data.ticketCode,
                         title: 'Đã gửi yêu cầu hỗ trợ đơn hàng',
-                        staffName: data.assignee || data.assigneeName || 'Điều phối viên giao vận',
+                        staffName: data.assignee || data.assigneeName || 'Chuyên viên giao vận',
                         description: `Phiếu hỗ trợ cho đơn hàng #${shippingForm.orderCode} đã được tiếp nhận.`,
                     });
                 } else {
@@ -485,7 +504,7 @@ function FaqContent() {
 
     const filteredDocs = documents.filter((doc) => {
         if (!q) return true;
-        const cleanTitle = cleanCustomerTitle(doc.title).toLowerCase();
+        const cleanTitle = cleanCustomerTitle(doc.title, doc.category).toLowerCase();
         const summary = getPolicySummary(doc.category).short.toLowerCase();
         return cleanTitle.includes(q) || summary.includes(q) || (doc.category || '').toLowerCase().includes(q);
     });
@@ -505,7 +524,7 @@ function FaqContent() {
                         Câu hỏi thường gặp &amp; Chính sách
                     </h1>
                     <p className="text-[14.5px] sm:text-[15.5px] text-slate-300 mt-2.5">
-                        Tìm câu trả lời nhanh hoặc tra cứu chính sách chính thức từ thư viện tri thức LotusCare
+                        Tìm câu trả lời nhanh hoặc tra cứu các chính sách chính thức của LotusCare
                     </p>
 
                     <form
@@ -670,21 +689,16 @@ function FaqContent() {
                                 <div className="space-y-3.5 mt-4">
                                     {(filteredDocs.length > 0 ? filteredDocs : documents).map((doc) => {
                                         const info = getPolicySummary(doc.category);
-                                        const cleanTitle = cleanCustomerTitle(doc.title);
+                                        const cleanTitle = cleanCustomerTitle(doc.title, doc.category);
 
                                         return (
                                             <div
                                                 key={doc.id}
                                                 className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)] hover:border-blue-200 transition-colors"
                                             >
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <h3 className="text-[15px] font-bold text-[#0B1B34] leading-snug">
-                                                        {cleanTitle}
-                                                    </h3>
-                                                    <span className="text-[11px] font-semibold text-[#64748B] bg-[#F4F7FB] px-2 py-0.5 rounded shrink-0">
-                                                        v{doc.version || '1'}
-                                                    </span>
-                                                </div>
+                                                <h3 className="text-[15px] font-bold text-[#0B1B34] leading-snug">
+                                                    {cleanTitle}
+                                                </h3>
                                                 <p className="text-[13.5px] text-[#526077] leading-relaxed mt-1.5">
                                                     {info.short}
                                                 </p>
@@ -750,10 +764,10 @@ function FaqContent() {
                             <div>
                                 <div className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-blue-300 uppercase tracking-wider">
                                     <BookOpen size={13} />
-                                    <span>Chính sách LotusCare · v{selectedDoc.version || '1'}</span>
+                                    <span>Chính sách LotusCare</span>
                                 </div>
                                 <h3 id="kb-policy-title" className="text-[18px] font-bold mt-1">
-                                    {cleanCustomerTitle(selectedDoc.title)}
+                                    {cleanCustomerTitle(selectedDoc.title, selectedDoc.category)}
                                 </h3>
                             </div>
                             <button
@@ -1097,9 +1111,9 @@ function FaqContent() {
                                                         }
                                                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                     >
-                                                        <option value="CRITICAL">Khẩn cấp (P1 · phản hồi ≤ 15p)</option>
-                                                        <option value="MAJOR">Nghiêm trọng (P2 · phản hồi ≤ 1h)</option>
-                                                        <option value="MINOR">Tiêu chuẩn (P3 · phản hồi ≤ 24h)</option>
+                                                        <option value="CRITICAL">Khẩn cấp (phản hồi trong 15 phút)</option>
+                                                        <option value="MAJOR">Nghiêm trọng (phản hồi trong 1 giờ)</option>
+                                                        <option value="MINOR">Thông thường (phản hồi trong 24 giờ)</option>
                                                     </select>
                                                 </div>
                                             </div>

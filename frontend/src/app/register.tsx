@@ -303,7 +303,7 @@ export default function RegisterPage() {
                     {/* BOTTOM INFO BAR */}
                     <div className="relative z-10 text-center text-[11px] text-white/60 pt-2 flex items-center justify-center gap-2">
                         <ShieldCheck size={13} className="text-lime-400/80" />
-                        <span>LotusCare • Bảo mật tài khoản với Spring Security</span>
+                        <span>LotusCare • Bảo mật tài khoản khách hàng</span>
                     </div>
                 </div>
             </div>

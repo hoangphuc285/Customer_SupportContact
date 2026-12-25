@@ -494,8 +494,8 @@ function UserOrdersHubContent() {
                                                                 <thead>
                                                                     <tr className="bg-[#F4F7FB] text-[#64748B] text-[12px]">
                                                                         <th className="py-2.5 px-3.5 font-semibold">Sản phẩm</th>
-                                                                        <th className="py-2.5 px-3 font-semibold">Serial</th>
-                                                                        <th className="py-2.5 px-3 font-semibold text-center">SL</th>
+                                                                        <th className="py-2.5 px-3 font-semibold">Mã máy (Serial)</th>
+                                                                        <th className="py-2.5 px-3 font-semibold text-center">Số lượng</th>
                                                                         <th className="py-2.5 px-3 font-semibold text-center">Bảo hành</th>
                                                                         <th className="py-2.5 px-3.5 font-semibold text-right">Đơn giá</th>
                                                                     </tr>
@@ -507,7 +507,7 @@ function UserOrdersHubContent() {
                                                                                 <p className="font-semibold text-[#0B1B34]">{it.productName}</p>
                                                                                 {it.sku && (
                                                                                     <p className="text-[11.5px] font-mono text-[#64748B]">
-                                                                                        SKU: {it.sku}
+                                                                                        Mã SP: {it.sku}
                                                                                     </p>
                                                                                 )}
                                                                             </td>
@@ -530,7 +530,7 @@ function UserOrdersHubContent() {
                                                         </div>
                                                     ) : (
                                                         <p className="text-[13px] text-[#64748B]">
-                                                            Không có chi tiết dòng sản phẩm cho đơn hàng này.
+                                                            Chưa có danh sách sản phẩm chi tiết cho đơn hàng này.
                                                         </p>
                                                     )}
 
@@ -899,7 +899,7 @@ function UserOrdersHubContent() {
                             <EmptyState
                                 icon={AlertTriangle}
                                 title={q ? 'Không tìm thấy khiếu nại phù hợp' : 'Chưa có khiếu nại nào'}
-                                desc="Nếu gặp sự cố về giao hàng, sản phẩm hoặc dịch vụ, bạn có thể gửi phản ánh để được xử lý ưu tiên theo SLA."
+                                desc="Nếu gặp sự cố về giao hàng, sản phẩm hoặc dịch vụ, bạn có thể gửi phản ánh để được ưu tiên xử lý sớm nhất."
                                 actionHref="/user/complaint"
                                 actionLabel="Gửi khiếu nại"
                                 onClearSearch={q ? () => setSearch('') : undefined}
@@ -950,7 +950,7 @@ function UserOrdersHubContent() {
                                                 )}
                                                 {c.dueAt && (
                                                     <span>
-                                                        Hạn SLA: <strong className="font-mono text-[#0B1B34]">{formatDateVi(c.dueAt, true)}</strong>
+                                                        Hạn xử lý: <strong className="font-mono text-[#0B1B34]">{formatDateVi(c.dueAt, true)}</strong>
                                                     </span>
                                                 )}
                                             </div>

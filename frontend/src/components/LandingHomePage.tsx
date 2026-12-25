@@ -52,7 +52,7 @@ const SERVICE_MENU_ITEMS: DropdownItem[] = [
     {
         href: '/user/complaint',
         label: 'Khiếu nại dịch vụ',
-        desc: 'Tiếp nhận sự cố và xử lý ưu tiên theo SLA',
+        desc: 'Tiếp nhận sự cố và ưu tiên xử lý nhanh chóng',
         icon: AlertTriangle,
     },
 ];
@@ -82,36 +82,36 @@ const HELP_CARDS = [
     {
         badge: 'KHIẾU NẠI',
         title: 'Khiếu nại & Phản ánh',
-        desc: 'Ghi nhận sự cố đơn hàng hoặc chất lượng phục vụ để xử lý ưu tiên theo SLA.',
+        desc: 'Ghi nhận sự cố đơn hàng hoặc chất lượng phục vụ để được ưu tiên xử lý sớm.',
         cta: 'Gửi phản ánh',
         href: '/user/complaint',
     },
 ];
 
 const STATS_ITEMS = [
-    { value: '24/7', label: 'Live Chat AI & tiếp nhận phiếu' },
-    { value: '≤ 15 phút', label: 'Phản hồi sự cố ưu tiên (SLA P1)' },
+    { value: '24/7', label: 'Trò chuyện & tiếp nhận yêu cầu' },
+    { value: '≤ 15 phút', label: 'Phản hồi sự cố khẩn cấp' },
     { value: '7 ngày', label: 'Đổi trả & hoàn tiền minh bạch' },
-    { value: '12–24 tháng', label: 'Bảo hành chính hãng theo Serial' },
+    { value: '12–24 tháng', label: 'Bảo hành chính hãng theo mã máy' },
 ];
 
 const PLATFORM_FEATURES = [
     {
         step: '01',
-        title: 'Live Chat AI & hỗ trợ đa kênh',
-        desc: 'Trò chuyện trực tuyến 24/7 cùng Trợ lý AI tra cứu đơn hàng, bảo hành tức thì hoặc kết nối chuyên viên qua Web và Hotline 1900 6868.',
+        title: 'Trò chuyện & hỗ trợ đa kênh 24/7',
+        desc: 'Trò chuyện trực tuyến 24/7 cùng Trợ lý AI tra cứu đơn hàng, bảo hành tức thì hoặc kết nối chuyên viên qua Web và Tổng đài 1900 6868.',
         href: '/user/chat',
     },
     {
         step: '02',
-        title: 'Phân phối thông minh',
+        title: 'Chuyển đúng chuyên viên phụ trách',
         desc: 'Mọi yêu cầu hoàn tiền, bảo hành kỹ thuật, giao vận hay khiếu nại đều được tự động chuyển đúng chuyên viên phụ trách.',
         href: '/user/new',
     },
     {
         step: '03',
-        title: 'Theo dõi tiến độ & cam kết SLA',
-        desc: 'Cấp mã phiếu rõ ràng cho từng yêu cầu, cập nhật thông báo chủ động và ghi nhận đánh giá hài lòng theo thời gian thực.',
+        title: 'Theo dõi tiến độ & thời gian xử lý',
+        desc: 'Cấp mã phiếu rõ ràng cho từng yêu cầu, cập nhật thông báo tự động và ghi nhận đánh giá hài lòng theo thời gian thực.',
         href: '/user/tickets',
     },
 ];
@@ -144,7 +144,7 @@ const FAQ_ITEMS: FaqItem[] = [
         id: 'sla-time',
         category: 'TICKET',
         question: 'Bao lâu thì yêu cầu của tôi được phản hồi?',
-        answer: 'Theo cam kết SLA của LotusCare: sự cố khẩn cấp (P1) phản hồi trong 15 phút, yêu cầu ưu tiên cao như hoàn tiền (P2) phản hồi trong 1 giờ, và yêu cầu thông thường (P3) trong vòng 24 giờ.',
+        answer: 'LotusCare cam kết thời gian phản hồi rõ ràng: sự cố khẩn cấp phản hồi trong 15 phút, yêu cầu ưu tiên cao (như hoàn tiền) trong 1 giờ, và yêu cầu thông thường trong vòng 24 giờ.',
     },
     {
         id: 'late-order',
@@ -161,14 +161,14 @@ const FAQ_ITEMS: FaqItem[] = [
     {
         id: 'warranty-serial',
         category: 'WARRANTY',
-        question: 'Cách kiểm tra thời hạn bảo hành theo số Serial?',
-        answer: 'Truy cập mục "Bảo hành chính hãng", chọn trực tiếp thiết bị từ đơn hàng của bạn hoặc nhập số Serial (VD: SN-...) để xem thời hạn bảo hành 12–24 tháng và gửi phiếu sửa chữa.',
+        question: 'Cách kiểm tra thời hạn bảo hành của thiết bị?',
+        answer: 'Truy cập mục "Bảo hành chính hãng", chọn trực tiếp thiết bị từ đơn hàng của bạn hoặc nhập số Serial / mã máy (VD: SN-...) để xem thời hạn bảo hành 12–24 tháng và gửi phiếu sửa chữa.',
     },
     {
         id: 'complaint-guide',
         category: 'TICKET',
         question: 'Tôi muốn gửi khiếu nại về dịch vụ hoặc sản phẩm thì làm thế nào?',
-        answer: 'Bạn có thể tạo phản ánh tại mục "Khiếu nại dịch vụ" và đính kèm mã đơn hàng hoặc mã vé liên quan. Yêu cầu sẽ được định tuyến thẳng tới bộ phận phụ trách và Ban Quản lý.',
+        answer: 'Bạn có thể tạo phản ánh tại mục "Khiếu nại dịch vụ" và đính kèm mã đơn hàng hoặc mã phiếu liên quan. Yêu cầu sẽ được chuyển thẳng tới bộ phận phụ trách và Ban Quản lý.',
     },
 ];
 
@@ -188,7 +188,7 @@ const POLICY_ITEMS: PolicyItem[] = [
         summary: 'Đổi trả hoặc hoàn tiền 100% trong 7 ngày nếu sản phẩm lỗi từ nhà sản xuất.',
         details: [
             'Áp dụng đổi mới hoặc hoàn tiền 100% trong vòng 7 ngày kể từ ngày nhận hàng đối với sản phẩm lỗi kỹ thuật từ nhà sản xuất.',
-            'Hạn mức phê duyệt minh bạch: đơn ≤ 500.000đ duyệt tự động khi hợp lệ; từ > 500.000đ đến 5.000.000đ duyệt bởi Trưởng nhóm CSKH; trên 5.000.000đ duyệt bởi Quản lý.',
+            'Hạn mức phê duyệt minh bạch: đơn ≤ 500.000đ duyệt tự động khi hợp lệ; từ > 500.000đ đến 5.000.000đ duyệt bởi Trưởng nhóm Chăm sóc khách hàng; trên 5.000.000đ duyệt bởi Quản lý.',
             'Thời gian tiền hoàn về phương thức thanh toán ban đầu từ 24–48 giờ (tối đa 3–5 ngày làm việc tùy ngân hàng).',
         ],
         actionLabel: 'Gửi yêu cầu đổi trả',
@@ -209,13 +209,13 @@ const POLICY_ITEMS: PolicyItem[] = [
     },
     {
         id: 'sla-policy',
-        title: 'Cam kết thời gian xử lý (SLA)',
-        summary: 'Phản hồi ưu tiên từ 15 phút đến 1 giờ, giải quyết đúng hạn theo mức ưu tiên.',
+        title: 'Cam kết thời gian xử lý',
+        summary: 'Phản hồi nhanh từ 15 phút đến 1 giờ, giải quyết đúng hẹn theo mức độ ưu tiên.',
         details: [
-            'Mức P1 (Khẩn cấp): Phản hồi mục tiêu ≤ 15 phút, giải quyết ≤ 4 giờ (riêng khiếu nại khẩn cấp ≤ 2 giờ).',
-            'Mức P2 (Cao): Phản hồi mục tiêu ≤ 1 giờ, giải quyết ≤ 24 giờ (riêng yêu cầu hoàn tiền ≤ 12 giờ).',
-            'Mức P3 (Trung bình): Phản hồi mục tiêu ≤ 24 giờ, giải quyết ≤ 72 giờ.',
-            'Mức P4 (Thấp): Phản hồi mục tiêu ≤ 48 giờ, giải quyết ≤ 120 giờ.',
+            'Mức Khẩn cấp: Phản hồi trong 15 phút, giải quyết trong 4 giờ (riêng khiếu nại khẩn cấp trong 2 giờ).',
+            'Mức Ưu tiên cao: Phản hồi trong 1 giờ, giải quyết trong 24 giờ (riêng yêu cầu hoàn tiền trong 12 giờ).',
+            'Mức Thông thường: Phản hồi trong 24 giờ, giải quyết trong 72 giờ.',
+            'Mức Thấp: Phản hồi trong 48 giờ, giải quyết trong 120 giờ.',
         ],
         actionLabel: 'Theo dõi phiếu hỗ trợ',
         actionHref: '/user/tickets',
@@ -226,8 +226,8 @@ const POLICY_ITEMS: PolicyItem[] = [
         summary: 'Bảo vệ dữ liệu đơn hàng của bạn và đảm bảo quy trình tiếp nhận khiếu nại công khai.',
         details: [
             'Thông tin cá nhân, lịch sử đơn hàng và bằng chứng đính kèm chỉ được sử dụng cho mục đích xác minh và xử lý yêu cầu hỗ trợ.',
-            'Phản ánh chất lượng dịch vụ hoặc sự cố nhân sự được phân quyền kiểm soát chặt chẽ và chuyển trực tiếp tới Ban Quản lý.',
-            'Khách hàng có thể bật/tắt thông báo chủ động và gửi đánh giá mức độ hài lòng sau mỗi lần xử lý.',
+            'Phản ánh chất lượng dịch vụ hoặc sự cố nhân sự được kiểm soát bảo mật chặt chẽ và chuyển trực tiếp tới Ban Quản lý.',
+            'Khách hàng có thể bật/tắt thông báo tự động và gửi đánh giá mức độ hài lòng sau mỗi lần xử lý.',
         ],
         actionLabel: 'Gửi khiếu nại dịch vụ',
         actionHref: '/user/complaint',
@@ -649,7 +649,7 @@ export default function LandingHomePage() {
                                 Một nền tảng cho toàn bộ chăm sóc khách hàng
                             </h2>
                             <p className="text-[15px] text-[#64748B] mt-2.5">
-                                Kết nối đa kênh, tự động điều phối và theo dõi tiến trình hỗ trợ rõ ràng
+                                Kết nối đa kênh, tự động chuyển đúng chuyên viên và theo dõi tiến trình hỗ trợ rõ ràng
                             </p>
                         </div>
 
