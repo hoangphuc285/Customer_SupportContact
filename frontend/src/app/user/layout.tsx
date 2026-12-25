@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import FloatingContactDock from '@/components/FloatingContactDock';
 import { LotusLogoMark } from '@/components/BrandLogo';
-import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
+import { API_BASE, clearAuthSession, getAuthHeaders, getAuthToken } from '@/utils/api';
 import {
     Package,
     Shield,
@@ -126,11 +126,7 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
 
     const handleLogout = () => {
         if (confirm('Bạn có muốn đăng xuất khỏi Cổng Dịch Vụ Khách Hàng?')) {
-            localStorage.removeItem('user_account');
-            localStorage.removeItem('user_info');
-            localStorage.removeItem('jwt_token');
-            localStorage.removeItem('agent_token');
-            localStorage.removeItem('user_role');
+            clearAuthSession();
             setUser(null);
             setUnreadCount(0);
             router.push('/login');

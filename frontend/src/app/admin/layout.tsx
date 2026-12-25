@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { clearAuthSession } from '@/utils/api';
 import {
     BarChart3,
     Users,
@@ -57,10 +58,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     const handleLogout = () => {
         if (confirm('Bạn có chắc chắn muốn đăng xuất khỏi Cổng Quản Trị Admin?')) {
-            localStorage.removeItem('user_account');
-            localStorage.removeItem('user_info');
-            localStorage.removeItem('jwt_token');
-            localStorage.removeItem('agent_token');
+            clearAuthSession();
             router.push('/login');
         }
     };
