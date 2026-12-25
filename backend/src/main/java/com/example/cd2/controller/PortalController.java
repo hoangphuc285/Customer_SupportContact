@@ -44,6 +44,11 @@ public class PortalController {
     }
 
     // ---- Khach hang & Cong Help Center ho tro tra cuu tu SQL ----
+    @GetMapping("/portal/policies")
+    public Map<String, Object> publicPolicies() {
+        return portal.getPublicPolicies();
+    }
+
     @GetMapping("/portal/orders")
     public List<OrderDto> myOrders(@AuthenticationPrincipal AccountPrincipal p,
                                    @RequestParam(required = false) Long customerId) {
@@ -81,6 +86,13 @@ public class PortalController {
         return portal.createWarrantyClaim(req, customerId, p);
     }
 
+    @PostMapping("/portal/warranties/claims/{caseCode}/cancel")
+    public Map<String, Object> cancelMyWarrantyClaim(@AuthenticationPrincipal AccountPrincipal p,
+                                                     @PathVariable String caseCode,
+                                                     @RequestBody(required = false) Map<String, Object> body) {
+        return portal.cancelMyWarrantyClaim(caseCode, body != null ? body : Map.of(), p);
+    }
+
     @GetMapping("/portal/refunds")
     public List<RefundDto> myRefunds(@AuthenticationPrincipal AccountPrincipal p,
                                      @RequestParam(required = false) Long customerId) {
@@ -113,6 +125,20 @@ public class PortalController {
         return portal.createRefund(req, customerId);
     }
 
+    @PostMapping("/portal/refunds/{code}/cancel")
+    public Map<String, Object> cancelMyRefund(@AuthenticationPrincipal AccountPrincipal p,
+                                              @PathVariable String code,
+                                              @RequestBody(required = false) Map<String, Object> body) {
+        return portal.cancelMyRefund(code, body != null ? body : Map.of(), p);
+    }
+
+    @PostMapping("/portal/refunds/{code}/ship-return")
+    public Map<String, Object> submitReturnShipment(@AuthenticationPrincipal AccountPrincipal p,
+                                                    @PathVariable String code,
+                                                    @RequestBody Map<String, Object> body) {
+        return portal.submitReturnShipment(code, body, p);
+    }
+
     @GetMapping("/portal/complaints")
     public List<ComplaintDto> myComplaints(@AuthenticationPrincipal AccountPrincipal p,
                                            @RequestParam(required = false) Long customerId) {
@@ -124,6 +150,13 @@ public class PortalController {
                                         @RequestBody Map<String, Object> req) {
         Long customerId = requireCustomerId(p, null);
         return portal.createComplaint(req, customerId);
+    }
+
+    @PostMapping("/portal/complaints/{code}/cancel")
+    public Map<String, Object> cancelMyComplaint(@AuthenticationPrincipal AccountPrincipal p,
+                                                 @PathVariable String code,
+                                                 @RequestBody(required = false) Map<String, Object> body) {
+        return portal.cancelMyComplaint(code, body != null ? body : Map.of(), p);
     }
 
     @GetMapping("/portal/stats")
@@ -224,6 +257,20 @@ public class PortalController {
                                              @PathVariable Long id,
                                              @RequestBody(required = false) Map<String, Object> body) {
         return portal.approveRefund(id, body != null ? body : Map.of(), p);
+    }
+
+    @PostMapping("/staff/refunds/{id}/approve-return")
+    public Map<String, Object> approveReturn(@AuthenticationPrincipal AccountPrincipal p,
+                                             @PathVariable Long id,
+                                             @RequestBody(required = false) Map<String, Object> body) {
+        return portal.approveReturn(id, body != null ? body : Map.of(), p);
+    }
+
+    @PostMapping("/staff/refunds/{id}/warehouse-inspect")
+    public Map<String, Object> warehouseInspectReturn(@AuthenticationPrincipal AccountPrincipal p,
+                                                      @PathVariable Long id,
+                                                      @RequestBody Map<String, Object> body) {
+        return portal.warehouseInspectReturn(id, body != null ? body : Map.of(), p);
     }
 
     @PostMapping("/staff/refunds/{id}/reject")

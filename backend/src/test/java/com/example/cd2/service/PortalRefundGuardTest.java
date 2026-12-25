@@ -1,17 +1,25 @@
 package com.example.cd2.service;
 
+import com.example.cd2.entity.Complaint;
 import com.example.cd2.entity.Customer;
 import com.example.cd2.entity.CustomerOrder;
+import com.example.cd2.entity.Department;
 import com.example.cd2.entity.OrderItem;
 import com.example.cd2.entity.Refund;
+import com.example.cd2.entity.SlaRule;
 import com.example.cd2.entity.Staff;
+import com.example.cd2.entity.SystemPolicy;
 import com.example.cd2.entity.Ticket;
 import com.example.cd2.entity.UserAccount;
 import com.example.cd2.entity.Warranty;
+import com.example.cd2.entity.WarrantyCase;
 import com.example.cd2.enums.AccountRole;
+import com.example.cd2.enums.ComplaintStatus;
 import com.example.cd2.enums.OrderStatus;
+import com.example.cd2.enums.Priority;
 import com.example.cd2.enums.RefundStatus;
 import com.example.cd2.enums.TicketStatus;
+import com.example.cd2.enums.WarrantyCaseStatus;
 import com.example.cd2.enums.WarrantyStatus;
 import com.example.cd2.exception.ApiException;
 import com.example.cd2.repository.*;
@@ -25,6 +33,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -56,22 +66,56 @@ class PortalRefundGuardTest {
     @Mock StaffRepository staffRepo;
     @Mock N8nWaitSessionService waitSessions;
     @Mock TicketAiNoteRepository aiNotes;
+    @Mock SystemPolicyService policyService;
+    @Mock SlaRuleRepository slaRules;
 
     private PortalService portalService;
     private Customer customer;
+    private SystemPolicy defaultPolicy;
 
     @BeforeEach
     void setUp() {
+        defaultPolicy = new SystemPolicy();
+        lenient().when(policyService.getPolicyReadOnly()).thenReturn(defaultPolicy);
         portalService = new PortalService(
                 orders, orderItems, tickets, messages, warranties, warrantyCases,
                 refunds, complaints, customers, departments, n8nService, kbDocuments,
                 qaService, knowledgeGaps, qaScores, reportingService, auditLogs,
-                staffRepo, waitSessions, aiNotes
+                staffRepo, waitSessions, aiNotes, policyService, slaRules
         );
         customer = new Customer();
         ReflectionTestUtils.setField(customer, "id", 10L);
         customer.setFullName("Phạm Thu Hương");
         customer.setEmail("huong.pham@lotuscare.vn");
+    }
+
+    private AccountPrincipal customerPrincipal() {
+        UserAccount custAcc = new UserAccount();
+        ReflectionTestUtils.setField(custAcc, "id", 2L);
+        custAcc.setEmail(customer.getEmail());
+        custAcc.setRole(AccountRole.CUSTOMER);
+        custAcc.setEnabled(true);
+        custAcc.setCustomer(customer);
+        return new AccountPrincipal(custAcc);
+    }
+
+    private AccountPrincipal staffPrincipal(AccountRole role, String deptCode, Long staffId) {
+        Department d = new Department();
+        ReflectionTestUtils.setField(d, "id", 5L);
+        d.setCode(deptCode);
+        d.setName(deptCode);
+        Staff s = new Staff();
+        ReflectionTestUtils.setField(s, "id", staffId);
+        s.setFullName(role.name() + " User");
+        s.setEmail(role.name().toLowerCase() + "@support.local");
+        s.setDepartment(d);
+        UserAccount acc = new UserAccount();
+        ReflectionTestUtils.setField(acc, "id", staffId);
+        acc.setEmail(s.getEmail());
+        acc.setRole(role);
+        acc.setEnabled(true);
+        acc.setStaff(s);
+        return new AccountPrincipal(acc);
     }
 
     private CustomerOrder makeOrder(Long id, String code, OrderStatus status, long amount) {
@@ -373,5 +417,259 @@ class PortalRefundGuardTest {
         assertTrue(aiReply.contains("REF-20261225-5B1BA0"));
         assertTrue(aiReply.contains("PAY_REF_5B1BA0"));
         assertTrue(aiReply.contains(res.get("complaintCode").toString()));
+    }
+
+    // ---- Audit Bug #2: Return window enforcement ----
+    @Test
+    void createRefund_blocksOrderPastReturnWindowDays() {
+        CustomerOrder oldOrder = makeOrder(11L, "DH-OLD-01", OrderStatus.DELIVERED, 1_200_000);
+        oldOrder.setDeliveredAt(Instant.now().minus(Duration.ofDays(15)));
+        when(customers.findById(10L)).thenReturn(Optional.of(customer));
+        when(orders.findByOrderCode("DH-OLD-01")).thenReturn(Optional.of(oldOrder));
+
+        ApiException ex = assertThrows(ApiException.class, () ->
+                portalService.createRefund(Map.of("orderCode", "DH-OLD-01", "amount", 1200000), 10L));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertTrue(ex.getMessage().contains("vượt quá thời hạn đổi trả 7 ngày"));
+        verify(refunds, never()).save(any());
+    }
+
+    @Test
+    void createRefund_honorsCustomPolicyReturnWindowAndApprovalThresholds() {
+        defaultPolicy.setReturnWindowDays(30);
+        defaultPolicy.setRefundAutoMaxAmount(BigDecimal.valueOf(1_000_000));
+        defaultPolicy.setRefundTeamLeadMaxAmount(BigDecimal.valueOf(3_000_000));
+
+        CustomerOrder order = makeOrder(12L, "DH-POL-01", OrderStatus.DELIVERED, 4_000_000);
+        order.setDeliveredAt(Instant.now().minus(Duration.ofDays(15)));
+        when(customers.findById(10L)).thenReturn(Optional.of(customer));
+        when(orders.findByOrderCode("DH-POL-01")).thenReturn(Optional.of(order));
+        when(refunds.findFirstByOrderIdAndStatusInOrderByIdDesc(eq(12L), anyList())).thenReturn(Optional.empty());
+        when(departments.findFirstByCodeOrderByIdAsc(anyString())).thenReturn(Optional.empty());
+        when(staffRepo.findFirstByActiveTrueOrderByCurrentLoadAsc()).thenReturn(Optional.empty());
+        when(tickets.save(any(Ticket.class))).thenAnswer(inv -> {
+            Ticket t = inv.getArgument(0);
+            ReflectionTestUtils.setField(t, "id", 510L);
+            return t;
+        });
+        when(refunds.save(any(Refund.class))).thenAnswer(inv -> {
+            Refund r = inv.getArgument(0);
+            ReflectionTestUtils.setField(r, "id", 610L);
+            return r;
+        });
+
+        String signedUrl = "/api/uploads/abc123.png?exp=1899999999&sig=" + "a".repeat(64);
+        var dto = portalService.createRefund(
+                Map.of("orderCode", "DH-POL-01", "amount", 3500000, "evidenceUrl", signedUrl), 10L);
+
+        assertEquals("MANAGER", dto.approvalLevel());
+        assertEquals(signedUrl, dto.evidenceUrl());
+    }
+
+    // ---- Audit Bug #4: Duplicate active warranty claim per serial ----
+    @Test
+    void createWarrantyClaim_blocksDuplicateOpenCaseOnSameSerial() {
+        CustomerOrder deliveredOrder = makeOrder(13L, "DH-WAR-01", OrderStatus.DELIVERED, 2_000_000);
+        OrderItem item = new OrderItem();
+        item.setOrder(deliveredOrder);
+        item.setProductName("Tai nghe Lotus ANC Pro");
+        Warranty war = new Warranty();
+        ReflectionTestUtils.setField(war, "id", 55L);
+        war.setSerialNumber("SN-DUP-001");
+        war.setCustomer(customer);
+        war.setOrderItem(item);
+        war.setStatus(WarrantyStatus.ACTIVE);
+        war.setEndDate(java.time.LocalDate.now().plusMonths(6));
+
+        WarrantyCase activeCase = new WarrantyCase();
+        activeCase.setCaseCode("WR-OPEN99");
+        activeCase.setStatus(WarrantyCaseStatus.REPAIRING);
+
+        when(warranties.findBySerialNumber("SN-DUP-001")).thenReturn(Optional.of(war));
+        when(refunds.findFirstByOrderIdAndStatusInOrderByIdDesc(eq(13L), anyList())).thenReturn(Optional.empty());
+        when(warrantyCases.findFirstByWarrantyIdAndStatusInOrderByIdDesc(eq(55L), anyCollection()))
+                .thenReturn(Optional.of(activeCase));
+
+        ApiException ex = assertThrows(ApiException.class, () ->
+                portalService.createWarrantyClaim(Map.of("serialNumber", "SN-DUP-001"), 10L, customerPrincipal()));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertTrue(ex.getMessage().contains("WR-OPEN99"));
+        verify(warrantyCases, never()).save(any());
+    }
+
+    // ---- Admin Policy & SLA Rule Lookup for Complaints ----
+    @Test
+    void createComplaint_usesConfiguredSlaRuleFromDatabase() {
+        SlaRule customSla = new SlaRule();
+        customSla.setPriority(Priority.P1);
+        customSla.setCategory("COMPLAINT");
+        customSla.setFirstResponseMinutes(15);
+        customSla.setResolutionMinutes(180); // 3 hours
+
+        when(customers.findById(10L)).thenReturn(Optional.of(customer));
+        when(slaRules.findByPriorityAndCategory(Priority.P1, "COMPLAINT")).thenReturn(Optional.of(customSla));
+        when(departments.findFirstByCodeOrderByIdAsc(anyString())).thenReturn(Optional.empty());
+        when(staffRepo.findFirstByActiveTrueOrderByCurrentLoadAsc()).thenReturn(Optional.empty());
+        when(tickets.save(any(Ticket.class))).thenAnswer(inv -> {
+            Ticket t = inv.getArgument(0);
+            ReflectionTestUtils.setField(t, "id", 900L);
+            return t;
+        });
+        when(complaints.save(any(Complaint.class))).thenAnswer(inv -> {
+            Complaint cp = inv.getArgument(0);
+            ReflectionTestUtils.setField(cp, "id", 901L);
+            return cp;
+        });
+
+        Instant before = Instant.now();
+        var dto = portalService.createComplaint(
+                Map.of("type", "PAYMENT", "severity", "CRITICAL", "description", "Trừ tiền 2 lần"), 10L);
+
+        assertNotNull(dto.dueAt());
+        long minutesDiff = Duration.between(before, dto.dueAt()).toMinutes();
+        assertTrue(minutesDiff >= 178 && minutesDiff <= 182, "Expected ~180 minutes from SlaRule, got " + minutesDiff);
+    }
+
+    // ---- Customer Self-Cancel (Refund / Warranty / Complaint) ----
+    @Test
+    void customerSelfCancel_refundWarrantyAndComplaint() {
+        AccountPrincipal cust = customerPrincipal();
+
+        // 1. Cancel Refund
+        CustomerOrder ord = makeOrder(20L, "DH-CAN-01", OrderStatus.DELIVERED, 900_000);
+        Ticket rt = new Ticket();
+        ReflectionTestUtils.setField(rt, "id", 201L);
+        rt.setCustomer(customer);
+        rt.setStatus(TicketStatus.OPEN);
+        Refund r = new Refund();
+        ReflectionTestUtils.setField(r, "id", 202L);
+        r.setRefundCode("REF-CAN-01");
+        r.setOrder(ord);
+        r.setTicket(rt);
+        r.setStatus(RefundStatus.PENDING_APPROVAL);
+        when(refunds.findByRefundCode("REF-CAN-01")).thenReturn(Optional.of(r));
+        when(refunds.save(any(Refund.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(tickets.save(any(Ticket.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Map<String, Object> rRes = portalService.cancelMyRefund("REF-CAN-01", Map.of("reason", "Đổi ý"), cust);
+        assertEquals("CANCELLED", rRes.get("status"));
+        assertEquals(RefundStatus.CANCELLED, r.getStatus());
+        assertEquals(TicketStatus.CLOSED, rt.getStatus());
+
+        // 2. Cancel Warranty Claim
+        Warranty w = new Warranty();
+        w.setCustomer(customer);
+        WarrantyCase wc = new WarrantyCase();
+        ReflectionTestUtils.setField(wc, "id", 203L);
+        wc.setCaseCode("WR-CAN-01");
+        wc.setWarranty(w);
+        wc.setStatus(WarrantyCaseStatus.CREATED);
+        when(warrantyCases.findByCaseCode("WR-CAN-01")).thenReturn(Optional.of(wc));
+        when(warrantyCases.save(any(WarrantyCase.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Map<String, Object> wRes = portalService.cancelMyWarrantyClaim("WR-CAN-01", Map.of(), cust);
+        assertEquals("CANCELLED", wRes.get("status"));
+        assertEquals(WarrantyCaseStatus.CANCELLED, wc.getStatus());
+
+        // 3. Cancel Complaint
+        Ticket ct = new Ticket();
+        ReflectionTestUtils.setField(ct, "id", 204L);
+        ct.setCustomer(customer);
+        ct.setStatus(TicketStatus.OPEN);
+        Complaint cp = new Complaint();
+        ReflectionTestUtils.setField(cp, "id", 205L);
+        cp.setComplaintCode("CP-CAN-01");
+        cp.setTicket(ct);
+        cp.setStatus(ComplaintStatus.OPEN);
+        when(complaints.findByComplaintCode("CP-CAN-01")).thenReturn(Optional.of(cp));
+        when(complaints.save(any(Complaint.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Map<String, Object> cRes = portalService.cancelMyComplaint("CP-CAN-01", Map.of(), cust);
+        assertEquals("CANCELLED", cRes.get("status"));
+        assertEquals(ComplaintStatus.CANCELLED, cp.getStatus());
+        assertEquals(TicketStatus.CLOSED, ct.getStatus());
+    }
+
+    // ---- 4-Step RMA Return Flow ----
+    @Test
+    void rmaFourStepFlow_approveReturn_shipReturn_warehouseInspect_approvePayout() {
+        AccountPrincipal admin = staffPrincipal(AccountRole.ADMIN, "SUPPORT", 1L);
+        AccountPrincipal warehouse = staffPrincipal(AccountRole.AGENT, "WAREHOUSE", 8L);
+        AccountPrincipal cust = customerPrincipal();
+
+        CustomerOrder ord = makeOrder(30L, "DH-RMA-01", OrderStatus.DELIVERED, 2_500_000);
+        Ticket t = new Ticket();
+        ReflectionTestUtils.setField(t, "id", 301L);
+        t.setCustomer(customer);
+        t.setStatus(TicketStatus.OPEN);
+
+        Refund r = new Refund();
+        ReflectionTestUtils.setField(r, "id", 302L);
+        r.setRefundCode("REF-RMA-01");
+        r.setOrder(ord);
+        r.setTicket(t);
+        r.setAmount(BigDecimal.valueOf(2_500_000));
+        r.setStatus(RefundStatus.PENDING_APPROVAL);
+
+        when(refunds.findById(302L)).thenReturn(Optional.of(r));
+        when(refunds.findByRefundCode("REF-RMA-01")).thenReturn(Optional.of(r));
+        when(refunds.save(any(Refund.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(tickets.save(any(Ticket.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(orders.save(any(CustomerOrder.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(warranties.findByOrderItemOrderId(30L)).thenReturn(List.of());
+
+        // Step 1: Staff approves physical return
+        Map<String, Object> s1 = portalService.approveReturn(302L, Map.of("returnAddress", "Kho Đà Nẵng"), admin);
+        assertEquals("RETURN_APPROVED", s1.get("status"));
+        assertTrue(r.isReturnRequired());
+
+        // Step 2: Customer enters return tracking
+        Map<String, Object> s2 = portalService.submitReturnShipment(
+                "REF-RMA-01", Map.of("returnCarrier", "GHN", "returnTrackingCode", "GHN-RMA-999"), cust);
+        assertEquals("ITEM_SHIPPED", s2.get("status"));
+        assertEquals("GHN-RMA-999", r.getReturnTrackingCode());
+
+        // Step 3: Warehouse inspects & passes
+        Map<String, Object> s3 = portalService.warehouseInspectReturn(
+                302L, Map.of("passed", true, "inspectionNote", "Đủ phụ kiện, đúng lỗi"), warehouse);
+        assertEquals("ITEM_RECEIVED", s3.get("status"));
+        assertEquals("PASSED", r.getInspectionStatus());
+
+        // Step 4: Admin approves payout from ITEM_RECEIVED
+        Map<String, Object> s4 = portalService.approveRefund(302L, Map.of(), admin);
+        assertEquals("APPROVED", s4.get("status"));
+        assertEquals(OrderStatus.REFUNDED, ord.getStatus());
+    }
+
+    @Test
+    void rmaWarehouseInspect_failedRejectsRefund() {
+        AccountPrincipal warehouse = staffPrincipal(AccountRole.AGENT, "WAREHOUSE", 8L);
+        CustomerOrder ord = makeOrder(31L, "DH-RMA-02", OrderStatus.DELIVERED, 1_500_000);
+        Ticket t = new Ticket();
+        ReflectionTestUtils.setField(t, "id", 311L);
+        t.setCustomer(customer);
+        t.setStatus(TicketStatus.OPEN);
+
+        Refund r = new Refund();
+        ReflectionTestUtils.setField(r, "id", 312L);
+        r.setRefundCode("REF-RMA-02");
+        r.setOrder(ord);
+        r.setTicket(t);
+        r.setReturnRequired(true);
+        r.setStatus(RefundStatus.ITEM_SHIPPED);
+
+        when(refunds.findById(312L)).thenReturn(Optional.of(r));
+        when(refunds.save(any(Refund.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(tickets.save(any(Ticket.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Map<String, Object> res = portalService.warehouseInspectReturn(
+                312L, Map.of("passed", false, "inspectionNote", "Thiếu củ sạc và hộp bị xé rách"), warehouse);
+
+        assertEquals("REJECTED", res.get("status"));
+        assertEquals("FAILED", r.getInspectionStatus());
+        assertEquals(RefundStatus.REJECTED, r.getStatus());
+        assertEquals(OrderStatus.DELIVERED, ord.getStatus());
     }
 }

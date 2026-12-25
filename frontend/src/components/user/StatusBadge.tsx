@@ -24,13 +24,13 @@ const TONE_CLASSES: Record<Tone, string> = {
 
 function resolveTone(status: string): { tone: Tone; icon: typeof CheckCircle2 } {
     const s = (status || '').toUpperCase();
-    if (['DELIVERED', 'COMPLETED', 'PAID', 'RESOLVED', 'ACTIVE', 'APPROVED'].includes(s)) {
+    if (['DELIVERED', 'COMPLETED', 'PAID', 'RESOLVED', 'ACTIVE', 'APPROVED', 'ITEM_RECEIVED'].includes(s)) {
         return { tone: 'emerald', icon: s === 'ACTIVE' ? ShieldCheck : CheckCircle2 };
     }
-    if (['SHIPPING', 'PACKING', 'IN_PROGRESS', 'INSPECTING', 'REPAIRING', 'RECEIVED'].includes(s)) {
-        return { tone: 'sky', icon: s === 'SHIPPING' ? Truck : RotateCcw };
+    if (['SHIPPING', 'PACKING', 'IN_PROGRESS', 'INSPECTING', 'REPAIRING', 'RECEIVED', 'ITEM_SHIPPED'].includes(s)) {
+        return { tone: 'sky', icon: s === 'SHIPPING' || s === 'ITEM_SHIPPED' ? Truck : RotateCcw };
     }
-    if (['NEW', 'OPEN', 'CONFIRMED', 'CREATED', 'MINOR'].includes(s)) {
+    if (['NEW', 'OPEN', 'CONFIRMED', 'CREATED', 'MINOR', 'RETURN_APPROVED'].includes(s)) {
         return { tone: 'violet', icon: Clock };
     }
     if (['PENDING', 'PENDING_INFO', 'PENDING_APPROVAL', 'PENDING_CUSTOMER', 'WAITING_DEPARTMENT', 'MAJOR'].includes(s)) {

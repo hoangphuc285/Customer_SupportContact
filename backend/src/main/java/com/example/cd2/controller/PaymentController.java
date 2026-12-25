@@ -46,10 +46,6 @@ public class PaymentController {
         Refund refund = refundRepo.findByRefundCode(refundCode)
                 .orElseThrow(() -> new com.example.cd2.exception.ApiException(
                         org.springframework.http.HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu hoàn tiền: " + refundCode));
-        if (refund.getStatus() == RefundStatus.REJECTED || refund.getStatus() == RefundStatus.PENDING_INFO) {
-            throw new com.example.cd2.exception.ApiException(
-                    org.springframework.http.HttpStatus.CONFLICT, "Không thể chi trả cho yêu cầu đã " + refund.getStatus());
-        }
 
         // Idempotent nếu đã chi trả trước đó (KHÔNG xóa bất kỳ bản ghi PENDING_INFO nào)
         if (refund.getStatus() == RefundStatus.PAID && refund.getPaymentRef() != null) {
@@ -64,6 +60,13 @@ public class PaymentController {
             existing.put("idempotent", true);
             existing.put("processed_at", refund.getPaidAt() != null ? refund.getPaidAt().toString() : Instant.now().toString());
             return ResponseEntity.ok(existing);
+        }
+
+        // Bắt buộc phiếu phải ở trạng thái APPROVED (đã duyệt thủ công hoặc tự duyệt AUTO trong L09) mới được chi tiền
+        if (refund.getStatus() != RefundStatus.APPROVED) {
+            throw new com.example.cd2.exception.ApiException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Chỉ yêu cầu hoàn tiền đã được phê duyệt chi trả (APPROVED) mới được thanh toán (hiện tại: " + refund.getStatus() + ")");
         }
 
         String paymentRef = "PAY_REF_" + (System.currentTimeMillis() % 10000000) + "_" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();

@@ -328,7 +328,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE refunds SET status = 'REJECTED', updated_at = UTC_TIMESTAMP() WHERE refund_code = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}';\nUPDATE tickets SET status = 'CLOSED', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, 'STAFF', 'WEB', 'Yêu cầu hoàn tiền mã {{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã bị Từ chối sau khi thẩm định.', 'Yêu cầu hoàn tiền mã {{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã bị Từ chối sau khi thẩm định.', 'vi', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());",
+        "query": "UPDATE refunds SET status = CASE WHEN status = 'CANCELLED' THEN 'CANCELLED' ELSE 'REJECTED' END, updated_at = UTC_TIMESTAMP() WHERE refund_code = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}';\nUPDATE tickets SET status = 'CLOSED', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) SELECT {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, 'STAFF', 'WEB', 'Yêu cầu hoàn tiền mã {{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã bị Từ chối sau khi thẩm định.', 'Yêu cầu hoàn tiền mã {{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã bị Từ chối sau khi thẩm định.', 'vi', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP() FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM refunds WHERE refund_code = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}' AND status = 'CANCELLED');",
         "options": {}
       },
       "id": "c79c6086-d416-4761-9ae0-b45a071a4331",
@@ -673,7 +673,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const prev = $('Code - Tính số tiền hoàn').first().json;\nconst fraud = $('MySQL - Chống gian lận (90 ngày)').first().json;\nconst triggerData = $('Code - Chuẩn hóa đầu vào Refund').first().json;\n\nlet evidenceUrl = triggerData.evidence_url || '';\ntry {\n  evidenceUrl = $('Wait - Yêu cầu ảnh bằng chứng').first()?.json?.body?.evidence_url || evidenceUrl;\n} catch(e) {}\n\nlet level = 'AUTO';\nlet approverId = null;\nlet approverRole = 'Hệ thống tự động';\n\nif (prev.final_refund_amount <= 500000 && fraud.fraud_flag === 0) {\n  level = 'AUTO';\n  approverId = null;\n  approverRole = 'AUTO';\n} else if (prev.final_refund_amount <= 5000000) {\n  level = 'TEAM_LEAD';\n  approverId = 3;\n  approverRole = 'Trưởng nhóm CSKH';\n} else {\n  level = 'MANAGER';\n  approverId = 2;\n  approverRole = 'Quản lý CSKH';\n}\n\nconst now = new Date();\nconst dateStr = now.toISOString().slice(0,10).replace(/-/g,'');\nconst randomCode = Math.floor(Math.random() * 8999 + 1000);\nconst refundCode = triggerData.refund_code || `REF-${dateStr}-${randomCode}`;\nconst paymentRef = `PAY_REF_${Math.floor(Math.random() * 899999 + 100000)}`;\n\nlet l20FraudFlag = false;\ntry {\n  const l20 = $('Execute Workflow - Gọi L20 (single fraud check)').first()?.json || {};\n  if (l20.fraud_flag === true || l20.required_approval_level === 'MANAGER') {\n    level = 'MANAGER';\n    approverRole = 'Quản lý (Cờ gian lận L20)';\n    l20FraudFlag = true;\n  }\n} catch(e) {}\nreturn [{\n  json: {\n    ...prev,\n    ...fraud,\n    evidence_url: evidenceUrl,\n    ticket_id: triggerData.ticket_id || 0,\n    ticket_code: triggerData.ticket_code || '',\n    approval_level: level,\n    approved_by_id: approverId,\n    approver_role: approverRole,\n    refund_code: refundCode,\n    payment_ref: paymentRef,\n    customer_name: prev.customer_name || triggerData.customer_name || 'Quý khách',\n    customer_email: prev.customer_email || triggerData.customer_email || 'nguyenphucphi213@gmail.com',\n    customer_telegram_id: prev.customer_telegram_id || triggerData.chat_id || '7919420845'\n  }\n}];"
+        "jsCode": "const prev = $('Code - Tính số tiền hoàn').first().json;\nconst fraud = $('MySQL - Chống gian lận (90 ngày)').first().json;\nconst triggerData = $('Code - Chuẩn hóa đầu vào Refund').first().json;\n\nlet evidenceUrl = triggerData.evidence_url || '';\ntry {\n  evidenceUrl = $('Wait - Yêu cầu ảnh bằng chứng').first()?.json?.body?.evidence_url || evidenceUrl;\n} catch(e) {}\n\nlet level = 'AUTO';\nlet approverId = null;\nlet approverRole = 'Hệ thống tự động';\n\nconst autoMax = Number(prev.policy_auto_max ?? 500000);\nconst teamLeadMax = Number(prev.policy_team_lead_max ?? 5000000);\n\nif (prev.final_refund_amount <= autoMax && fraud.fraud_flag === 0) {\n  level = 'AUTO';\n  approverId = null;\n  approverRole = 'AUTO';\n} else if (prev.final_refund_amount <= teamLeadMax) {\n  level = 'TEAM_LEAD';\n  approverId = 3;\n  approverRole = 'Trưởng nhóm CSKH';\n} else {\n  level = 'MANAGER';\n  approverId = 2;\n  approverRole = 'Quản lý CSKH';\n}\n\nconst now = new Date();\nconst dateStr = now.toISOString().slice(0,10).replace(/-/g,'');\nconst randomCode = Math.floor(Math.random() * 8999 + 1000);\nconst refundCode = triggerData.refund_code || `REF-${dateStr}-${randomCode}`;\nconst paymentRef = `PAY_REF_${Math.floor(Math.random() * 899999 + 100000)}`;\n\nlet l20FraudFlag = false;\ntry {\n  const l20 = $('Execute Workflow - Gọi L20 (single fraud check)').first()?.json || {};\n  if (l20.fraud_flag === true || l20.required_approval_level === 'MANAGER') {\n    level = 'MANAGER';\n    approverRole = 'Quản lý (Cờ gian lận L20)';\n    l20FraudFlag = true;\n  }\n} catch(e) {}\nreturn [{\n  json: {\n    ...prev,\n    ...fraud,\n    evidence_url: evidenceUrl,\n    ticket_id: triggerData.ticket_id || 0,\n    ticket_code: triggerData.ticket_code || '',\n    approval_level: level,\n    approved_by_id: approverId,\n    approver_role: approverRole,\n    refund_code: refundCode,\n    payment_ref: paymentRef,\n    customer_name: prev.customer_name || triggerData.customer_name || 'Quý khách',\n    customer_email: prev.customer_email || triggerData.customer_email || 'nguyenphucphi213@gmail.com',\n    customer_telegram_id: prev.customer_telegram_id || triggerData.chat_id || '7919420845'\n  }\n}];"
       },
       "id": "e4525fd0-015d-45a8-89dc-ed9e9e3f244b",
       "name": "Code - Xác định cấp phê duyệt",
@@ -813,7 +813,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json;\n\nif (!data.delivered_at) {\n  return [{\n    json: {\n      ...data,\n      within_return_window: true,\n      days_since_delivery: 0\n    }\n  }];\n}\n\nconst deliveredDate = new Date(data.delivered_at);\nconst now = new Date();\nconst diffDays = Math.floor((now - deliveredDate) / (1000 * 60 * 60 * 24));\nconst isWithinWindow = diffDays <= 7;\n\nreturn [{\n  json: {\n    ...data,\n    days_since_delivery: diffDays,\n    within_return_window: isWithinWindow,\n    return_window_message: isWithinWindow ? 'Trong thời hạn 7 ngày hợp lệ' : `Đã quá hạn đổi trả (${diffDays} ngày > 7 ngày)`\n  }\n}];"
+        "jsCode": "const data = $input.first().json;\nconst windowDays = Math.max(1, Number(data.policy_return_window_days || 7));\n\nif (!data.delivered_at) {\n  return [{\n    json: {\n      ...data,\n      return_window_days: windowDays,\n      within_return_window: true,\n      days_since_delivery: 0,\n      return_window_message: `Trong thời hạn ${windowDays} ngày hợp lệ`\n    }\n  }];\n}\n\nconst deliveredDate = new Date(data.delivered_at);\nconst now = new Date();\nconst diffDays = Math.floor((now - deliveredDate) / (1000 * 60 * 60 * 24));\nconst isWithinWindow = diffDays <= windowDays;\n\nreturn [{\n  json: {\n    ...data,\n    return_window_days: windowDays,\n    days_since_delivery: diffDays,\n    within_return_window: isWithinWindow,\n    return_window_message: isWithinWindow\n      ? `Trong thời hạn ${windowDays} ngày hợp lệ`\n      : `Rất tiếc, đơn hàng ${data.order_code || ''} đã được giao cách đây ${diffDays} ngày, vượt quá thời hạn đổi trả ${windowDays} ngày theo chính sách của LotusCare nên không đủ điều kiện hoàn tiền.`\n  }\n}];"
       },
       "id": "3fcdc12a-a1c5-41d2-8bdf-265e88d64a82",
       "name": "Code - Kiểm tra thời hạn đổi trả (7 ngày)",
@@ -826,7 +826,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const order = $input.first().json;\nconst triggerData = $('Code - Chuẩn hóa đầu vào Refund').first()?.json || {};\nconst status = String(order.order_status || '').toUpperCase();\nconst isDelivered = status === 'DELIVERED';\nconst alreadyRefunded = status === 'REFUNDED' || status === 'CANCELLED';\nconst existingRefundCode = String(order.existing_refund_code || '').trim();\nconst existingRefundStatus = String(order.existing_refund_status || '').toUpperCase();\n\nconst rawMsg = String(triggerData.content_original || triggerData.message || '');\nconst msgNorm = rawMsg\n  .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')\n  .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();\n\nconst asksPayoutCheck = /(tien chua ve|chua nhan duoc tien|chua thay tien|chua chuyen tien|chua co tien|chua ve tai khoan|doi soat|cham hoan|kiem tra.*hoan tien|chua.*tien hoan|tien hoan.*chua)/.test(msgNorm);\n\nconst fmtDate = (v) => {\n  if (!v) return null;\n  const d = new Date(v);\n  if (Number.isNaN(d.getTime())) return null;\n  return d.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });\n};\nconst fmtMoney = (v) => {\n  const n = Number(v);\n  return Number.isFinite(n) && n > 0 ? n.toLocaleString('vi-VN') + ' đ' : '';\n};\nconst refundStatusVi = (st) => {\n  if (st === 'PAID') return 'Đã chi trả hoàn tiền';\n  if (st === 'APPROVED') return 'Đã phê duyệt (đang chuyển khoản chi trả)';\n  if (st === 'PENDING_APPROVAL') return 'Đang chờ phê duyệt';\n  if (st === 'PENDING_INFO') return 'Đang chờ bổ sung thông tin';\n  return st || 'Đang xử lý';\n};\n\nconst detailLines = [];\nif (existingRefundCode) {\n  detailLines.push(`• Phiếu hoàn tiền: #${existingRefundCode}`);\n  detailLines.push(`• Trạng thái: ${refundStatusVi(existingRefundStatus)}`);\n  const amt = fmtMoney(order.existing_refund_amount || order.total_amount);\n  if (amt) detailLines.push(`• Số tiền hoàn: ${amt}`);\n  const app = fmtDate(order.existing_refund_approved_at);\n  if (app) detailLines.push(`• Thời gian duyệt: ${app}`);\n  const paid = fmtDate(order.existing_refund_paid_at);\n  if (paid) detailLines.push(`• Thời gian chi trả: ${paid}`);\n  if (order.existing_refund_payment_ref) detailLines.push(`• Mã giao dịch: ${order.existing_refund_payment_ref}`);\n}\nconst detailBlock = detailLines.length > 0 ? '\\n' + detailLines.join('\\n') + '\\n' : '';\n\nlet validStatus = true;\nlet reason = 'Hợp lệ';\nlet needsPayoutReconciliation = false;\n\nif (status === 'REFUNDED') {\n  validStatus = false;\n  needsPayoutReconciliation = asksPayoutCheck;\n  reason =\n    `Đơn hàng ${order.order_code || ''} đã được xác nhận hoàn tiền trước đó nên không thể tạo yêu cầu hoàn tiền lần 2.${detailBlock}` +\n    `\nNếu tiền vẫn chưa về tài khoản sau 24–48 giờ làm việc, bạn hãy nhắn \"tiền chưa về\" hoặc vào Phiếu của tôi → Hoàn tiền → bấm \"Tiền chưa về? Đối soát\" để Phòng Kế toán kiểm tra lại lệnh chuyển khoản ngay nhé!`;\n} else if (status === 'CANCELLED') {\n  validStatus = false;\n  reason = `Đơn hàng ${order.order_code || ''} đã bị hủy trước đó nên không đủ điều kiện gửi yêu cầu hoàn tiền.`;\n} else if (existingRefundCode) {\n  validStatus = false;\n  needsPayoutReconciliation = asksPayoutCheck && ['APPROVED', 'PAID'].includes(existingRefundStatus);\n  reason =\n    `Đơn hàng ${order.order_code || ''} hiện đã có yêu cầu hoàn tiền đang được xử lý:${detailBlock}` +\n    `\nBạn có thể theo dõi tiến độ tại mục Phiếu của tôi → Hoàn tiền. Nếu đã được duyệt hoàn tiền nhưng tiền chưa về, hãy nhắn \"tiền chưa về\" để Phòng Kế toán mở phiếu đối soát nhé!`;\n} else if (!isDelivered) {\n  validStatus = false;\n  reason = `Đơn hàng ${order.order_code || ''} hiện đang ở trạng thái ${status || 'chưa xác định'}, chưa được giao thành công nên chưa đủ điều kiện hoàn tiền.`;\n}\n\nreturn [{\n  json: {\n    ...order,\n    ticket_id: Number(triggerData.ticket_id || order.ticket_id || 0),\n    customer_id: Number(order.customer_id || triggerData.customer_id || 0),\n    raw_message: rawMsg,\n    is_delivered: isDelivered,\n    already_refunded: alreadyRefunded || Boolean(existingRefundCode),\n    status_valid: validStatus,\n    needs_payout_reconciliation: needsPayoutReconciliation,\n    status_check_reason: reason\n  }\n}];"
+        "jsCode": "const order = $input.first().json;\nconst triggerData = $('Code - Chuẩn hóa đầu vào Refund').first()?.json || {};\nconst status = String(order.order_status || '').toUpperCase();\nconst isDelivered = status === 'DELIVERED';\nconst alreadyRefunded = status === 'REFUNDED' || status === 'CANCELLED';\nconst existingRefundCode = String(order.existing_refund_code || '').trim();\nconst existingRefundStatus = String(order.existing_refund_status || '').toUpperCase();\n\nconst rawMsg = String(triggerData.content_original || triggerData.message || '');\nconst msgNorm = rawMsg\n  .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')\n  .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();\n\nconst asksPayoutCheck = /(tien chua ve|chua nhan duoc tien|chua thay tien|chua chuyen tien|chua co tien|chua ve tai khoan|doi soat|cham hoan|kiem tra.*hoan tien|chua.*tien hoan|tien hoan.*chua)/.test(msgNorm);\n\nconst fmtDate = (v) => {\n  if (!v) return null;\n  const d = new Date(v);\n  if (Number.isNaN(d.getTime())) return null;\n  return d.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });\n};\nconst fmtMoney = (v) => {\n  const n = Number(v);\n  return Number.isFinite(n) && n > 0 ? n.toLocaleString('vi-VN') + ' đ' : '';\n};\nconst refundStatusVi = (st) => {\n  if (st === 'PAID') return 'Đã chi trả hoàn tiền';\n  if (st === 'APPROVED') return 'Đã phê duyệt (đang chuyển khoản chi trả)';\n  if (st === 'PENDING_APPROVAL') return 'Đang chờ phê duyệt';\n  if (st === 'PENDING_INFO') return 'Đang chờ bổ sung thông tin';\n  if (st === 'RETURN_APPROVED') return 'Đã duyệt trả hàng (chờ khách gửi hàng hoàn)';\n  if (st === 'ITEM_SHIPPED') return 'Khách đã gửi hàng hoàn về kho';\n  if (st === 'ITEM_RECEIVED') return 'Kho đã nhận & kiểm tra đạt (chờ chi tiền)';\n  return st || 'Đang xử lý';\n};\n\nconst detailLines = [];\nif (existingRefundCode) {\n  detailLines.push(`• Phiếu hoàn tiền: #${existingRefundCode}`);\n  detailLines.push(`• Trạng thái: ${refundStatusVi(existingRefundStatus)}`);\n  const amt = fmtMoney(order.existing_refund_amount || order.total_amount);\n  if (amt) detailLines.push(`• Số tiền hoàn: ${amt}`);\n  const app = fmtDate(order.existing_refund_approved_at);\n  if (app) detailLines.push(`• Thời gian duyệt: ${app}`);\n  const paid = fmtDate(order.existing_refund_paid_at);\n  if (paid) detailLines.push(`• Thời gian chi trả: ${paid}`);\n  if (order.existing_refund_payment_ref) detailLines.push(`• Mã giao dịch: ${order.existing_refund_payment_ref}`);\n}\nconst detailBlock = detailLines.length > 0 ? '\\n' + detailLines.join('\\n') + '\\n' : '';\n\nlet validStatus = true;\nlet reason = 'Hợp lệ';\nlet needsPayoutReconciliation = false;\n\nif (status === 'REFUNDED') {\n  validStatus = false;\n  needsPayoutReconciliation = asksPayoutCheck;\n  reason =\n    `Đơn hàng ${order.order_code || ''} đã được xác nhận hoàn tiền trước đó nên không thể tạo yêu cầu hoàn tiền lần 2.${detailBlock}` +\n    `\nNếu tiền vẫn chưa về tài khoản sau 24–48 giờ làm việc, bạn hãy nhắn \"tiền chưa về\" hoặc vào Phiếu của tôi → Hoàn tiền → bấm \"Tiền chưa về? Đối soát\" để Phòng Kế toán kiểm tra lại lệnh chuyển khoản ngay nhé!`;\n} else if (status === 'CANCELLED') {\n  validStatus = false;\n  reason = `Đơn hàng ${order.order_code || ''} đã bị hủy trước đó nên không đủ điều kiện gửi yêu cầu hoàn tiền.`;\n} else if (existingRefundCode) {\n  validStatus = false;\n  needsPayoutReconciliation = asksPayoutCheck && ['APPROVED', 'PAID'].includes(existingRefundStatus);\n  reason =\n    `Đơn hàng ${order.order_code || ''} hiện đã có yêu cầu hoàn tiền đang được xử lý:${detailBlock}` +\n    `\nBạn có thể theo dõi tiến độ tại mục Phiếu của tôi → Hoàn tiền. Nếu đã được duyệt hoàn tiền nhưng tiền chưa về, hãy nhắn \"tiền chưa về\" để Phòng Kế toán mở phiếu đối soát nhé!`;\n} else if (!isDelivered) {\n  validStatus = false;\n  reason = `Đơn hàng ${order.order_code || ''} hiện đang ở trạng thái ${status || 'chưa xác định'}, chưa được giao thành công nên chưa đủ điều kiện hoàn tiền.`;\n}\n\nreturn [{\n  json: {\n    ...order,\n    ticket_id: Number(triggerData.ticket_id || order.ticket_id || 0),\n    customer_id: Number(order.customer_id || triggerData.customer_id || 0),\n    raw_message: rawMsg,\n    is_delivered: isDelivered,\n    already_refunded: alreadyRefunded || Boolean(existingRefundCode),\n    status_valid: validStatus,\n    needs_payout_reconciliation: needsPayoutReconciliation,\n    status_check_reason: reason\n  }\n}];"
       },
       "id": "5535da45-bc9a-4eab-b024-db4516a5e12a",
       "name": "Code - Kiểm tra đã giao & chưa hoàn",
@@ -874,7 +874,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT o.id AS order_id, o.order_code, o.customer_id, o.total_amount, o.shipping_fee, o.status AS order_status, o.payment_method, o.ordered_at, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id, (SELECT r.refund_code FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_code, (SELECT r.status FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_status, (SELECT r.amount FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_amount, (SELECT r.approved_at FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_approved_at, (SELECT r.paid_at FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_paid_at, (SELECT r.payment_ref FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_payment_ref FROM orders o JOIN customers c ON o.customer_id = c.id WHERE o.order_code = '{{ (($('Wait - Chờ khách bổ sung mã đơn').isExecuted ? ($('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.order_code || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.orderCode || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.order_code) : '') || $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || '') }}' OR o.order_code = REPLACE('{{ (($('Wait - Chờ khách bổ sung mã đơn').isExecuted ? ($('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.order_code || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.orderCode || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.order_code) : '') || $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || '') }}', '-', '') LIMIT 1;",
+        "query": "SELECT o.id AS order_id, o.order_code, o.customer_id, o.total_amount, o.shipping_fee, o.status AS order_status, o.payment_method, o.ordered_at, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id, (SELECT r.refund_code FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'RETURN_APPROVED', 'ITEM_SHIPPED', 'ITEM_RECEIVED', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_code, (SELECT r.status FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'RETURN_APPROVED', 'ITEM_SHIPPED', 'ITEM_RECEIVED', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_status, (SELECT r.amount FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'RETURN_APPROVED', 'ITEM_SHIPPED', 'ITEM_RECEIVED', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_amount, (SELECT r.approved_at FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'RETURN_APPROVED', 'ITEM_SHIPPED', 'ITEM_RECEIVED', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_approved_at, (SELECT r.paid_at FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'RETURN_APPROVED', 'ITEM_SHIPPED', 'ITEM_RECEIVED', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_paid_at, (SELECT r.payment_ref FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'RETURN_APPROVED', 'ITEM_SHIPPED', 'ITEM_RECEIVED', 'APPROVED', 'PAID') AND r.refund_code <> COALESCE(NULLIF('{{ ($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.refund_code || '').replace(/'/g, '') }}', ''), '__NONE__') ORDER BY r.id DESC LIMIT 1) AS existing_refund_payment_ref, COALESCE((SELECT sp.return_window_days FROM system_policies sp WHERE sp.policy_key = 'DEFAULT' LIMIT 1), 7) AS policy_return_window_days, COALESCE((SELECT sp.refund_auto_max_amount FROM system_policies sp WHERE sp.policy_key = 'DEFAULT' LIMIT 1), 500000) AS policy_auto_max, COALESCE((SELECT sp.refund_team_lead_max_amount FROM system_policies sp WHERE sp.policy_key = 'DEFAULT' LIMIT 1), 5000000) AS policy_team_lead_max FROM orders o JOIN customers c ON o.customer_id = c.id WHERE o.order_code = '{{ (($('Wait - Chờ khách bổ sung mã đơn').isExecuted ? ($('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.order_code || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.orderCode || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.order_code) : '') || $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || '') }}' OR o.order_code = REPLACE('{{ (($('Wait - Chờ khách bổ sung mã đơn').isExecuted ? ($('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.order_code || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.body?.orderCode || $('Wait - Chờ khách bổ sung mã đơn').first()?.json?.order_code) : '') || $('Information Extractor').first()?.json?.output?.order_code || $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.order_code || '') }}', '-', '') LIMIT 1;",
         "options": {}
       },
       "id": "fff1a155-2fd7-486c-ae42-46c1e48441db",
@@ -1883,6 +1883,157 @@
         4420,
         -1040
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-within-return-window",
+              "leftValue": "={{ $json.within_return_window === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b1c2d3e4-5f60-4781-9a0b-c1d2e3f40910",
+      "name": "IF - Còn trong hạn đổi trả?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4184,
+        -1216
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $json.ticket_id }}",
+            "content": "={{ $json.return_window_message || 'Đơn hàng đã vượt quá thời hạn đổi trả theo chính sách nên không đủ điều kiện hoàn tiền.' }}",
+            "sender_type": "AI",
+            "needs_translation": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "reply_markup",
+              "displayName": "reply_markup",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "b1c2d3e4-5f60-4781-9a0b-c1d2e3f40911",
+      "name": "Execute Workflow - Gọi L15 (Báo quá hạn đổi trả)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4420,
+        -820
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = UTC_TIMESTAMP(6) WHERE id = {{ Number($json.ticket_id || 0) }}; INSERT INTO audit_logs (action, actor, detail, entity_id, entity_type, workflow, created_at, updated_at) VALUES ('REFUND_BLOCKED_EXPIRED_WINDOW', 'AI_L09', JSON_OBJECT('order_code', '{{ String($json.order_code || \"\").replace(/'/g, \"\\\\'\") }}', 'days_since_delivery', {{ Number($json.days_since_delivery || 0) }}, 'return_window_days', {{ Number($json.return_window_days || 7) }}), {{ Number($json.order_id || $json.ticket_id || 0) }}, 'order', 'L09_Refund', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));",
+        "options": {}
+      },
+      "id": "b1c2d3e4-5f60-4781-9a0b-c1d2e3f40912",
+      "name": "MySQL - Ghi nhận quá hạn đổi trả",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        4420,
+        -640
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "sRWvZ8HDAQebbIOB",
+          "name": "MySQL account"
+        }
+      }
     }
   ],
   "connections": {
@@ -2164,7 +2315,7 @@
       "main": [
         [
           {
-            "node": "IF - Lý do cần bằng chứng ảnh?",
+            "node": "IF - Còn trong hạn đổi trả?",
             "type": "main",
             "index": 0
           }
@@ -2418,6 +2569,29 @@
           },
           {
             "node": "MySQL - Ghi nhận từ chối điều kiện hoàn tiền",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Còn trong hạn đổi trả?": {
+      "main": [
+        [
+          {
+            "node": "IF - Lý do cần bằng chứng ảnh?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute Workflow - Gọi L15 (Báo quá hạn đổi trả)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "MySQL - Ghi nhận quá hạn đổi trả",
             "type": "main",
             "index": 0
           }

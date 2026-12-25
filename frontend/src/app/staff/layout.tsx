@@ -72,7 +72,10 @@ function getAllowedPaths(roleStr: string, deptCode: string): string[] | 'ALL' {
         allowed.add('/staff/refunds');
         allowed.add('/staff/approvals');
         allowed.add('/staff/fraud');
-    } else if (d === 'DELIVERY' || d === 'WAREHOUSE' || d === 'LEGAL' || r.includes('LEGAL')) {
+    } else if (d === 'WAREHOUSE') {
+        allowed.add('/staff/complaints');
+        allowed.add('/staff/refunds');
+    } else if (d === 'DELIVERY' || d === 'LEGAL' || r.includes('LEGAL')) {
         allowed.add('/staff/complaints');
     } else if (d === 'SALES' || d === 'SUPPORT') {
         allowed.add('/staff/chat');

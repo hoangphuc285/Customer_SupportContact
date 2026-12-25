@@ -1,3 +1,12 @@
+-- Mo rong cot status tu ENUM sang VARCHAR(30) (idempotent) de ho tro trang thai RMA & CANCELLED
+ALTER TABLE refunds MODIFY COLUMN status VARCHAR(30) NOT NULL;
+ALTER TABLE warranty_cases MODIFY COLUMN status VARCHAR(30) NOT NULL;
+ALTER TABLE complaints MODIFY COLUMN status VARCHAR(30) NOT NULL;
+
+-- Chinh sach he thong mac dinh (idempotent)
+INSERT IGNORE INTO system_policies (policy_key, return_window_days, refund_auto_max_amount, refund_team_lead_max_amount, rma_enabled, complaint_critical_hours, complaint_major_hours, complaint_minor_hours, created_at, updated_at) VALUES
+  ('DEFAULT', 7, 500000.00, 5000000.00, b'1', 2, 12, 24, now(6), now(6));
+
 -- Du lieu khoi tao (idempotent, MySQL). Chay tu dong sau khi Hibernate tao bang.
 INSERT IGNORE INTO departments (code, name, created_at, updated_at) VALUES
   ('SUPPORT',    'Cham soc khach hang', now(6), now(6)),

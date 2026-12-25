@@ -6,5 +6,6 @@ public enum WarrantyCaseStatus {
     REPAIRING,
     COMPLETED,
     REJECTED,
-    CLOSED
+    CLOSED,
+    CANCELLED
 }

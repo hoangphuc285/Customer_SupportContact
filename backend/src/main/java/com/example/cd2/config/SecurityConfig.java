@@ -96,8 +96,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/payments/**").hasAnyRole("N8N", "ADMIN")
                 .requestMatchers("/api/n8n/**").hasRole("N8N")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                // Public Help Center read-only, uploaded evidence files & guest live-chat endpoints
-                .requestMatchers(HttpMethod.GET, "/api/portal/kb-documents", "/api/portal/stats", "/api/uploads/**").permitAll()
+                // Public Help Center read-only, policy summary, signed evidence files (verified in FileUploadController) & guest live-chat endpoints
+                .requestMatchers(HttpMethod.GET, "/api/portal/kb-documents", "/api/portal/stats", "/api/portal/policies", "/api/uploads/**").permitAll()
                 .requestMatchers("/api/chat/start", "/api/chat/send", "/api/chat/history/**", "/api/chat/escalate").permitAll()
                 .requestMatchers("/api/chat/staff/**", "/api/chat/message").hasAnyRole("ADMIN", "MANAGER", "TEAM_LEAD", "AGENT", "TECHNICIAN", "LEGAL", "N8N")
                 // Internal operations & legacy route aliases protected by staff roles / N8N API key

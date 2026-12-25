@@ -44,7 +44,7 @@ public class Refund extends BaseEntity {
     private String evidenceUrl;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 30, columnDefinition = "varchar(30)")
     private RefundStatus status = RefundStatus.PENDING_INFO;
 
     @Enumerated(EnumType.STRING)
@@ -73,6 +73,39 @@ public class Refund extends BaseEntity {
 
     @Column(name = "paid_at")
     private Instant paidAt;
+
+    // ---- Quy trinh Tra hang (RMA 4 buoc) ----
+    @Column(name = "return_required")
+    private Boolean returnRequired = false;
+
+    public boolean isReturnRequired() {
+        return Boolean.TRUE.equals(returnRequired);
+    }
+
+    public void setReturnRequired(boolean returnRequired) {
+        this.returnRequired = returnRequired;
+    }
+
+    @Column(name = "return_tracking_code", length = 100)
+    private String returnTrackingCode;
+
+    @Column(name = "return_carrier", length = 60)
+    private String returnCarrier;
+
+    @Column(name = "return_shipped_at")
+    private Instant returnShippedAt;
+
+    @Column(name = "return_received_at")
+    private Instant returnReceivedAt;
+
+    @Column(name = "inspection_status", length = 30)
+    private String inspectionStatus;       // PASSED / FAILED
+
+    @Column(name = "inspection_note", columnDefinition = "text")
+    private String inspectionNote;
+
+    @Column(name = "inspected_by", length = 120)
+    private String inspectedBy;
 
     @PrePersist
     void generateCode() {

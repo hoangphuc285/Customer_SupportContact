@@ -48,7 +48,7 @@ public class WarrantyCase extends BaseEntity {
     private ResolutionType resolutionType;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 30, columnDefinition = "varchar(30)")
     private WarrantyCaseStatus status = WarrantyCaseStatus.CREATED;
 
     @Column(name = "service_center", length = 150)

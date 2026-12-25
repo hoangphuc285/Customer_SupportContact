@@ -5,5 +5,6 @@ public enum ComplaintStatus {
     IN_PROGRESS,
     WAITING_DEPARTMENT,
     RESOLVED,
-    CLOSED
+    CLOSED,
+    CANCELLED
 }

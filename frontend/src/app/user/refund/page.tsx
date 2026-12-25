@@ -23,6 +23,7 @@ import StatusBadge from '@/components/user/StatusBadge';
 import EvidenceUploadInput from '@/components/user/EvidenceUploadInput';
 import {
     PortalOrder,
+    PortalSystemPolicy,
     ORDER_STATUS_LABEL,
     REFUND_STATUS_LABEL,
     formatDateVi,
@@ -73,6 +74,15 @@ function RefundFormContent() {
     const [evidenceUrl, setEvidenceUrl] = useState('');
 
     const [refundResult, setRefundResult] = useState<any | null>(null);
+    const [policy, setPolicy] = useState<PortalSystemPolicy>({
+        returnWindowDays: 7,
+        refundAutoMaxAmount: 500000,
+        refundTeamLeadMaxAmount: 5000000,
+        rmaEnabled: true,
+        complaintCriticalHours: 2,
+        complaintMajorHours: 12,
+        complaintMinorHours: 24,
+    });
 
     useEffect(() => {
         const u = getStoredUser();
@@ -82,6 +92,14 @@ function RefundFormContent() {
                 setAccountHolder(String(u.fullName || u.name));
             }
         }
+        fetch(`${API_BASE}/api/portal/policies`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((p) => {
+                if (p && p.returnWindowDays) {
+                    setPolicy((prev) => ({ ...prev, ...p }));
+                }
+            })
+            .catch(() => {});
     }, []);
 
     useEffect(() => {
@@ -556,19 +574,25 @@ function RefundFormContent() {
                         </div>
 
                         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)] p-6 space-y-3">
-                            <h3 className="text-[16px] font-bold text-[#0B1B34]">Quy trình phê duyệt</h3>
+                            <h3 className="text-[16px] font-bold text-[#0B1B34]">Chính sách đổi trả &amp; phê duyệt</h3>
                             <ul className="space-y-2.5 text-[13px] text-[#526077] leading-relaxed">
                                 <li className="flex items-start gap-2">
                                     <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
-                                    <span>Đơn từ 500.000 đ trở xuống được ưu tiên kiểm tra và duyệt nhanh.</span>
+                                    <span>Áp dụng đổi trả trong vòng <strong>{policy.returnWindowDays} ngày</strong> kể từ ngày giao hàng thành công.</span>
                                 </li>
                                 <li className="flex items-start gap-2">
                                     <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
-                                    <span>Đơn trên 500.000 đ được Trưởng nhóm hoặc Quản lý xác minh chứng từ.</span>
+                                    <span>Đơn từ <strong>{formatVnd(policy.refundAutoMaxAmount)}</strong> trở xuống được ưu tiên tự duyệt nhanh; trên <strong>{formatVnd(policy.refundTeamLeadMaxAmount)}</strong> cần Quản lý thẩm định.</span>
                                 </li>
+                                {policy.rmaEnabled && (
+                                    <li className="flex items-start gap-2">
+                                        <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
+                                        <span>Quy trình trả hàng RMA 4 bước: Duyệt trả → Gửi mã vận đơn → Kho nhận &amp; kiểm tra → Chi tiền hoàn.</span>
+                                    </li>
+                                )}
                                 <li className="flex items-start gap-2">
                                     <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
-                                    <span>Tiền hoàn về tài khoản trong 24–48 giờ làm việc sau phê duyệt.</span>
+                                    <span>Tiền hoàn về tài khoản trong 24–48 giờ làm việc sau phê duyệt chi trả.</span>
                                 </li>
                             </ul>
                         </div>

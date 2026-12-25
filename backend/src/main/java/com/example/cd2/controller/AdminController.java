@@ -4,6 +4,7 @@ import com.example.cd2.dto.MeResponse;
 import com.example.cd2.dto.StaffCreateRequest;
 import com.example.cd2.service.AdminService;
 import com.example.cd2.service.GeminiKeyPoolService;
+import com.example.cd2.service.SystemPolicyService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,10 +19,12 @@ public class AdminController {
 
     private final AdminService adminService;
     private final GeminiKeyPoolService geminiKeyPool;
+    private final SystemPolicyService policyService;
 
-    public AdminController(AdminService adminService, GeminiKeyPoolService geminiKeyPool) {
+    public AdminController(AdminService adminService, GeminiKeyPoolService geminiKeyPool, SystemPolicyService policyService) {
         this.adminService = adminService;
         this.geminiKeyPool = geminiKeyPool;
+        this.policyService = policyService;
     }
 
     // ==========================================
@@ -115,5 +118,18 @@ public class AdminController {
     public ResponseEntity<Map<String, Object>> resetGeminiKeyPoolCooldowns() {
         geminiKeyPool.resetAllCooldowns();
         return ResponseEntity.ok(geminiKeyPool.getStatusSnapshot());
+    }
+
+    // ==========================================
+    // 5. SYSTEM POLICIES (RETURN WINDOW, APPROVAL THRESHOLDS, RMA, COMPLAINT SLA)
+    // ==========================================
+    @GetMapping("/policies")
+    public ResponseEntity<Map<String, Object>> getPolicies() {
+        return ResponseEntity.ok(policyService.toMap(policyService.getPolicy()));
+    }
+
+    @PutMapping("/policies")
+    public ResponseEntity<Map<String, Object>> updatePolicies(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(policyService.updatePolicy(body));
     }
 }
