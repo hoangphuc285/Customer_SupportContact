@@ -22,6 +22,8 @@ public interface RefundRepository extends JpaRepository<Refund, Long> {
 
     Optional<Refund> findByRefundCode(String refundCode);
 
+    Optional<Refund> findFirstByTicketIdOrderByIdDesc(Long ticketId);
+
     // chong gian lan: so lan hoan trong N ngay
     long countByOrderCustomerIdAndCreatedAtAfter(Long customerId, Instant since);
 

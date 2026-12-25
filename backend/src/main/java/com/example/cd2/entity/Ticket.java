@@ -124,10 +124,25 @@ public class Ticket extends BaseEntity {
     @Column(name = "closed_at")
     private Instant closedAt;             // thời điểm đóng ticket (L16)
 
+    private void sanitizeSubject() {
+        if (subject != null) {
+            subject = subject.replaceAll("\\s+", " ").trim();
+            if (subject.length() > 250) {
+                subject = subject.substring(0, 247).trim() + "...";
+            }
+        }
+    }
+
     @PrePersist
-    void generateCode() {
+    void onPrePersist() {
         if (ticketCode == null) {
             ticketCode = "TK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         }
+        sanitizeSubject();
+    }
+
+    @PreUpdate
+    void onPreUpdate() {
+        sanitizeSubject();
     }
 }
