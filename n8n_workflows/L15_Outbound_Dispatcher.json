@@ -306,7 +306,7 @@
             {
               "id": "assign-message-id",
               "name": "message_id",
-              "value": "={{ $json.body?.message_id ?? $json.body?.messageId ?? $json.message_id ?? $json.messageId ?? null }}",
+              "value": "={{ $json.body?.message_id ?? $json.body?.messageId ?? $json.message_id ?? $json.messageId ?? $json.id ?? null }}",
               "type": "number"
             },
             {
@@ -862,20 +862,7 @@
     },
     {
       "parameters": {
-        "mode": "passThrough"
-      },
-      "id": "0dffd745-c2d3-4587-a6d5-e23a2c25d525",
-      "name": "Merge – Gom nhánh thành công",
-      "type": "n8n-nodes-base.merge",
-      "typeVersion": 3,
-      "position": [
-        -6128,
-        1936
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Lấy provider_message_id từ kết quả gửi (Telegram, Zalo, Messenger)\nconst meta = $('Code – Định dạng theo kênh').first().json;\nlet providerMsgId = null;\n\ntry {\n  const result = $input.first()?.json;\n  // Telegram trả về { message_id: 123, ... }\n  if (result?.message_id) providerMsgId = String(result.message_id);\n  // Zalo trả về { data: { message_id: '...' } }\n  if (result?.data?.message_id) providerMsgId = result.data.message_id;\n  // Messenger trả về { message_id: 'mid.xxx' }\n  if (result?.message_id) providerMsgId = result.message_id;\n} catch(e) {}\n\nreturn [{\n  json: {\n    message_id:         meta.message_id,\n    ticket_id:          meta.ticket_id,\n    channel:            meta.channel,\n    provider_message_id: providerMsgId,\n    sent_at:            new Date().toISOString()\n  }\n}];"
+        "jsCode": "// Lấy provider_message_id từ kết quả gửi (Telegram, Zalo, Messenger)\nconst meta = $('Code – Định dạng theo kênh').first().json;\nlet providerMsgId = null;\n\ntry {\n  const result = $input.first()?.json;\n  if (result?.result?.message_id) providerMsgId = String(result.result.message_id);\n  else if (result?.message_id) providerMsgId = String(result.message_id);\n  else if (result?.data?.message_id) providerMsgId = String(result.data.message_id);\n} catch(e) {}\n\nreturn [{\n  json: {\n    message_id:          meta.message_id,\n    ticket_id:           meta.ticket_id,\n    channel:             meta.channel,\n    provider_message_id: providerMsgId,\n    sent_at:             new Date().toISOString()\n  }\n}];"
       },
       "id": "6ed16410-a200-46a1-a0b4-71e1cf17d169",
       "name": "Code – Lấy provider_message_id",
@@ -1114,6 +1101,105 @@
           "name": "Telegram account"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "l15-cond-has-inline-kb",
+              "leftValue": "={{ Array.isArray($json.reply_markup?.inline_keyboard) && $json.reply_markup.inline_keyboard.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "l15-if-inline-keyboard",
+      "name": "IF – Có nút bấm Inline (CSAT)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -6464,
+        1696
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.customer_telegram_id }}",
+        "text": "={{ $json.telegram_text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "⭐ 1",
+                    "additionalFields": {
+                      "callback_data": "={{ 'csat:' + $json.ticket_id + ':1' }}"
+                    }
+                  },
+                  {
+                    "text": "⭐⭐ 2",
+                    "additionalFields": {
+                      "callback_data": "={{ 'csat:' + $json.ticket_id + ':2' }}"
+                    }
+                  },
+                  {
+                    "text": "⭐⭐⭐ 3",
+                    "additionalFields": {
+                      "callback_data": "={{ 'csat:' + $json.ticket_id + ':3' }}"
+                    }
+                  },
+                  {
+                    "text": "⭐⭐⭐⭐ 4",
+                    "additionalFields": {
+                      "callback_data": "={{ 'csat:' + $json.ticket_id + ':4' }}"
+                    }
+                  },
+                  {
+                    "text": "⭐⭐⭐⭐⭐ 5",
+                    "additionalFields": {
+                      "callback_data": "={{ 'csat:' + $json.ticket_id + ':5' }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "l15-tg-send-csat-kb",
+      "name": "Telegram – Send CSAT Inline Keyboard",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -6224,
+        1568
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "0LI2dFdVJM6rrl0k",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
     }
   ],
   "connections": {
@@ -1308,7 +1394,7 @@
       "main": [
         [
           {
-            "node": "Telegram – Send Message",
+            "node": "IF – Có nút bấm Inline (CSAT)?",
             "type": "main",
             "index": 0
           }
@@ -1354,7 +1440,7 @@
       "main": [
         [
           {
-            "node": "Merge – Gom nhánh thành công",
+            "node": "Code – Lấy provider_message_id",
             "type": "main",
             "index": 0
           }
@@ -1372,9 +1458,9 @@
       "main": [
         [
           {
-            "node": "Merge – Gom nhánh thành công",
+            "node": "Code – Lấy provider_message_id",
             "type": "main",
-            "index": 1
+            "index": 0
           }
         ],
         [
@@ -1392,17 +1478,6 @@
         [
           {
             "node": "Code – Phân loại lỗi",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Merge – Gom nhánh thành công": {
-      "main": [
-        [
-          {
-            "node": "Code – Lấy provider_message_id",
             "type": "main",
             "index": 0
           }
@@ -1464,6 +1539,64 @@
         [
           {
             "node": "Code – Phân loại lỗi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF – Có nút bấm Inline (CSAT)?": {
+      "main": [
+        [
+          {
+            "node": "Telegram – Send CSAT Inline Keyboard",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram – Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram – Send CSAT Inline Keyboard": {
+      "main": [
+        [
+          {
+            "node": "Code – Lấy provider_message_id",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code – Phân loại lỗi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields – LIVECHAT (Lưu DB, Web đọc)": {
+      "main": [
+        [
+          {
+            "node": "Code – Lấy provider_message_id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields – Fallback WEB/OTHER": {
+      "main": [
+        [
+          {
+            "node": "Code – Lấy provider_message_id",
             "type": "main",
             "index": 0
           }

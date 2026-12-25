@@ -428,7 +428,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Chuẩn hóa đầu vào Warranty').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Chuẩn hóa đầu vào Warranty').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }}, 'AI', 'WEB', 'Để tiếp tục kiểm tra chế độ bảo hành, Quý khách vui lòng cung cấp Số Serial (S/N in dưới đáy thiết bị) hoặc Mã đơn hàng (ví dụ: DH-1001).', 'Để tiếp tục kiểm tra chế độ bảo hành, Quý khách vui lòng cung cấp Số Serial (S/N in dưới đáy thiết bị) hoặc Mã đơn hàng (ví dụ: DH-1001).', 'vi', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());",
+        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Chuẩn hóa đầu vào Warranty').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }};",
         "options": {}
       },
       "id": "112622de-c076-4dbc-80e7-a7b1081c52ee",
@@ -1720,6 +1720,82 @@
           "name": "MySQL account"
         }
       }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ Number($('Code - Chuẩn hóa đầu vào Warranty').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0) }}",
+            "content": "Để tiếp tục kiểm tra chế độ bảo hành, Quý khách vui lòng cung cấp Số Serial (S/N in dưới đáy thiết bị) hoặc Mã đơn hàng (ví dụ: DH-1001).",
+            "sender_type": "AI",
+            "needs_translation": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "l10-l15-ask-serial",
+      "name": "Execute Workflow - Gọi L15 (Yêu cầu Serial)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -1888,
+        0
+      ]
     }
   ],
   "connections": {
@@ -1801,6 +1877,11 @@
         [
           {
             "node": "HTTP Request - Đăng ký Wait Serial",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Execute Workflow - Gọi L15 (Yêu cầu Serial)",
             "type": "main",
             "index": 0
           }

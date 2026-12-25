@@ -9,6 +9,7 @@ import com.example.cd2.entity.Ticket;
 import com.example.cd2.enums.Channel;
 import com.example.cd2.repository.TicketRepository;
 import com.example.cd2.service.IntakeService;
+import com.example.cd2.service.N8nWaitSessionService;
 import com.example.cd2.service.OrderStatusService;
 import com.example.cd2.service.OutboundDispatcherService;
 import org.slf4j.Logger;
@@ -18,8 +19,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** API danh rieng cho n8n (xac thuc bang header X-API-Key, vai tro N8N). */
 @RestController
@@ -27,24 +31,33 @@ import java.util.Map;
 public class N8nIntakeController {
 
     private static final Logger log = LoggerFactory.getLogger(N8nIntakeController.class);
+    private static final Pattern ORDER_CODE_PATTERN = Pattern.compile("(?:ORD-|DH-?)\\d{3,6}", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SERIAL_PATTERN = Pattern.compile("SN-[A-Z0-9-]+", Pattern.CASE_INSENSITIVE);
+    private static final Pattern URL_PATTERN = Pattern.compile("https?://\\S+", Pattern.CASE_INSENSITIVE);
+    private static final List<String> CUSTOMER_WAIT_STEPS = List.of(
+            "REFUND_ORDER_CODE", "WARRANTY_SERIAL", "REFUND_EVIDENCE");
+
     private final IntakeService intake;
     private final TicketRepository ticketRepository;
     private final com.example.cd2.repository.MessageRepository messageRepository;
     private final com.example.cd2.service.SlaService slaService;
     private final OrderStatusService orderStatusService;
     private final OutboundDispatcherService outboundDispatcherService;
+    private final N8nWaitSessionService waitSessions;
 
     public N8nIntakeController(IntakeService intake, TicketRepository ticketRepository,
                                com.example.cd2.repository.MessageRepository messageRepository,
                                com.example.cd2.service.SlaService slaService,
                                OrderStatusService orderStatusService,
-                               OutboundDispatcherService outboundDispatcherService) {
+                               OutboundDispatcherService outboundDispatcherService,
+                               N8nWaitSessionService waitSessions) {
         this.intake = intake;
         this.ticketRepository = ticketRepository;
         this.messageRepository = messageRepository;
         this.slaService = slaService;
         this.orderStatusService = orderStatusService;
         this.outboundDispatcherService = outboundDispatcherService;
+        this.waitSessions = waitSessions;
     }
 
     /** Kiem tra ket noi / API key tu n8n. */
@@ -271,7 +284,68 @@ public class N8nIntakeController {
         );
 
         IntakeResponse res = intake.intake(req);
-        HttpStatus status = res.newTicket() ? HttpStatus.CREATED : HttpStatus.OK;
-        return ResponseEntity.status(status).body(res);
+
+        // Nếu tin nhắn đến từ kênh ngoài (Telegram/Email/...) cho ticket đang chờ khách bổ sung mã đơn/Serial/ảnh bằng chứng,
+        // đánh thức trực tiếp node Wait của L09/L10 thay vì tạo phân loại L02 trùng lặp.
+        boolean waitResumed = false;
+        if (!res.duplicate() && res.ticketId() != null) {
+            Map<String, Object> resumeData = buildCustomerWaitResumePayload(res, messageText, attachments);
+            try {
+                waitResumed = waitSessions.resumeByTicketAndSteps(res.ticketId(), CUSTOMER_WAIT_STEPS, resumeData);
+            } catch (Exception ex) {
+                log.warn("Lỗi đánh thức n8n Wait session từ L01 intake cho ticket #{}: {}", res.ticketId(), ex.getMessage());
+            }
+        }
+
+        IntakeResponse finalRes = new IntakeResponse(
+                res.ticketId(),
+                res.ticketCode(),
+                res.ticketStatus(),
+                res.customerId(),
+                res.messageId(),
+                res.newCustomer(),
+                res.newTicket(),
+                res.duplicate(),
+                waitResumed
+        );
+        HttpStatus status = finalRes.newTicket() ? HttpStatus.CREATED : HttpStatus.OK;
+        return ResponseEntity.status(status).body(finalRes);
+    }
+
+    private Map<String, Object> buildCustomerWaitResumePayload(
+            IntakeResponse res, String messageText, List<AttachmentInput> attachments) {
+        Map<String, Object> resumeData = new HashMap<>();
+        resumeData.put("ticket_id", res.ticketId());
+        resumeData.put("ticket_code", res.ticketCode());
+        resumeData.put("message", messageText);
+
+        Matcher mOrder = ORDER_CODE_PATTERN.matcher(messageText);
+        if (mOrder.find()) {
+            resumeData.put("order_code", mOrder.group(0).toUpperCase());
+        }
+        Matcher mSerial = SERIAL_PATTERN.matcher(messageText);
+        if (mSerial.find()) {
+            resumeData.put("serial_number", mSerial.group(0).toUpperCase());
+        }
+        String evidenceUrl = null;
+        if (attachments != null) {
+            for (AttachmentInput att : attachments) {
+                if (att != null && att.url() != null && !att.url().isBlank()) {
+                    evidenceUrl = att.url().trim();
+                    break;
+                }
+            }
+        }
+        if (evidenceUrl == null) {
+            Matcher mUrl = URL_PATTERN.matcher(messageText);
+            if (mUrl.find()) {
+                evidenceUrl = mUrl.group(0);
+            }
+        }
+        if (evidenceUrl != null) {
+            resumeData.put("evidence_url", evidenceUrl);
+            resumeData.put("attachment_url", evidenceUrl);
+        }
+        return resumeData;
     }
 }
