@@ -309,7 +309,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (actor, action, entity_type, entity_id, detail, created_at, updated_at) VALUES ('L16', 'CSAT_REQUESTED', 'TICKET', $1, $2, NOW(6), NOW(6));",
+        "query": "INSERT INTO audit_logs (actor, action, entity_type, entity_id, detail, created_at, updated_at) VALUES ('L16', 'CSAT_REQUESTED', 'TICKET', $1, $2, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));",
         "options": {
           "queryReplacement": "={{ [$json.ticketId || $(\"Code – Soạn tin CSAT\").item.json.ticket_id, JSON.stringify({ message: \"Đã gửi khảo sát CSAT\" })] }}"
         }
@@ -640,7 +640,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (actor, action, entity_type, entity_id, detail, created_at, updated_at) VALUES ('L16', 'AUTO_CLOSED', 'TICKET', $1, $2, NOW(6), NOW(6));",
+        "query": "INSERT INTO audit_logs (actor, action, entity_type, entity_id, detail, created_at, updated_at) VALUES ('L16', 'AUTO_CLOSED', 'TICKET', $1, $2, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));",
         "options": {
           "queryReplacement": "={{ [$(\"Loop Over Items – Từng ticket quá hạn\").item.json.ticketId, JSON.stringify({ reason: \"AUTO_NO_RESPONSE\" })] }}"
         }

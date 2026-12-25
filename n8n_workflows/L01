@@ -633,7 +633,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (\n  created_at, updated_at, action, actor,\n  entity_type, entity_id, workflow, detail\n)\nVALUES (\n  NOW(), NOW(),\n  'INTAKE_SUCCESS', 'SYSTEM',\n  'TICKET',\n{{ $json.ticket_id || $('HTTP Request1').first().json.ticketId || 'NULL' }},  \n  'L01_Intake',\n  '{{ JSON.stringify({ channel: $('Set Header').first().json.channel, sender_id: $('Set Header').first().json.sender_id, message_id: $json.message_id }) }}'\n);",
+        "query": "INSERT INTO audit_logs (\n  created_at, updated_at, action, actor,\n  entity_type, entity_id, workflow, detail\n)\nVALUES (\n  UTC_TIMESTAMP(), UTC_TIMESTAMP(),\n  'INTAKE_SUCCESS', 'SYSTEM',\n  'TICKET',\n{{ $json.ticket_id || $('HTTP Request1').first().json.ticketId || 'NULL' }},  \n  'L01_Intake',\n  '{{ JSON.stringify({ channel: $('Set Header').first().json.channel, sender_id: $('Set Header').first().json.sender_id, message_id: $json.message_id }) }}'\n);",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",
@@ -807,7 +807,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets \nSET status = IF(status = 'PENDING_CUSTOMER', 'OPEN', status), \n    updated_at = NOW() \nWHERE id = {{ $json.ticketId }};\n\nINSERT INTO audit_logs (\n  created_at, updated_at, action, actor,\n  entity_type, entity_id, workflow, detail\n)\nVALUES (\n  NOW(), NOW(),\n  'MESSAGE_APPENDED', 'SYSTEM',\n  'TICKET',\n  {{ $json.ticketId }},\n  'L01_Intake',\n  '{{ JSON.stringify({ ticket_code: $json.ticketCode, channel: $(\"Set Header\").first().json.channel, sender_id: $(\"Set Header\").first().json.sender_id }) }}'\n);",
+        "query": "UPDATE tickets \nSET status = IF(status = 'PENDING_CUSTOMER', 'OPEN', status), \n    updated_at = UTC_TIMESTAMP() \nWHERE id = {{ $json.ticketId }};\n\nINSERT INTO audit_logs (\n  created_at, updated_at, action, actor,\n  entity_type, entity_id, workflow, detail\n)\nVALUES (\n  UTC_TIMESTAMP(), UTC_TIMESTAMP(),\n  'MESSAGE_APPENDED', 'SYSTEM',\n  'TICKET',\n  {{ $json.ticketId }},\n  'L01_Intake',\n  '{{ JSON.stringify({ ticket_code: $json.ticketCode, channel: $(\"Set Header\").first().json.channel, sender_id: $(\"Set Header\").first().json.sender_id }) }}'\n);",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",

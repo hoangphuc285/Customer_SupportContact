@@ -651,7 +651,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', first_response_at = COALESCE(first_response_at, NOW(6)), intent = 'ORDER_STATUS', updated_at = NOW(6) WHERE id = {{ Number($json.ticket_id || 0) }}; INSERT INTO audit_logs (action, actor, detail, entity_id, entity_type, workflow, created_at, updated_at) VALUES ('ORDER_STATUS_ANSWERED', 'AI_L13', JSON_OBJECT('orderCode', '{{ String($json.order_code || \"\").replace(/'/g, \"\\\\'\") }}', 'orderStatus', '{{ String($json.order_status || \"\").replace(/'/g, \"\\\\'\") }}', 'lateDays', {{ Number($json.late_days || 0) }}), {{ Number($json.ticket_id || 0) }}, 'ticket', 'L13_Order_Status', NOW(6), NOW(6));",
+        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', first_response_at = COALESCE(first_response_at, UTC_TIMESTAMP(6)), intent = 'ORDER_STATUS', updated_at = UTC_TIMESTAMP(6) WHERE id = {{ Number($json.ticket_id || 0) }}; INSERT INTO audit_logs (action, actor, detail, entity_id, entity_type, workflow, created_at, updated_at) VALUES ('ORDER_STATUS_ANSWERED', 'AI_L13', JSON_OBJECT('orderCode', '{{ String($json.order_code || \"\").replace(/'/g, \"\\\\'\") }}', 'orderStatus', '{{ String($json.order_status || \"\").replace(/'/g, \"\\\\'\") }}', 'lateDays', {{ Number($json.late_days || 0) }}), {{ Number($json.ticket_id || 0) }}, 'ticket', 'L13_Order_Status', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));",
         "options": {}
       },
       "id": "2481639c-7925-40e0-857c-614a87dc7c86",

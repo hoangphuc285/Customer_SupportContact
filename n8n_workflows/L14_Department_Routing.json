@@ -318,7 +318,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT resolution_minutes, DATE_ADD(NOW(6), INTERVAL resolution_minutes MINUTE) AS due_at FROM sla_rules WHERE priority = $1 AND (category = $2 OR category = 'DEFAULT') ORDER BY CASE WHEN category = $3 THEN 0 ELSE 1 END LIMIT 1;",
+        "query": "SELECT resolution_minutes, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL resolution_minutes MINUTE) AS due_at FROM sla_rules WHERE priority = $1 AND (category = $2 OR category = 'DEFAULT') ORDER BY CASE WHEN category = $3 THEN 0 ELSE 1 END LIMIT 1;",
         "options": {
           "queryReplacement": "={{ [$json.priority, $json.slaCategory, $json.slaCategory] }}"
         }

@@ -536,7 +536,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET sla_breached = {{ $('Code - Tính % SLA và giờ làm việc').first()?.json.percent_used >= 100 ? 1 : 0 }}, last_alert_level = {{ $('Code - Tính % SLA và giờ làm việc').first()?.json.current_alert_level }}, updated_at = NOW() WHERE id = {{ $('Code - Tính % SLA và giờ làm việc').first()?.json.ticket_id }};",
+        "query": "UPDATE tickets SET sla_breached = {{ $('Code - Tính % SLA và giờ làm việc').first()?.json.percent_used >= 100 ? 1 : 0 }}, last_alert_level = {{ $('Code - Tính % SLA và giờ làm việc').first()?.json.current_alert_level }}, updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Tính % SLA và giờ làm việc').first()?.json.ticket_id }};",
         "options": {}
       },
       "id": "04457281-de71-4a45-94ac-ab055c254db3",

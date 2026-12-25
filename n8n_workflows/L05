@@ -411,7 +411,8 @@
         2336
       ],
       "retryOnFail": true,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -986,7 +987,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO messages (\n  ticket_id, \n  sender_type, \n  channel, \n  content_original, \n  content_translated, \n  language, \n  ai_confidence, \n  approved_by_human, \n  created_at, \n  updated_at\n)\nVALUES (\n  {{ $('Code - Chuẩn bị nội dung gửi').first().json.ticket_id }},\n  'AI',\n  '{{ ($('Code - Chuẩn bị nội dung gửi').first().json.channel || 'WEB').toUpperCase() }}',\n  '{{ ($('Code - Chuẩn bị nội dung gửi').first().json.final_answer || $('Code - Chuẩn bị nội dung gửi').first().json.answer || \"\").replace(/'/g, \"\\'\") }}',\n  '{{ ($('Code - Chuẩn bị nội dung gửi').first().json.final_answer || $('Code - Chuẩn bị nội dung gửi').first().json.answer || \"\").replace(/'/g, \"\\'\") }}',\n  '{{ $('Code - Chuẩn bị nội dung gửi').first().json.language || \"vi\" }}',\n  {{ $('Code - Chuẩn bị nội dung gửi').first().json.confidence || 0.9 }},\n  0,\n  NOW(6),\n  NOW(6)\n);",
+        "query": "INSERT INTO messages (\n  ticket_id, \n  sender_type, \n  channel, \n  content_original, \n  content_translated, \n  language, \n  ai_confidence, \n  approved_by_human, \n  created_at, \n  updated_at\n)\nVALUES (\n  {{ $('Code - Chuẩn bị nội dung gửi').first().json.ticket_id }},\n  'AI',\n  '{{ ($('Code - Chuẩn bị nội dung gửi').first().json.channel || 'WEB').toUpperCase() }}',\n  '{{ ($('Code - Chuẩn bị nội dung gửi').first().json.final_answer || $('Code - Chuẩn bị nội dung gửi').first().json.answer || \"\").replace(/'/g, \"\\'\") }}',\n  '{{ ($('Code - Chuẩn bị nội dung gửi').first().json.final_answer || $('Code - Chuẩn bị nội dung gửi').first().json.answer || \"\").replace(/'/g, \"\\'\") }}',\n  '{{ $('Code - Chuẩn bị nội dung gửi').first().json.language || \"vi\" }}',\n  {{ $('Code - Chuẩn bị nội dung gửi').first().json.confidence || 0.9 }},\n  0,\n  UTC_TIMESTAMP(6),\n  UTC_TIMESTAMP(6)\n);",
         "options": {}
       },
       "id": "880a3f03-48e0-41e3-b3d9-06ac6895e330",
@@ -1007,7 +1008,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets\nSET first_response_at = COALESCE(first_response_at, NOW(6)),\n    status = 'PENDING_CUSTOMER',\n    confidence = {{ $('Code - Chuẩn bị nội dung gửi').first().json.confidence || 0.9 }},\n    csat_due_at = DATE_ADD(NOW(6), INTERVAL 1 HOUR),\n    updated_at = NOW(6)\nWHERE id = {{ $('Code - Chuẩn bị nội dung gửi').first().json.ticket_id }};",
+        "query": "UPDATE tickets\nSET first_response_at = COALESCE(first_response_at, UTC_TIMESTAMP(6)),\n    status = 'PENDING_CUSTOMER',\n    confidence = {{ $('Code - Chuẩn bị nội dung gửi').first().json.confidence || 0.9 }},\n    csat_due_at = DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 1 HOUR),\n    updated_at = UTC_TIMESTAMP(6)\nWHERE id = {{ $('Code - Chuẩn bị nội dung gửi').first().json.ticket_id }};",
         "options": {}
       },
       "id": "3fa08cf9-142d-4ee0-b812-f14ee9b388bf",
@@ -1027,7 +1028,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first()?.json || {};\nconst ctx = $('Code - Chuẩn hóa tham số đầu vào').first().json;\nconst ai = $('Code - Chuẩn hóa kết quả AI & Confidence').isExecuted ? $('Code - Chuẩn hóa kết quả AI & Confidence').first().json : null;\nconst flt = $('Code - Lọc chunk theo ngưỡng tương đồng').isExecuted ? $('Code - Lọc chunk theo ngưỡng tương đồng').first().json : null;\n\nlet reason = item.reason_code;\nif (!reason) {\n  if (item.data && item.data.approved !== true) reason = 'HUMAN_NOT_APPROVED';\n  else if (item.has_chunks === false) reason = 'NO_CHUNKS';\n  else reason = 'LOW_CONFIDENCE';\n}\nconst TEXT = {\n  NO_CHUNKS: 'Không tìm thấy tài liệu phù hợp trong kho tri thức',\n  LOW_CONFIDENCE: 'AI không đủ tự tin (confidence thấp)',\n  HUMAN_NOT_APPROVED: 'Nhân viên từ chối hoặc không duyệt kịp thời hạn',\n  CHANNEL_NOT_SUPPORTED: 'Kênh gốc chưa hỗ trợ gửi tự động hoặc thiếu thông tin liên hệ',\n  SEND_FAILED: 'Gửi câu trả lời cho khách thất bại'\n};\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst lines = [\n  '⚠️ <b>CẦN NHÂN VIÊN XỬ LÝ - TICKET #' + esc(ctx.ticket_code) + '</b>',\n  '📌 Lý do: ' + esc(TEXT[reason] || reason),\n  '❓ Câu hỏi: ' + esc(ctx.message),\n  '📡 Kênh: ' + esc(ctx.channel)\n];\nif (ai) lines.push('🎯 Độ tin cậy AI: ' + (ai.confidence * 100).toFixed(1) + '%');\nif (flt && flt.retrieval_error) lines.push('🛠 Lỗi truy xuất Qdrant - hãy kiểm tra kho tri thức');\nif (ai && ai.answer) lines.push('📝 AI đề xuất (tham khảo): ' + esc(ai.answer.slice(0, 500)));\nlines.push('👨‍💼 Vui lòng phản hồi thủ công cho khách.');\n\nreturn [{ json: {\n  ...ctx,\n  reason_code: reason,\n  needs_gap: reason === 'NO_CHUNKS' || reason === 'LOW_CONFIDENCE',\n  alert_html: lines.join('\\n')\n} }];"
+        "jsCode": "const item = $input.first()?.json || {};\nconst ctx = $('Code - Chuẩn hóa tham số đầu vào').first().json;\nconst ai = $('Code - Chuẩn hóa kết quả AI & Confidence').isExecuted ? $('Code - Chuẩn hóa kết quả AI & Confidence').first().json : null;\nconst flt = $('Code - Lọc chunk theo ngưỡng tương đồng').isExecuted ? $('Code - Lọc chunk theo ngưỡng tương đồng').first().json : null;\n\nlet reason = item.reason_code;\nif (!reason) {\n  if (item.data && item.data.approved !== true) reason = 'HUMAN_NOT_APPROVED';\n  else if (item.has_chunks === false) reason = 'NO_CHUNKS';\n  else if (item.error && /429|503|quota|unavailable/i.test(String(item.error))) reason = 'AI_RATE_LIMITED';\n  else reason = 'LOW_CONFIDENCE';\n}\nconst TEXT = {\n  NO_CHUNKS: 'Không tìm thấy tài liệu phù hợp trong kho tri thức',\n  LOW_CONFIDENCE: 'AI không đủ tự tin (confidence thấp)',\n  HUMAN_NOT_APPROVED: 'Nhân viên từ chối hoặc không duyệt kịp thời hạn',\n  CHANNEL_NOT_SUPPORTED: 'Kênh gốc chưa hỗ trợ gửi tự động hoặc thiếu thông tin liên hệ',\n  SEND_FAILED: 'Gửi câu trả lời cho khách thất bại',\n  AI_RATE_LIMITED: 'Trợ lý AI tạm quá tải hạn mức (429/503) — tự động chuyển chuyên viên'\n};\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst lines = [\n  '⚠️ <b>CẦN NHÂN VIÊN XỬ LÝ - TICKET #' + esc(ctx.ticket_code) + '</b>',\n  '📌 Lý do: ' + esc(TEXT[reason] || reason),\n  '❓ Câu hỏi: ' + esc(ctx.message),\n  '📡 Kênh: ' + esc(ctx.channel)\n];\nif (ai) lines.push('🎯 Độ tin cậy AI: ' + (ai.confidence * 100).toFixed(1) + '%');\nif (flt && flt.retrieval_error) lines.push('🛠 Lỗi truy xuất Qdrant - hãy kiểm tra kho tri thức');\nif (ai && ai.answer) lines.push('📝 AI đề xuất (tham khảo): ' + esc(ai.answer.slice(0, 500)));\nlines.push('👨‍💼 Vui lòng phản hồi thủ công cho khách.');\n\nreturn [{ json: {\n  ...ctx,\n  reason_code: reason,\n  needs_gap: reason === 'NO_CHUNKS' || reason === 'LOW_CONFIDENCE',\n  alert_html: lines.join('\\n')\n} }];"
       },
       "id": "aac5dccf-92a4-49e2-bc0f-fd6bf6a66fdb",
       "name": "Code - Chuẩn bị chuyển người",
@@ -1074,7 +1075,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO knowledge_gaps (ticket_id, question, rewritten_query, status, created_at, updated_at)\nVALUES (\n{{ $('Code - Chuẩn bị chuyển người').first().json.ticket_id }},\n{{ JSON.stringify($('Code - Chuẩn bị chuyển người').first().json.message || '') }},\n{{ JSON.stringify($('Code - Chuẩn bị chuyển người').first().json.rewritten_query || $('Basic LLM Chain - Viết lại truy vấn độc lập').first()?.json?.text || '') }},\n'NEW', NOW(6), NOW(6));",
+        "query": "INSERT INTO knowledge_gaps (ticket_id, question, rewritten_query, status, created_at, updated_at)\nVALUES (\n{{ $('Code - Chuẩn bị chuyển người').first().json.ticket_id }},\n{{ JSON.stringify($('Code - Chuẩn bị chuyển người').first().json.message || '') }},\n{{ JSON.stringify($('Code - Chuẩn bị chuyển người').first().json.rewritten_query || $('Basic LLM Chain - Viết lại truy vấn độc lập').first()?.json?.text || '') }},\n'NEW', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));",
         "options": {}
       },
       "id": "3c761457-99b0-44e3-8c67-c3c22f35796f",
@@ -1095,7 +1096,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets \nSET need_human_review = 1, \n    status = 'OPEN', \n    updated_at = NOW(6) \nWHERE id = {{ $('Code - Chuẩn bị chuyển người').first().json.ticket_id }};",
+        "query": "UPDATE tickets \nSET need_human_review = 1, \n    status = 'OPEN', \n    updated_at = UTC_TIMESTAMP(6) \nWHERE id = {{ $('Code - Chuẩn bị chuyển người').first().json.ticket_id }};",
         "options": {}
       },
       "id": "3fad4c73-792c-4dd4-b629-7fab77052284",
@@ -1116,7 +1117,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ($1, 'AI', 'WEB', 'Yêu cầu của Quý khách đã được tiếp nhận và chuyển đến chuyên viên hỗ trợ. Đội ngũ CSKH sẽ phản hồi trong thời gian sớm nhất.', 'Yêu cầu của Quý khách đã được tiếp nhận và chuyển đến chuyên viên hỗ trợ. Đội ngũ CSKH sẽ phản hồi trong thời gian sớm nhất.', 'vi', 0, NOW(6), NOW(6));",
+        "query": "INSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ($1, 'AI', 'WEB', 'Yêu cầu của Quý khách đã được tiếp nhận và chuyển đến chuyên viên hỗ trợ. Đội ngũ CSKH sẽ phản hồi trong thời gian sớm nhất.', 'Yêu cầu của Quý khách đã được tiếp nhận và chuyển đến chuyên viên hỗ trợ. Đội ngũ CSKH sẽ phản hồi trong thời gian sớm nhất.', 'vi', 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));",
         "options": {
           "queryReplacement": "={{ [ Number($('Code - Chuẩn bị chuyển người').first()?.json?.ticket_id || $('MySQL - Lấy ticket & khách').first()?.json?.id || 0) ] }}"
         }

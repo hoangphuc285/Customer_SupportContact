@@ -234,7 +234,8 @@
         1520
       ],
       "retryOnFail": true,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -344,7 +345,8 @@
       ],
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -362,7 +364,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET language = $1, updated_at = NOW() WHERE id = $2;",
+        "query": "UPDATE tickets SET language = $1, updated_at = UTC_TIMESTAMP() WHERE id = $2;",
         "options": {
           "queryReplacement": "={{ [ String($json.detected_language || 'vi'), Number($json.ticket_id || 0) ] }}"
         }
@@ -410,7 +412,8 @@
         1120
       ],
       "retryOnFail": true,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -427,7 +430,8 @@
         1120
       ],
       "retryOnFail": true,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -444,7 +448,8 @@
         1120
       ],
       "retryOnFail": true,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {

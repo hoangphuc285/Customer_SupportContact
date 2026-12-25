@@ -329,7 +329,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (entity_id, entity_type, action, detail, created_at, updated_at) \nVALUES ({{ Number($('Switch').first().json.body?.ticket_id ?? $('Switch').first().json.ticket_id ?? 0) }}, 'ticket', 'ESCALATED', JSON_OBJECT('reason', 'High risk detected: keyword/sentiment trigger'), NOW(), NOW());",
+        "query": "INSERT INTO audit_logs (entity_id, entity_type, action, detail, created_at, updated_at) \nVALUES ({{ Number($('Switch').first().json.body?.ticket_id ?? $('Switch').first().json.ticket_id ?? 0) }}, 'ticket', 'ESCALATED', JSON_OBJECT('reason', 'High risk detected: keyword/sentiment trigger'), UTC_TIMESTAMP(), UTC_TIMESTAMP());",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",

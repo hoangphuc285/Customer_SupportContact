@@ -287,7 +287,7 @@
             "customer_id": "={{ $('When Executed by Another Workflow').item.json.customer_id }}",
             "message_id": "={{ $('When Executed by Another Workflow').item.json.message_id }}",
             "content_original": "={{ $('When Executed by Another Workflow').item.json.message }}",
-            "sentiment": "={{ $('Merge AI Results').item.json.output.sentiment }}",
+            "sentiment": "={{ $('Merge AI Results').item.json?.output?.sentiment || 'NEUTRAL' }}",
             "urgency": "={{ $('Calculate Urgency').item.json.urgency }}",
             "ticket_id": "={{ $('Merge AI Results').item.json.ticket_id }}"
           },
@@ -488,7 +488,7 @@
             "need_human_review": "={{ $json.confidence < 0.6 ? true : false }}",
             "ticket_id": "={{ $('Merge AI Results').item.json.ticket_id }}",
             "urgency": "={{ $('Calculate Urgency').item.json.urgency }}",
-            "sentiment": "={{ $('Merge AI Results').item.json.output.sentiment }}"
+            "sentiment": "={{ $('Merge AI Results').item.json?.output?.sentiment || 'NEUTRAL' }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -617,9 +617,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET intent = $1, sentiment = $2, urgency = $3, confidence = $4, need_human_review = $5, updated_at = NOW() WHERE id = $6;",
+        "query": "UPDATE tickets SET intent = $1, sentiment = $2, urgency = $3, confidence = $4, need_human_review = $5, updated_at = UTC_TIMESTAMP() WHERE id = $6;",
         "options": {
-          "queryReplacement": "={{ [ $('Merge AI Results').item.json.output.intent, $('Merge AI Results').item.json.output.sentiment, $json.urgency, Number($('Merge AI Results').item.json.output.confidence || 0), $json.confidence < 0.6 ? 1 : 0, Number($('Merge AI Results').item.json.ticket_id || 0) ] }}"
+          "queryReplacement": "={{ [ $('Merge AI Results').item.json?.output?.intent || 'FAQ', $('Merge AI Results').item.json?.output?.sentiment || 'NEUTRAL', $json.urgency, Number($('Merge AI Results').item.json?.output?.confidence || 0), $json.confidence < 0.6 ? 1 : 0, Number($('Merge AI Results').item.json.ticket_id || 0) ] }}"
         }
       },
       "type": "n8n-nodes-base.mySql",
@@ -652,7 +652,7 @@
                 "conditions": [
                   {
                     "id": "1ae41ee5-6733-4c4c-ab0b-8f052e977ca0",
-                    "leftValue": "={{ $('Merge AI Results').item.json.output.intent }}",
+                    "leftValue": "={{ $('Merge AI Results').item.json?.output?.intent || 'FAQ' }}",
                     "rightValue": "COMPLAINT",
                     "operator": {
                       "type": "string",
@@ -675,7 +675,7 @@
                 "conditions": [
                   {
                     "id": "da95ddfd-59a9-457c-a550-937cae132f66",
-                    "leftValue": "={{ $('Merge AI Results').item.json.output.intent }}",
+                    "leftValue": "={{ $('Merge AI Results').item.json?.output?.intent || 'FAQ' }}",
                     "rightValue": "REFUND",
                     "operator": {
                       "type": "string",
@@ -698,7 +698,7 @@
                 "conditions": [
                   {
                     "id": "b37490e0-9ae9-4ac3-9bfc-383aa96426ad",
-                    "leftValue": "={{ $('Merge AI Results').item.json.output.intent }}",
+                    "leftValue": "={{ $('Merge AI Results').item.json?.output?.intent || 'FAQ' }}",
                     "rightValue": "WARRANTY",
                     "operator": {
                       "type": "string",
@@ -721,7 +721,7 @@
                 "conditions": [
                   {
                     "id": "2309a7a4-8b3c-40e7-95dd-29365d0f8919",
-                    "leftValue": "={{ $('Merge AI Results').item.json.output.intent }}",
+                    "leftValue": "={{ $('Merge AI Results').item.json?.output?.intent || 'FAQ' }}",
                     "rightValue": "ORDER_STATUS",
                     "operator": {
                       "type": "string",
@@ -755,7 +755,7 @@
             {
               "id": "eadb8629-10eb-4f41-bc21-ee6b91b14bc4",
               "name": "urgency",
-              "value": "={{ $json.output.sentiment === 'VERY_NEGATIVE' || $json.output.intent === 'COMPLAINT' ? 'HIGH' : ($json.output.sentiment === 'NEGATIVE' || $json.output.intent === 'REFUND' || $json.output.intent === 'WARRANTY' ? 'MEDIUM' : 'LOW') }}",
+              "value": "={{ ($json.output?.sentiment === 'VERY_NEGATIVE' || $json.output?.intent === 'COMPLAINT') ? 'HIGH' : (($json.output?.sentiment === 'NEGATIVE' || $json.output?.intent === 'REFUND' || $json.output?.intent === 'WARRANTY') ? 'MEDIUM' : 'LOW') }}",
               "type": "string"
             }
           ]
@@ -823,7 +823,9 @@
       "id": "9e89eae9-e7f7-424b-9a4b-4622bca343d4",
       "name": "Classify & Extract Intent",
       "retryOnFail": true,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 4000,
+      "onError": "continueRegularOutput",
+      "maxTries": 3
     },
     {
       "parameters": {
@@ -907,7 +909,7 @@
             "ticket_id": "={{ $('Merge AI Results').item.json.ticket_id }}",
             "message_id": "={{ $('Merge AI Results').item.json.message_id }}",
             "message": "={{ $('Merge AI Results').item.json.message }}",
-            "intent": "={{ $('Merge AI Results').item.json.output.intent }}"
+            "intent": "={{ $('Merge AI Results').item.json?.output?.intent || 'FAQ' }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -982,10 +984,10 @@
           "value": {
             "ticket_id": "={{ $('When Executed by Another Workflow').first().json.ticket_id }}",
             "reason": "NEW",
-            "intent": "={{ $('Merge AI Results').first().json.output.intent }}",
-            "category": "={{ $('Merge AI Results').first().json.output.intent }}",
+            "intent": "={{ $('Merge AI Results').first().json?.output?.intent || 'FAQ' }}",
+            "category": "={{ $('Merge AI Results').first().json?.output?.intent || 'FAQ' }}",
             "urgency": "={{ $('Calculate Urgency').first().json.urgency }}",
-            "sentiment": "={{ $('Merge AI Results').first().json.output.sentiment }}",
+            "sentiment": "={{ $('Merge AI Results').first().json?.output?.sentiment || 'NEUTRAL' }}",
             "message": "={{ $('When Executed by Another Workflow').first().json.message || '' }}"
           },
           "matchingColumns": [],
