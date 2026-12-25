@@ -142,8 +142,24 @@ public class ChatController {
         return null;
     }
 
+    private String buildChatSubject(String userText) {
+        if (userText == null || userText.isBlank()) {
+            return "Hội thoại hỗ trợ trực tuyến";
+        }
+        String clean = userText.replaceAll("\\s+", " ").trim();
+        if (clean.length() > 80) {
+            return clean.substring(0, 77).trim() + "...";
+        }
+        return clean;
+    }
+
+    private boolean isPlaceholderChatSubject(String subject) {
+        if (subject == null || subject.isBlank()) return true;
+        String s = subject.trim();
+        return s.startsWith("Phiên Live Chat") || s.equals("Hội thoại hỗ trợ trực tuyến");
+    }
+
     @PostMapping("/start")
-    @Transactional
     public ResponseEntity<Map<String, Object>> startSession(
             @AuthenticationPrincipal AccountPrincipal p,
             @RequestHeader(value = "X-Chat-Token", required = false) String headerToken,
@@ -153,30 +169,27 @@ public class ChatController {
         String providedToken = extractChatToken(headerToken, null, req);
 
         Optional<Ticket> existing = ticketRepo.findByTicketCode(convId);
-        Ticket ticket;
         if (existing.isPresent()) {
-            ticket = existing.get();
+            Ticket ticket = existing.get();
             assertCanAccessTicket(ticket, p, providedToken);
-        } else {
-            if (p == null && !convId.startsWith("CHAT-") && !convId.startsWith("WIDGET-")) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Mã phiên chat khách vãng lai phải bắt đầu bằng CHAT- hoặc WIDGET-");
-            }
-            Customer customer = resolveCustomerForNewTicket(p);
-            Ticket t = new Ticket();
-            t.setTicketCode(convId);
-            t.setSubject("Phiên Live Chat Hỗ Trợ: " + convId);
-            t.setCustomer(customer);
-            t.setStatus(TicketStatus.OPEN);
-            t.setPriority(Priority.P3);
-            t.setChannel(Channel.LIVECHAT);
-            ticket = ticketRepo.save(t);
+            Map<String, Object> resp = new LinkedHashMap<>();
+            resp.put("conversationId", ticket.getTicketCode());
+            resp.put("ticketId", ticket.getId());
+            resp.put("status", "CONNECTED");
+            resp.put("chatToken", signChatToken(ticket.getTicketCode()));
+            return ResponseEntity.ok(resp);
         }
 
+        if (p == null && !convId.startsWith("CHAT-") && !convId.startsWith("WIDGET-")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Mã phiên chat khách vãng lai phải bắt đầu bằng CHAT- hoặc WIDGET-");
+        }
+
+        // Lazy ticket creation: không tạo bản ghi ticket rỗng cho tới khi khách thực sự gửi tin nhắn đầu tiên
         Map<String, Object> resp = new LinkedHashMap<>();
-        resp.put("conversationId", ticket.getTicketCode());
-        resp.put("ticketId", ticket.getId());
-        resp.put("status", "CONNECTED");
-        resp.put("chatToken", signChatToken(ticket.getTicketCode()));
+        resp.put("conversationId", convId);
+        resp.put("ticketId", null);
+        resp.put("status", "DRAFT");
+        resp.put("chatToken", signChatToken(convId));
         return ResponseEntity.ok(resp);
     }
 
@@ -286,8 +299,16 @@ public class ChatController {
             ticket = existing.get();
             assertCanAccessTicket(ticket, p, providedToken);
             customer = ticket.getCustomer();
+            boolean changed = false;
             if (ticket.getStatus() == TicketStatus.RESOLVED || ticket.getStatus() == TicketStatus.PENDING_CUSTOMER) {
                 ticket.setStatus(TicketStatus.OPEN);
+                changed = true;
+            }
+            if (isPlaceholderChatSubject(ticket.getSubject())) {
+                ticket.setSubject(buildChatSubject(userText));
+                changed = true;
+            }
+            if (changed) {
                 ticket = ticketRepo.save(ticket);
             }
         } else {
@@ -297,7 +318,7 @@ public class ChatController {
             customer = resolveCustomerForNewTicket(p);
             Ticket t = new Ticket();
             t.setTicketCode(convId);
-            t.setSubject("Phiên Live Chat: " + convId);
+            t.setSubject(buildChatSubject(userText));
             t.setCustomer(customer);
             t.setStatus(TicketStatus.OPEN);
             t.setPriority(Priority.P3);
@@ -351,20 +372,32 @@ public class ChatController {
             @AuthenticationPrincipal AccountPrincipal p,
             @RequestHeader(value = "X-Chat-Token", required = false) String headerToken,
             @RequestBody Map<String, Object> body) {
-        String convId = body.get("conversationId") != null ? body.get("conversationId").toString().trim() : null;
-        if (convId == null || convId.isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Thiếu conversationId");
-        }
+        String convId = sanitizeConvId(body.get("conversationId"));
         String reason = body.get("reason") != null ? body.get("reason").toString() : "Khách hàng chủ động yêu cầu gặp nhân viên";
 
-        Ticket t = ticketRepo.findByTicketCode(convId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy phiên chat: " + convId));
-        assertCanAccessTicket(t, p, extractChatToken(headerToken, null, body));
+        Optional<Ticket> existingOpt = ticketRepo.findByTicketCode(convId);
+        Ticket t;
+        if (existingOpt.isPresent()) {
+            t = existingOpt.get();
+            assertCanAccessTicket(t, p, extractChatToken(headerToken, null, body));
+        } else {
+            if (p == null && !convId.startsWith("CHAT-") && !convId.startsWith("WIDGET-")) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Mã phiên chat khách vãng lai phải bắt đầu bằng CHAT- hoặc WIDGET-");
+            }
+            Customer customer = resolveCustomerForNewTicket(p);
+            t = new Ticket();
+            t.setTicketCode(convId);
+            t.setSubject(buildChatSubject(reason));
+            t.setCustomer(customer);
+            t.setPriority(Priority.P2);
+            t.setChannel(Channel.LIVECHAT);
+            t.setLanguage("vi");
+        }
 
         t.setStatus(TicketStatus.ESCALATED);
         t.setNeedHumanReview(true);
         t.setAiLocked(true);
-        ticketRepo.save(t);
+        t = ticketRepo.save(t);
 
         escalationService.evaluateAndProcessEscalation(t.getId(), reason);
 

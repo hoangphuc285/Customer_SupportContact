@@ -70,6 +70,7 @@ function UserOrdersHubContent() {
     const [search, setSearch] = useState(searchParams.get('q') || '');
     const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
     const [copiedCode, setCopiedCode] = useState<string | null>(null);
+    const [ticketScope, setTicketScope] = useState<'ALL' | 'REQUEST' | 'CHAT'>('ALL');
 
     // Inline supplement state for refunds waiting info (order/evidence)
     const [supplementTarget, setSupplementTarget] = useState<{ code: string; kind: 'order' | 'evidence' } | null>(null);
@@ -1111,50 +1112,119 @@ function UserOrdersHubContent() {
                                 ))}
                             </div>
                         )
-                    ) : filteredTickets.length === 0 ? (
-                        <EmptyState
-                            icon={FileText}
-                            title={q ? 'Không tìm thấy phiếu phù hợp' : 'Chưa có phiếu hỗ trợ nào'}
-                            desc="Mọi yêu cầu tư vấn, hoàn tiền, bảo hành và khiếu nại đều được tạo thành phiếu hỗ trợ để theo dõi tiến trình."
-                            actionHref="/user/new"
-                            actionLabel="Tạo phiếu mới"
-                            onClearSearch={q ? () => setSearch('') : undefined}
-                        />
                     ) : (
-                        <div className="space-y-3">
-                            {filteredTickets.map((t) => (
-                                <Link
-                                    key={t.id}
-                                    href={`/user/tickets?q=${encodeURIComponent(t.ticketCode)}`}
-                                    className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)]"
-                                >
-                                    <div className="min-w-0 space-y-1">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="font-mono text-[13px] font-bold text-[#2563EB]">
-                                                #{t.ticketCode}
-                                            </span>
-                                            <StatusBadge
-                                                status={t.status}
-                                                label={TICKET_STATUS_LABEL[t.status] || t.status}
-                                            />
-                                        </div>
-                                        <h3 className="text-[15px] font-bold text-[#0B1B34] group-hover:text-[#2563EB] transition-colors truncate">
-                                            {t.subject || 'Phiếu hỗ trợ khách hàng'}
-                                        </h3>
-                                        <p className="text-[12.5px] text-[#64748B]">
-                                            Ngày tạo: {formatDateVi(t.createdAt, true)}
-                                            {t.assignee ? ` · Phụ trách: ${t.assignee}` : ''}
-                                        </p>
-                                    </div>
-                                    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#2563EB] shrink-0">
-                                        <span>Xem tiến trình</span>
-                                        <ChevronRight
-                                            size={14}
-                                            className="transition-transform group-hover:translate-x-0.5"
+                        <div className="space-y-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                                {[
+                                    { id: 'ALL' as const, label: `Tất cả (${filteredTickets.length})` },
+                                    {
+                                        id: 'REQUEST' as const,
+                                        label: `Phiếu yêu cầu (${filteredTickets.filter((t) => t.channel !== 'LIVECHAT' && !(t.ticketCode || '').startsWith('CHAT-')).length})`,
+                                    },
+                                    {
+                                        id: 'CHAT' as const,
+                                        label: `Phiên Live Chat (${filteredTickets.filter((t) => t.channel === 'LIVECHAT' || (t.ticketCode || '').startsWith('CHAT-')).length})`,
+                                    },
+                                ].map((opt) => (
+                                    <button
+                                        key={opt.id}
+                                        type="button"
+                                        onClick={() => setTicketScope(opt.id)}
+                                        className={`px-3 py-1.5 rounded-lg text-[12.5px] font-semibold transition-colors cursor-pointer border ${
+                                            ticketScope === opt.id
+                                                ? 'bg-[#0B1C34] text-white border-[#0B1C34]'
+                                                : 'bg-white text-[#475569] border-slate-200 hover:bg-slate-50'
+                                        }`}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {(() => {
+                                const visibleTickets = filteredTickets.filter((t) => {
+                                    const isChat =
+                                        t.channel === 'LIVECHAT' || (t.ticketCode || '').startsWith('CHAT-');
+                                    if (ticketScope === 'CHAT') return isChat;
+                                    if (ticketScope === 'REQUEST') return !isChat;
+                                    return true;
+                                });
+                                if (visibleTickets.length === 0) {
+                                    return (
+                                        <EmptyState
+                                            icon={FileText}
+                                            title={q ? 'Không tìm thấy phiếu phù hợp' : 'Chưa có phiếu hỗ trợ nào'}
+                                            desc="Mọi yêu cầu tư vấn, hoàn tiền, bảo hành và khiếu nại đều được tạo thành phiếu hỗ trợ để theo dõi tiến trình."
+                                            actionHref="/user/new"
+                                            actionLabel="Tạo phiếu mới"
+                                            onClearSearch={q ? () => setSearch('') : undefined}
                                         />
-                                    </span>
-                                </Link>
-                            ))}
+                                    );
+                                }
+                                return (
+                                    <div className="space-y-3">
+                                        {visibleTickets.map((t) => {
+                                            const isChat =
+                                                t.channel === 'LIVECHAT' ||
+                                                (t.ticketCode || '').startsWith('CHAT-');
+                                            const isAiOnly =
+                                                isChat &&
+                                                !t.assignee &&
+                                                t.status !== 'ESCALATED' &&
+                                                !['COMPLAINT', 'REFUND', 'WARRANTY'].includes(
+                                                    (t.intent || '').toUpperCase()
+                                                );
+                                            return (
+                                                <Link
+                                                    key={t.id}
+                                                    href={`/user/tickets?q=${encodeURIComponent(t.ticketCode)}`}
+                                                    className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)]"
+                                                >
+                                                    <div className="min-w-0 space-y-1">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span className="font-mono text-[13px] font-bold text-[#2563EB]">
+                                                                #{t.ticketCode}
+                                                            </span>
+                                                            <span
+                                                                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                                                                    isChat
+                                                                        ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/80'
+                                                                        : 'bg-slate-100 text-slate-700 border border-slate-200/80'
+                                                                }`}
+                                                            >
+                                                                {isChat ? 'Live Chat' : 'Phiếu yêu cầu'}
+                                                            </span>
+                                                            {isAiOnly && (
+                                                                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                                                    AI tự xử lý
+                                                                </span>
+                                                            )}
+                                                            <StatusBadge
+                                                                status={t.status}
+                                                                label={TICKET_STATUS_LABEL[t.status] || t.status}
+                                                            />
+                                                        </div>
+                                                        <h3 className="text-[15px] font-bold text-[#0B1B34] group-hover:text-[#2563EB] transition-colors truncate">
+                                                            {t.subject || 'Phiếu hỗ trợ khách hàng'}
+                                                        </h3>
+                                                        <p className="text-[12.5px] text-[#64748B]">
+                                                            Ngày tạo: {formatDateVi(t.createdAt, true)}
+                                                            {t.assignee ? ` · Phụ trách: ${t.assignee}` : ''}
+                                                        </p>
+                                                    </div>
+                                                    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#2563EB] shrink-0">
+                                                        <span>Xem tiến trình</span>
+                                                        <ChevronRight
+                                                            size={14}
+                                                            className="transition-transform group-hover:translate-x-0.5"
+                                                        />
+                                                    </span>
+                                                </Link>
+                                            );
+                                        })}
+                                    </div>
+                                );
+                            })()}
                         </div>
                     )}
                 </div>

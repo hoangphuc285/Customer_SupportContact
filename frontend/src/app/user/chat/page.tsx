@@ -122,18 +122,6 @@ export default function UserPortalChatPage() {
             if (startData?.chatToken) {
                 sessionStorage.setItem(`chat_token_${newConvId}`, startData.chatToken);
             }
-
-            setSessions((prev) => [
-                {
-                    conversationId: newConvId,
-                    ticketCode: newConvId,
-                    subject: `Phiên Live Chat: ${newConvId}`,
-                    status: 'OPEN',
-                    channel: 'LIVECHAT',
-                    createdAt: new Date().toISOString(),
-                },
-                ...prev.filter((s) => s.conversationId !== newConvId),
-            ]);
         } catch (err) {
             console.error('Lỗi bắt đầu phiên chat mới:', err);
         }
@@ -329,6 +317,30 @@ export default function UserPortalChatPage() {
                 if (data.chatToken) {
                     sessionStorage.setItem(`chat_token_${conversationId}`, data.chatToken);
                 }
+                const shortSubject =
+                    textToSend.length > 80 ? `${textToSend.slice(0, 77).trim()}...` : textToSend;
+                setSessions((prev) => {
+                    const existing = prev.find((s) => s.conversationId === conversationId);
+                    const nextSubject =
+                        !existing ||
+                        !existing.subject ||
+                        existing.subject.startsWith('Phiên Live Chat') ||
+                        existing.subject === 'Hội thoại hỗ trợ trực tuyến'
+                            ? shortSubject
+                            : existing.subject;
+                    const updated: ChatSession = existing
+                        ? { ...existing, subject: nextSubject, status: 'OPEN' }
+                        : {
+                              conversationId,
+                              ticketId: data.ticketId,
+                              ticketCode: data.ticketCode || conversationId,
+                              subject: nextSubject,
+                              status: 'OPEN',
+                              channel: 'LIVECHAT',
+                              createdAt: new Date().toISOString(),
+                          };
+                    return [updated, ...prev.filter((s) => s.conversationId !== conversationId)];
+                });
                 const custMsgId = data.customerMessageId || tempId;
                 pollForReply(conversationId, custMsgId);
             } else {
@@ -378,6 +390,24 @@ export default function UserPortalChatPage() {
 
             if (res.ok) {
                 setNeedHumanSupport(true);
+                setSessions((prev) => {
+                    if (prev.some((s) => s.conversationId === conversationId)) {
+                        return prev.map((s) =>
+                            s.conversationId === conversationId ? { ...s, status: 'ESCALATED' } : s
+                        );
+                    }
+                    return [
+                        {
+                            conversationId,
+                            ticketCode: conversationId,
+                            subject: 'Yêu cầu gặp chuyên viên trực tiếp',
+                            status: 'ESCALATED',
+                            channel: 'LIVECHAT',
+                            createdAt: new Date().toISOString(),
+                        },
+                        ...prev,
+                    ];
+                });
                 setMessages((prev) => [
                     ...prev,
                     {
