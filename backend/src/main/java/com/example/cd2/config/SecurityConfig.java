@@ -91,6 +91,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                         "/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
+                // Internal Gemini Key Failover Proxy (controller verifies N8N_API_KEY or configured Gemini key)
+                .requestMatchers("/api/gemini-proxy/**").permitAll()
                 .requestMatchers("/api/payments/**").hasAnyRole("N8N", "ADMIN")
                 .requestMatchers("/api/n8n/**").hasRole("N8N")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

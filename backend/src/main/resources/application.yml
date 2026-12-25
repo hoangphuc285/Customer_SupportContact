@@ -42,6 +42,12 @@ logging:
 # --- CẤU HÌNH TÍCH HỢP BỔ SUNG TỪ FILE CŨ ---
 gemini:
   api-key: ${GEMINI_API_KEY:}
+  api-keys: ${GEMINI_API_KEYS:}
+  upstream-base-url: ${GEMINI_UPSTREAM_BASE_URL:https://generativelanguage.googleapis.com}
+  cooldown-rate-limit-seconds: ${GEMINI_COOLDOWN_429_SECONDS:65}
+  cooldown-unavailable-seconds: ${GEMINI_COOLDOWN_503_SECONDS:20}
+  cooldown-auth-error-seconds: ${GEMINI_COOLDOWN_AUTH_SECONDS:600}
+  timeout-seconds: ${GEMINI_TIMEOUT_SECONDS:60}
 
 n8n:
   base-url: ${N8N_BASE_URL:http://localhost:5678}
