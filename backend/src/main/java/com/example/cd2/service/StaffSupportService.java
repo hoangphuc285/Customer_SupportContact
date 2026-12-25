@@ -29,6 +29,7 @@ public class StaffSupportService {
     private final CustomerOrderRepository orders;
     private final KbDocumentRepository kbDocuments;
     private final WarrantyCaseRepository warrantyCases;
+    private final ComplaintRepository complaints;
     private final N8nClientService n8nService;
     private final OutboundDispatcherService outboundDispatcherService;
     private final N8nWaitSessionService waitSessions;
@@ -42,6 +43,7 @@ public class StaffSupportService {
             CustomerOrderRepository orders,
             KbDocumentRepository kbDocuments,
             WarrantyCaseRepository warrantyCases,
+            ComplaintRepository complaints,
             N8nClientService n8nService,
             OutboundDispatcherService outboundDispatcherService,
             N8nWaitSessionService waitSessions) {
@@ -53,6 +55,7 @@ public class StaffSupportService {
         this.orders = orders;
         this.kbDocuments = kbDocuments;
         this.warrantyCases = warrantyCases;
+        this.complaints = complaints;
         this.n8nService = n8nService;
         this.outboundDispatcherService = outboundDispatcherService;
         this.waitSessions = waitSessions;
@@ -440,35 +443,170 @@ public class StaffSupportService {
         String compensation = req.get("compensation") != null ? req.get("compensation").toString() :
                 req.get("voucher") != null ? req.get("voucher").toString() : "";
 
-        // 1. Kích hoạt luồng n8n L13: Staff Response
+        // 1. Cập nhật trực tiếp trạng thái Ticket + lưu tin nhắn phản hồi vào DB (không phụ thuộc luồng n8n cũ)
+        String normalizedStatus = status.trim().toUpperCase();
+        Staff actorStaff = staffId != null ? staffRepo.findById(staffId).orElse(null) : null;
+        boolean wasActive = t.getStatus() != TicketStatus.RESOLVED && t.getStatus() != TicketStatus.CLOSED;
+
+        if ("CLOSED".equals(normalizedStatus)) {
+            t.setStatus(TicketStatus.CLOSED);
+            t.setClosedAt(Instant.now());
+            if (t.getResolvedAt() == null) t.setResolvedAt(Instant.now());
+            t.setNeedHumanReview(false);
+            tickets.save(t);
+            if (wasActive && t.getAssignee() != null) {
+                staffRepo.decrementLoad(t.getAssignee().getId());
+            }
+            for (Complaint c : complaints.findByTicketId(t.getId())) {
+                if (c.getStatus() != ComplaintStatus.CLOSED) {
+                    c.setStatus(ComplaintStatus.CLOSED);
+                    if (c.getResolvedAt() == null) c.setResolvedAt(Instant.now());
+                    complaints.save(c);
+                }
+            }
+        } else if ("RESOLVED".equals(normalizedStatus)) {
+            t.setStatus(TicketStatus.RESOLVED);
+            t.setResolvedAt(Instant.now());
+            t.setNeedHumanReview(false);
+            tickets.save(t);
+            if (wasActive && t.getAssignee() != null) {
+                staffRepo.decrementLoad(t.getAssignee().getId());
+            }
+            for (Complaint c : complaints.findByTicketId(t.getId())) {
+                if (c.getStatus() != ComplaintStatus.RESOLVED && c.getStatus() != ComplaintStatus.CLOSED) {
+                    c.setStatus(ComplaintStatus.RESOLVED);
+                    if (c.getResolvedAt() == null) c.setResolvedAt(Instant.now());
+                    complaints.save(c);
+                }
+            }
+        } else if ("IN_PROGRESS".equals(normalizedStatus) || "OPEN".equals(normalizedStatus)) {
+            t.setStatus(TicketStatus.OPEN);
+            tickets.save(t);
+        }
+
+        if (responseNote != null && !responseNote.isBlank()) {
+            String fullMsg = responseNote.trim()
+                    + (compensation != null && !compensation.isBlank() ? "\n• Hỗ trợ / Bồi thường: " + compensation.trim() : "");
+            Message staffMsg = new Message();
+            staffMsg.setTicket(t);
+            staffMsg.setSenderType(SenderType.STAFF);
+            staffMsg.setStaff(actorStaff != null ? actorStaff : t.getAssignee());
+            staffMsg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+            staffMsg.setContentOriginal(fullMsg);
+            staffMsg.setContentTranslated(fullMsg);
+            staffMsg.setLanguage("vi");
+            staffMsg.setApprovedByHuman(true);
+            messages.save(staffMsg);
+        }
+
+        // 2. Kích hoạt hook n8n (nếu luồng đang bật)
         Map<String, Object> l13Payload = new HashMap<>();
         l13Payload.put("ticket_id", t.getId());
         l13Payload.put("staff_id", staffId);
         l13Payload.put("case_type", caseType.toUpperCase());
-        l13Payload.put("status", status.toUpperCase());
+        l13Payload.put("status", normalizedStatus);
         l13Payload.put("response_note", responseNote);
         l13Payload.put("compensation", compensation);
 
-        n8nService.triggerStaffResponse(l13Payload);
+        try {
+            n8nService.triggerStaffResponse(l13Payload);
+        } catch (Exception ignored) {
+        }
 
-        // 2. Ghi AuditLog
+        // 3. Ghi AuditLog
         AuditLog audit = new AuditLog();
         audit.setWorkflow("L13_Staff_Response");
         audit.setEntityType("ticket");
         audit.setEntityId(t.getId());
-        audit.setAction("STAFF_RESPONSE_DISPATCHED");
+        audit.setAction("CLOSED".equals(normalizedStatus) ? "TICKET_CLOSED" : "STAFF_RESPONSE_DISPATCHED");
         audit.setActor("STAFF #" + staffId);
         audit.setDetail(l13Payload);
         auditLogs.save(audit);
 
         return Map.of(
                 "success", true,
-                "message", "Đã gửi phản hồi thành công qua luồng n8n L13_Staff_Response!",
+                "message", "CLOSED".equals(normalizedStatus)
+                        ? "Đã đóng hoàn tất Ticket #" + t.getTicketCode() + "!"
+                        : "Đã cập nhật trạng thái " + normalizedStatus + " và gửi phản hồi cho khách hàng!",
                 "ticketId", t.getId(),
                 "ticketCode", t.getTicketCode(),
                 "caseType", caseType,
-                "status", status,
+                "status", normalizedStatus,
                 "workflow", "L13_Staff_Response"
+        );
+    }
+
+    public Map<String, Object> closeTicket(Long ticketId, Map<String, Object> body, AccountPrincipal principal) {
+        Ticket t = tickets.findById(ticketId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy Ticket id=" + ticketId));
+        if (principal != null) {
+            assertCanViewTicket(t, principal);
+        }
+
+        boolean wasActive = t.getStatus() != TicketStatus.RESOLVED && t.getStatus() != TicketStatus.CLOSED;
+        t.setStatus(TicketStatus.CLOSED);
+        t.setNeedHumanReview(false);
+        t.setClosedAt(Instant.now());
+        if (t.getResolvedAt() == null) {
+            t.setResolvedAt(Instant.now());
+        }
+        tickets.save(t);
+
+        if (wasActive && t.getAssignee() != null) {
+            staffRepo.decrementLoad(t.getAssignee().getId());
+        }
+
+        int closedComplaints = 0;
+        for (Complaint c : complaints.findByTicketId(t.getId())) {
+            if (c.getStatus() != ComplaintStatus.CLOSED) {
+                c.setStatus(ComplaintStatus.CLOSED);
+                if (c.getResolvedAt() == null) {
+                    c.setResolvedAt(Instant.now());
+                }
+                complaints.save(c);
+                closedComplaints++;
+            }
+        }
+
+        String customNote = (body != null && body.get("note") != null && !body.get("note").toString().isBlank())
+                ? body.get("note").toString().trim()
+                : "Phiếu hỗ trợ #" + t.getTicketCode() + " đã được đóng hoàn tất. Cảm ơn Quý khách đã sử dụng dịch vụ của LotusCare!";
+
+        Staff actorStaff = (principal != null && principal.getStaffId() != null)
+                ? staffRepo.findById(principal.getStaffId()).orElse(t.getAssignee())
+                : t.getAssignee();
+
+        Message closeMsg = new Message();
+        closeMsg.setTicket(t);
+        closeMsg.setSenderType(SenderType.STAFF);
+        closeMsg.setStaff(actorStaff);
+        closeMsg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+        closeMsg.setContentOriginal(customNote);
+        closeMsg.setContentTranslated(customNote);
+        closeMsg.setLanguage("vi");
+        closeMsg.setApprovedByHuman(true);
+        messages.save(closeMsg);
+
+        AuditLog audit = new AuditLog();
+        audit.setWorkflow("STAFF_MANUAL_CLOSE");
+        audit.setEntityType("ticket");
+        audit.setEntityId(t.getId());
+        audit.setAction("TICKET_CLOSED");
+        audit.setActor(principal != null && principal.getUsername() != null ? principal.getUsername() : "STAFF");
+        Map<String, Object> detail = new HashMap<>();
+        detail.put("ticketCode", t.getTicketCode());
+        detail.put("closedComplaints", closedComplaints);
+        detail.put("note", customNote);
+        audit.setDetail(detail);
+        auditLogs.save(audit);
+
+        return Map.of(
+                "success", true,
+                "status", "CLOSED",
+                "ticketId", t.getId(),
+                "ticketCode", t.getTicketCode(),
+                "closedComplaints", closedComplaints,
+                "message", "Đã đóng hoàn tất Ticket #" + t.getTicketCode() + "."
         );
     }
 

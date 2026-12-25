@@ -1545,6 +1545,21 @@ public class PortalService {
         c.setResolvedAt(Instant.now());
         complaints.save(c);
 
+        // Đóng đồng bộ các bản ghi khiếu nại trùng gắn cùng ticket_id (nếu có)
+        if (c.getTicket() != null) {
+            for (Complaint sibling : complaints.findByTicketId(c.getTicket().getId())) {
+                if (!sibling.getId().equals(c.getId())
+                        && sibling.getStatus() != ComplaintStatus.RESOLVED
+                        && sibling.getStatus() != ComplaintStatus.CLOSED) {
+                    sibling.setStatus(ComplaintStatus.RESOLVED);
+                    sibling.setResolution(resolution);
+                    sibling.setRootCause(rootCause);
+                    sibling.setResolvedAt(c.getResolvedAt());
+                    complaints.save(sibling);
+                }
+            }
+        }
+
         Staff assigned = c.getStaff() != null ? c.getStaff() : (c.getTicket() != null ? c.getTicket().getAssignee() : null);
         boolean wasUnresolved = c.getTicket() != null
                 && c.getTicket().getStatus() != TicketStatus.RESOLVED

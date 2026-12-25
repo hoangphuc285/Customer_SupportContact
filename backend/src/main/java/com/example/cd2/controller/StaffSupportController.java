@@ -95,6 +95,14 @@ public class StaffSupportController {
         return ResponseEntity.ok(service.processStaffResponse(req, principal));
     }
 
+    @PostMapping({"/staff/tickets/{id}/close", "/agent/tickets/{id}/close"})
+    public ResponseEntity<Map<String, Object>> closeTicket(
+            @AuthenticationPrincipal AccountPrincipal principal,
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> body) {
+        return ResponseEntity.ok(service.closeTicket(id, body, principal));
+    }
+
     @PostMapping("/agent/tickets/{id}/assign")
     public ResponseEntity<Map<String, Object>> assignTicket(
             @AuthenticationPrincipal AccountPrincipal principal,
