@@ -21,6 +21,7 @@ import {
     PortalOrder,
     PortalWarranty,
     PortalTicket,
+    PortalRefund,
     ORDER_STATUS_LABEL,
     WARRANTY_STATUS_LABEL,
     TICKET_STATUS_LABEL,
@@ -78,6 +79,7 @@ export default function OrderPicker({
     const [orders, setOrders] = useState<PortalOrder[]>([]);
     const [warranties, setWarranties] = useState<PortalWarranty[]>([]);
     const [tickets, setTickets] = useState<PortalTicket[]>([]);
+    const [refunds, setRefunds] = useState<PortalRefund[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [needsLogin, setNeedsLogin] = useState(false);
@@ -104,6 +106,9 @@ export default function OrderPicker({
             try {
                 const headers = getAuthHeaders();
                 const reqs: Promise<Response>[] = [fetch(`${API_BASE}/api/portal/orders`, { headers })];
+                if (mode === 'refund') {
+                    reqs.push(fetch(`${API_BASE}/api/portal/refunds`, { headers }));
+                }
                 if (mode === 'warranty') {
                     reqs.push(fetch(`${API_BASE}/api/portal/warranties`, { headers }));
                 }
@@ -124,6 +129,10 @@ export default function OrderPicker({
                 const oData = await responses[0].json();
                 if (!cancelled) setOrders(Array.isArray(oData) ? oData : []);
 
+                if (mode === 'refund' && responses[1]?.ok) {
+                    const rData = await responses[1].json();
+                    if (!cancelled) setRefunds(Array.isArray(rData) ? rData : []);
+                }
                 if (mode === 'warranty' && responses[1]?.ok) {
                     const wData = await responses[1].json();
                     if (!cancelled) setWarranties(Array.isArray(wData) ? wData : []);
@@ -146,17 +155,64 @@ export default function OrderPicker({
 
     const q = search.trim().toLowerCase();
 
-    const filteredOrders = orders.filter((o) => {
-        if (!q) return true;
-        return (
-            o.orderCode?.toLowerCase().includes(q) ||
-            o.items?.some(
-                (it) =>
-                    it.productName?.toLowerCase().includes(q) ||
-                    it.serialNumber?.toLowerCase().includes(q)
-            )
-        );
-    });
+    const blockingRefundByOrderCode = new Map<string, PortalRefund>();
+    if (mode === 'refund') {
+        for (const r of refunds) {
+            const st = (r.status || '').toUpperCase();
+            if (['PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID'].includes(st) && r.orderCode) {
+                const key = r.orderCode.trim().toUpperCase();
+                if (!blockingRefundByOrderCode.has(key)) {
+                    blockingRefundByOrderCode.set(key, r);
+                }
+            }
+        }
+    }
+
+    const getRefundIneligibleReason = (o: PortalOrder): string | null => {
+        if (mode !== 'refund') return null;
+        const st = (o.status || '').toUpperCase();
+        const existing = blockingRefundByOrderCode.get((o.orderCode || '').trim().toUpperCase());
+        if (st === 'REFUNDED' || existing?.status === 'PAID') {
+            return existing?.refundCode
+                ? `Đã hoàn tiền (${existing.refundCode}) — không thể gửi lại`
+                : 'Đã hoàn tiền — không thể gửi lại';
+        }
+        if (existing) {
+            const label =
+                existing.status === 'APPROVED'
+                    ? 'Đã duyệt hoàn tiền'
+                    : existing.status === 'PENDING_INFO'
+                    ? 'Đang chờ bổ sung thông tin'
+                    : 'Đang chờ duyệt hoàn tiền';
+            return `${label} (${existing.refundCode})`;
+        }
+        if (st === 'CANCELLED') {
+            return 'Đơn đã hủy — không thể hoàn tiền';
+        }
+        if (st !== 'DELIVERED') {
+            return 'Chỉ áp dụng cho đơn đã giao thành công';
+        }
+        return null;
+    };
+
+    const filteredOrders = orders
+        .filter((o) => {
+            if (!q) return true;
+            return (
+                o.orderCode?.toLowerCase().includes(q) ||
+                o.items?.some(
+                    (it) =>
+                        it.productName?.toLowerCase().includes(q) ||
+                        it.serialNumber?.toLowerCase().includes(q)
+                )
+            );
+        })
+        .sort((a, b) => {
+            if (mode !== 'refund') return 0;
+            const aBlocked = getRefundIneligibleReason(a) ? 1 : 0;
+            const bBlocked = getRefundIneligibleReason(b) ? 1 : 0;
+            return aBlocked - bBlocked;
+        });
 
     const filteredWarranties = warranties.filter((w) => {
         if (!q) return true;
@@ -419,15 +475,23 @@ export default function OrderPicker({
                                         const isSelected = selectedCode.trim().toUpperCase() === (o.orderCode || '').toUpperCase();
                                         const firstProduct = o.items?.[0]?.productName || 'Sản phẩm trong đơn';
                                         const extraCount = (o.items?.length || 0) - 1;
+                                        const ineligibleReason = getRefundIneligibleReason(o);
+                                        const isDisabled = Boolean(ineligibleReason);
                                         return (
                                             <button
                                                 key={o.id}
                                                 type="button"
-                                                onClick={() => onSelectOrder?.(o)}
-                                                className={`p-3.5 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 ${
-                                                    isSelected
-                                                        ? `${accent.bg} ${accent.ring}`
-                                                        : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-sm'
+                                                disabled={isDisabled}
+                                                onClick={() => {
+                                                    if (!isDisabled) onSelectOrder?.(o);
+                                                }}
+                                                title={ineligibleReason || undefined}
+                                                className={`p-3.5 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between gap-2 ${
+                                                    isDisabled
+                                                        ? 'bg-slate-50/90 border-slate-200/80 opacity-65 cursor-not-allowed'
+                                                        : isSelected
+                                                        ? `${accent.bg} ${accent.ring} cursor-pointer`
+                                                        : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-sm cursor-pointer'
                                                 }`}
                                             >
                                                 <div className="space-y-1.5">
@@ -442,6 +506,11 @@ export default function OrderPicker({
                                                         {firstProduct}
                                                         {extraCount > 0 ? ` (+${extraCount} sản phẩm)` : ''}
                                                     </p>
+                                                    {ineligibleReason && (
+                                                        <p className="text-[11px] font-medium text-rose-600 line-clamp-1">
+                                                            {ineligibleReason}
+                                                        </p>
+                                                    )}
                                                 </div>
                                                 <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-[11px]">
                                                     <span className="text-slate-500">{formatDateVi(o.orderedAt)}</span>
@@ -449,7 +518,7 @@ export default function OrderPicker({
                                                         <span className="font-mono font-bold text-slate-900 tabular-nums">
                                                             {formatVnd(o.totalAmount)}
                                                         </span>
-                                                        {isSelected && (
+                                                        {isSelected && !isDisabled && (
                                                             <CheckCircle2 size={14} className={accent.text} aria-label="Đã chọn" />
                                                         )}
                                                     </div>

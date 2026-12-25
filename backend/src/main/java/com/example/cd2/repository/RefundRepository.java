@@ -16,6 +16,10 @@ public interface RefundRepository extends JpaRepository<Refund, Long> {
 
     List<Refund> findByOrderIdAndStatus(Long orderId, RefundStatus status);
 
+    Optional<Refund> findFirstByOrderIdAndStatusInOrderByIdDesc(Long orderId, List<RefundStatus> statuses);
+
+    Optional<Refund> findFirstByOrderIdAndIdNotAndStatusInOrderByIdDesc(Long orderId, Long excludeId, List<RefundStatus> statuses);
+
     Optional<Refund> findByRefundCode(String refundCode);
 
     // chong gian lan: so lan hoan trong N ngay

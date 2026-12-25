@@ -321,7 +321,10 @@ public class PortalService {
                     r.getCreatedAt(),
                     s != null ? s.getId() : null,
                     s != null ? s.getFullName() : "Kế toán xử lý",
-                    s != null ? s.getEmail() : ""
+                    s != null ? s.getEmail() : "",
+                    r.getPaymentRef(),
+                    r.getApprovedAt(),
+                    r.getPaidAt()
             );
         }).toList();
     }
@@ -438,10 +441,7 @@ public class PortalService {
         if (order.getCustomer() == null || !customerId.equals(order.getCustomer().getId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Đơn hàng này không thuộc tài khoản của bạn");
         }
-        if (order.getStatus() != OrderStatus.DELIVERED) {
-            throw new ApiException(HttpStatus.CONFLICT,
-                    "Chỉ đơn hàng đã giao (DELIVERED) mới đủ điều kiện gửi yêu cầu hoàn tiền (hiện tại: " + order.getStatus() + ")");
-        }
+        assertOrderEligibleForRefund(order, null);
 
         BigDecimal amount;
         if (req.get("amount") == null || req.get("amount").toString().isBlank()) {
@@ -588,7 +588,10 @@ public class PortalService {
                 saved.getCreatedAt(),
                 assignedStaff != null ? assignedStaff.getId() : null,
                 assignedStaff != null ? assignedStaff.getFullName() : "Kế toán xử lý",
-                assignedStaff != null ? assignedStaff.getEmail() : ""
+                assignedStaff != null ? assignedStaff.getEmail() : "",
+                saved.getPaymentRef(),
+                saved.getApprovedAt(),
+                saved.getPaidAt()
         );
     }
 
@@ -1147,6 +1150,47 @@ public class PortalService {
     // PHÂN HỆ NHÂN VIÊN (STAFF AGENT DASHBOARD)
     // ==========================================
 
+    private static final List<RefundStatus> BLOCKING_REFUND_STATUSES = List.of(
+            RefundStatus.PENDING_INFO,
+            RefundStatus.PENDING_APPROVAL,
+            RefundStatus.APPROVED,
+            RefundStatus.PAID
+    );
+
+    private void assertOrderEligibleForRefund(CustomerOrder order, Long excludeRefundId) {
+        if (order == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thông tin đơn hàng");
+        }
+        if (order.getStatus() == OrderStatus.REFUNDED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Đơn hàng " + order.getOrderCode() + " đã được hoàn tiền trước đó nên không thể gửi lại yêu cầu hoàn tiền");
+        }
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Đơn hàng " + order.getOrderCode() + " đã bị hủy nên không đủ điều kiện gửi yêu cầu hoàn tiền");
+        }
+        if (order.getStatus() != OrderStatus.DELIVERED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Chỉ đơn hàng đã giao thành công (DELIVERED) mới đủ điều kiện gửi yêu cầu hoàn tiền (hiện tại: " + order.getStatus() + ")");
+        }
+        Optional<Refund> existing = excludeRefundId == null
+                ? refunds.findFirstByOrderIdAndStatusInOrderByIdDesc(order.getId(), BLOCKING_REFUND_STATUSES)
+                : refunds.findFirstByOrderIdAndIdNotAndStatusInOrderByIdDesc(order.getId(), excludeRefundId, BLOCKING_REFUND_STATUSES);
+        if (existing.isPresent()) {
+            Refund ex = existing.get();
+            String statusVi = switch (ex.getStatus()) {
+                case PAID -> "Đã hoàn tiền";
+                case APPROVED -> "Đã phê duyệt (đang chi trả)";
+                case PENDING_APPROVAL -> "Đang chờ phê duyệt";
+                case PENDING_INFO -> "Đang chờ bổ sung thông tin";
+                default -> ex.getStatus().name();
+            };
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Đơn hàng " + order.getOrderCode() + " đã có yêu cầu hoàn tiền #" + ex.getRefundCode()
+                            + " (" + statusVi + ") nên không thể gửi thêm yêu cầu mới");
+        }
+    }
+
     private boolean isUnrestricted(AccountPrincipal p) {
         return p != null && (p.getRole() == AccountRole.ADMIN || p.getRole() == AccountRole.MANAGER);
     }
@@ -1352,6 +1396,12 @@ public class PortalService {
         }
         refunds.save(r);
 
+        if (r.getOrder() != null && r.getOrder().getStatus() != OrderStatus.REFUNDED) {
+            CustomerOrder ord = r.getOrder();
+            ord.setStatus(OrderStatus.REFUNDED);
+            orders.save(ord);
+        }
+
         Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
         boolean wasUnresolved = r.getTicket() != null
                 && r.getTicket().getStatus() != TicketStatus.RESOLVED
@@ -1477,6 +1527,7 @@ public class PortalService {
                 || !p.getCustomerId().equals(o.getCustomer().getId()))) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Đơn hàng này không thuộc tài khoản của bạn");
         }
+        assertOrderEligibleForRefund(o, r.getId());
         r.setOrder(o);
         refunds.save(r);
 
@@ -1578,7 +1629,10 @@ public class PortalService {
                     r.getCreatedAt(),
                     handler != null ? handler.getId() : null,
                     handler != null ? handler.getFullName() : "Chờ Kế toán / Quản lý duyệt",
-                    handler != null ? handler.getEmail() : ""
+                    handler != null ? handler.getEmail() : "",
+                    r.getPaymentRef(),
+                    r.getApprovedAt(),
+                    r.getPaidAt()
             );
         }).toList();
 
@@ -1768,7 +1822,10 @@ public class PortalService {
                     r.getCreatedAt(),
                     s != null ? s.getId() : null,
                     s != null ? s.getFullName() : "Kế toán xử lý",
-                    s != null ? s.getEmail() : ""
+                    s != null ? s.getEmail() : "",
+                    r.getPaymentRef(),
+                    r.getApprovedAt(),
+                    r.getPaidAt()
             );
         }).toList();
     }

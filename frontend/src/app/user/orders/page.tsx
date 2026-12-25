@@ -535,13 +535,84 @@ function UserOrdersHubContent() {
                                                     )}
 
                                                     <div className="flex flex-wrap items-center gap-2">
-                                                        <Link
-                                                            href={`/user/refund?orderCode=${encodeURIComponent(o.orderCode)}&amount=${encodeURIComponent(String(o.totalAmount || 0))}`}
-                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EEF4FE] hover:bg-[#E1ECFE] text-[#2563EB] text-[12.5px] font-semibold transition-colors"
-                                                        >
-                                                            <RotateCcw size={13} />
-                                                            <span>Yêu cầu hoàn tiền</span>
-                                                        </Link>
+                                                        {(() => {
+                                                            const st = (o.status || '').toUpperCase();
+                                                            const existingRefund = refunds.find(
+                                                                (r) =>
+                                                                    (r.orderCode || '').trim().toUpperCase() ===
+                                                                        (o.orderCode || '').trim().toUpperCase() &&
+                                                                    ['PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID'].includes(
+                                                                        (r.status || '').toUpperCase()
+                                                                    )
+                                                            );
+                                                            if (st === 'REFUNDED' || existingRefund?.status === 'PAID') {
+                                                                return (
+                                                                    <>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setTab('refunds')}
+                                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-[#475569] text-[12.5px] font-semibold transition-colors cursor-pointer"
+                                                                            title="Xem chi tiết phiếu hoàn tiền"
+                                                                        >
+                                                                            <RotateCcw size={13} />
+                                                                            <span>Đã hoàn tiền</span>
+                                                                        </button>
+                                                                        <Link
+                                                                            href={`/user/complaint?type=PAYMENT&departmentCode=ACCOUNTING&relatedCode=${encodeURIComponent(existingRefund?.refundCode || o.orderCode)}&orderCode=${encodeURIComponent(o.orderCode)}&reason=refund_not_received`}
+                                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-200/90 text-amber-800 text-[12.5px] font-semibold transition-colors"
+                                                                            title="Gửi yêu cầu đối soát giao dịch hoàn tiền tới Phòng Kế toán"
+                                                                        >
+                                                                            <AlertTriangle size={13} />
+                                                                            <span>Tiền chưa về? Đối soát</span>
+                                                                        </Link>
+                                                                    </>
+                                                                );
+                                                            }
+                                                            if (existingRefund) {
+                                                                return (
+                                                                    <>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setTab('refunds')}
+                                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-200/80 text-amber-800 text-[12.5px] font-semibold transition-colors cursor-pointer"
+                                                                            title={`Đơn hàng đang có phiếu hoàn tiền ${existingRefund.refundCode}`}
+                                                                        >
+                                                                            <RotateCcw size={13} />
+                                                                            <span>Đang xử lý hoàn tiền ({existingRefund.refundCode})</span>
+                                                                        </button>
+                                                                        {existingRefund.status === 'APPROVED' && (
+                                                                            <Link
+                                                                                href={`/user/complaint?type=PAYMENT&departmentCode=ACCOUNTING&relatedCode=${encodeURIComponent(existingRefund.refundCode)}&orderCode=${encodeURIComponent(o.orderCode)}&reason=refund_not_received`}
+                                                                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-amber-50 border border-amber-200/90 text-amber-800 text-[12.5px] font-semibold transition-colors"
+                                                                            >
+                                                                                <AlertTriangle size={13} />
+                                                                                <span>Tiền chưa về? Đối soát</span>
+                                                                            </Link>
+                                                                        )}
+                                                                    </>
+                                                                );
+                                                            }
+                                                            if (st !== 'DELIVERED') {
+                                                                return (
+                                                                    <span
+                                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 text-slate-400 text-[12.5px] font-semibold cursor-not-allowed"
+                                                                        title="Chỉ đơn hàng đã giao thành công mới đủ điều kiện yêu cầu hoàn tiền"
+                                                                    >
+                                                                        <RotateCcw size={13} />
+                                                                        <span>Chưa đủ điều kiện hoàn tiền</span>
+                                                                    </span>
+                                                                );
+                                                            }
+                                                            return (
+                                                                <Link
+                                                                    href={`/user/refund?orderCode=${encodeURIComponent(o.orderCode)}&amount=${encodeURIComponent(String(o.totalAmount || 0))}`}
+                                                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EEF4FE] hover:bg-[#E1ECFE] text-[#2563EB] text-[12.5px] font-semibold transition-colors"
+                                                                >
+                                                                    <RotateCcw size={13} />
+                                                                    <span>Yêu cầu hoàn tiền</span>
+                                                                </Link>
+                                                            );
+                                                        })()}
                                                         <Link
                                                             href={`/user/warranty?orderCode=${encodeURIComponent(o.orderCode)}${firstSerial ? `&serial=${encodeURIComponent(firstSerial)}` : ''}`}
                                                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-[#0B1B34] text-[12.5px] font-semibold transition-colors"
@@ -632,6 +703,22 @@ function UserOrdersHubContent() {
                                                 </p>
                                             )}
 
+                                            {(r.paymentRef || r.approvedAt || r.paidAt) && (
+                                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/70 text-[12.5px] text-[#065F46]">
+                                                    {r.paymentRef && (
+                                                        <span>
+                                                            Mã GD hoàn tiền: <strong className="font-mono">{r.paymentRef}</strong>
+                                                        </span>
+                                                    )}
+                                                    {r.approvedAt && (
+                                                        <span>· Đã duyệt: <strong>{formatDateVi(r.approvedAt, true)}</strong></span>
+                                                    )}
+                                                    {r.paidAt && (
+                                                        <span>· Đã chi trả: <strong>{formatDateVi(r.paidAt, true)}</strong></span>
+                                                    )}
+                                                </div>
+                                            )}
+
                                             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                                                 <div className="flex flex-wrap items-center gap-3 text-[13px] text-[#64748B]">
                                                     {r.staffName && (
@@ -676,6 +763,16 @@ function UserOrdersHubContent() {
                                                                 Gửi ảnh bằng chứng
                                                             </button>
                                                         </>
+                                                    )}
+                                                    {(r.status === 'APPROVED' || r.status === 'PAID') && (
+                                                        <Link
+                                                            href={`/user/complaint?type=PAYMENT&departmentCode=ACCOUNTING&relatedCode=${encodeURIComponent(r.refundCode)}&orderCode=${encodeURIComponent(r.orderCode || '')}&reason=refund_not_received`}
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-200/90 text-amber-800 text-[12.5px] font-semibold transition-colors"
+                                                            title="Đã xác nhận hoàn tiền nhưng chưa nhận được tiền? Gửi đối soát trực tiếp tới Phòng Kế toán"
+                                                        >
+                                                            <AlertTriangle size={13} />
+                                                            <span>Tiền chưa về? Kiểm tra / Đối soát</span>
+                                                        </Link>
                                                     )}
                                                     {r.ticketCode && (
                                                         <Link
