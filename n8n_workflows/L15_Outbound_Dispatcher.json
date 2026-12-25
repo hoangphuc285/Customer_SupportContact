@@ -718,7 +718,8 @@
         "chatId": "={{ $json.customer_telegram_id }}",
         "text": "={{ $json.telegram_text }}",
         "additionalFields": {
-          "parse_mode": "HTML"
+          "parse_mode": "HTML",
+          "appendAttribution": false
         }
       },
       "id": "d23f6f60-26f7-43e4-87ff-09395bf51550",
@@ -1182,7 +1183,8 @@
           ]
         },
         "additionalFields": {
-          "parse_mode": "HTML"
+          "parse_mode": "HTML",
+          "appendAttribution": false
         }
       },
       "id": "l15-tg-send-csat-kb",

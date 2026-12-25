@@ -669,7 +669,9 @@
       "parameters": {
         "chatId": "={{ $('Set Header').first().json.sender_id || '9274620117' }}",
         "text": "=Cảm ơn bạn! Hệ thống đã ghi nhận yêu cầu hỗ trợ.\n📌 Mã Ticket của bạn: #{{ $('HTTP Request1').first().json.ticketCode }}\n💬 Nội dung: \"{{ $('Set Header').first().json.message }}\"\nĐội ngũ CSKH sẽ phản hồi bạn trong thời gian sớm nhất!",
-        "additionalFields": {}
+        "additionalFields": {
+          "appendAttribution": false
+        }
       },
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
@@ -1097,6 +1099,30 @@
               },
               "renameOutput": true,
               "outputKey": "CSAT Callback"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "l01-cond-tg-start",
+                    "leftValue": "={{ String($json.message?.text || '').trim().toLowerCase() }}",
+                    "rightValue": "/start",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Start Command"
             }
           ]
         },
@@ -1305,6 +1331,30 @@
         1568,
         416
       ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.message?.chat?.id || $json.message?.from?.id }}",
+        "text": "=Xin chào {{ $json.message?.from?.first_name || 'Quý khách' }}! 👋\nChào mừng bạn đến với <b>LotusCare Support</b>.\n\nBạn có thể nhắn trực tiếp tại đây để:\n• Hỏi đáp chính sách &amp; sản phẩm (AI trả lời 24/7)\n• Tra cứu trạng thái đơn hàng (vd: <code>DH-1001</code>)\n• Yêu cầu bảo hành, đổi trả / hoàn tiền hoặc gửi ảnh bằng chứng\n• Gửi phản ánh / khiếu nại dịch vụ\n\nHãy nhập câu hỏi của bạn ngay bên dưới nhé!",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "l01-tg-welcome-start",
+      "name": "Telegram - Chào mừng (/start)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -848,
+        -16
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "0LI2dFdVJM6rrl0k",
+          "name": "Telegram account"
+        }
+      }
     }
   ],
   "connections": {
@@ -1561,6 +1611,13 @@
         [
           {
             "node": "Execute Workflow - Gọi L16 (CSAT Callback)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram - Chào mừng (/start)",
             "type": "main",
             "index": 0
           }
