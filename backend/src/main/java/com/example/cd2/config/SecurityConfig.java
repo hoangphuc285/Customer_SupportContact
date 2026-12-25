@@ -89,7 +89,8 @@ public class SecurityConfig {
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST,
-                        "/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
+                        "/api/auth/register", "/api/auth/register/verify", "/api/auth/register/resend",
+                        "/api/auth/login", "/api/auth/refresh").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
                 // Internal Gemini Key Failover Proxy (controller verifies N8N_API_KEY or configured Gemini key)
                 .requestMatchers("/api/gemini-proxy/**").permitAll()

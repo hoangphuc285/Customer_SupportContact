@@ -1,34 +1,26 @@
 'use client';
-import { API_BASE, saveAuthTokens } from '@/utils/api';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { 
-    Eye, 
-    EyeOff, 
-    AlertCircle, 
-    Check, 
-    Sparkles, 
-    ShieldCheck, 
-    ArrowRight 
-} from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { API_BASE, saveAuthTokens } from '@/utils/api';
+import { LotusLogoMark } from '@/components/BrandLogo';
 
 interface PresetAccount {
     label: string;
     role: string;
     email: string;
     pass: string;
-    badge: string;
 }
 
 const PRESET_ACCOUNTS: PresetAccount[] =
     process.env.NODE_ENV !== 'production'
         ? [
-              { label: 'Khách hàng', role: 'CUSTOMER', email: 'customer@example.com', pass: 'ChangeMe@123', badge: 'bg-emerald-500/20 text-emerald-300' },
-              { label: 'CSKH (Agent)', role: 'AGENT', email: 'agent@support.local', pass: 'ChangeMe@123', badge: 'bg-lime-500/20 text-lime-300' },
-              { label: 'Admin', role: 'ADMIN', email: 'admin@support.local', pass: 'ChangeMe@123', badge: 'bg-purple-500/20 text-purple-300' },
-              { label: 'Kỹ thuật viên', role: 'TECHNICIAN', email: 'tech@support.local', pass: 'ChangeMe@123', badge: 'bg-amber-500/20 text-amber-300' },
+              { label: 'Khách hàng', role: 'CUSTOMER', email: 'customer@example.com', pass: 'ChangeMe@123' },
+              { label: 'Nhân viên hỗ trợ', role: 'AGENT', email: 'agent@support.local', pass: 'ChangeMe@123' },
+              { label: 'Kỹ thuật viên', role: 'TECHNICIAN', email: 'tech@support.local', pass: 'ChangeMe@123' },
+              { label: 'Quản trị viên', role: 'ADMIN', email: 'admin@support.local', pass: 'ChangeMe@123' },
           ]
         : [];
 
@@ -43,7 +35,6 @@ export default function LoginPage() {
     const [activeTab, setActiveTab] = useState<'CUSTOMER' | 'STAFF'>('CUSTOMER');
     const [activePreset, setActivePreset] = useState<string | null>(null);
 
-    // Tự động tải email đã lưu
     useEffect(() => {
         const savedEmail = localStorage.getItem('saved_login_email');
         if (savedEmail) {
@@ -99,14 +90,15 @@ export default function LoginPage() {
                 localStorage.removeItem('customer_ticket_history');
 
                 const roleStr = String(userAccount.role || '').toUpperCase();
-                const isStaff = roleStr.includes('STAFF') || 
-                                roleStr.includes('AGENT') || 
-                                roleStr.includes('ADMIN') || 
-                                roleStr.includes('MANAGER') || 
-                                roleStr.includes('TEAM_LEAD') || 
-                                roleStr.includes('TECHNICIAN') || 
-                                roleStr.includes('LEGAL') || 
-                                roleStr === '1';
+                const isStaff =
+                    roleStr.includes('STAFF') ||
+                    roleStr.includes('AGENT') ||
+                    roleStr.includes('ADMIN') ||
+                    roleStr.includes('MANAGER') ||
+                    roleStr.includes('TEAM_LEAD') ||
+                    roleStr.includes('TECHNICIAN') ||
+                    roleStr.includes('LEGAL') ||
+                    roleStr === '1';
 
                 const isAdmin = roleStr === 'ADMIN' || roleStr === 'ROLE_ADMIN' || roleStr.includes('ADMIN');
 
@@ -118,7 +110,7 @@ export default function LoginPage() {
                     router.push('/user');
                 }
             } else {
-                let fallback = 'Email hoặc mật khẩu không chính xác!';
+                let fallback = 'Email hoặc mật khẩu không chính xác.';
                 if (res.status === 403) {
                     fallback = 'Không thể xác thực yêu cầu đăng nhập lúc này. Vui lòng thử lại sau.';
                 } else if (res.status >= 500) {
@@ -129,7 +121,7 @@ export default function LoginPage() {
                 const message = (data && (data.error || data.message)) || fallback;
                 setError(message);
             }
-        } catch (err) {
+        } catch {
             setError('Không thể kết nối tới hệ thống. Vui lòng kiểm tra kết nối mạng và thử lại sau.');
         } finally {
             setLoading(false);
@@ -137,160 +129,261 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="min-h-screen bg-[#c8e2d4] flex items-center justify-center p-3 sm:p-6 relative overflow-hidden font-sans selection:bg-[#5cb334] selection:text-white">
-            {/* AMBIENT MINT BACKGROUND DECORATIONS (THEO ẢNH MẪU) */}
-            <div className="absolute top-[-10%] left-[-10%] w-[420px] h-[420px] rounded-full bg-[#9bc9b1]/60 blur-3xl pointer-events-none" />
-            <div className="absolute bottom-[-10%] right-[-10%] w-[460px] h-[460px] rounded-full bg-[#83bfa0]/50 blur-3xl pointer-events-none" />
+        <div className="min-h-screen bg-white text-[#0B1B34] font-sans antialiased flex flex-col lg:flex-row">
+            {/* LEFT BRAND PANEL — DEEP NAVY WITH IMAGE URL BACKGROUND */}
+            <aside
+                className="lg:w-[45%] xl:w-[44%] bg-[#0B1C34] bg-cover bg-center text-white flex flex-col justify-between px-7 sm:px-12 lg:px-14 xl:px-16 py-8 lg:py-12 shrink-0"
+                style={{ backgroundImage: "url('/images/auth/auth-panel-bg.svg')" }}
+            >
+                {/* Top back-to-home link */}
+                <div className="flex items-center justify-between">
+                    <Link
+                        href="/"
+                        className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-300 hover:text-white transition-colors"
+                    >
+                        <ArrowLeft size={15} />
+                        <span>Về trang chủ</span>
+                    </Link>
+                </div>
 
-            {/* CONTAINER DẠNG KHUNG ĐIỆN THOẠI BO TRÒN THEO MẪU */}
-            <div className="w-full max-w-[430px] min-h-[720px] rounded-[42px] p-2 bg-slate-900/40 shadow-[0_30px_90px_rgba(20,50,30,0.35)] border border-white/40 backdrop-blur-md relative z-10">
-                <div 
-                    className="w-full h-full min-h-[704px] rounded-[36px] overflow-hidden relative flex flex-col justify-between p-6 sm:p-7 bg-cover bg-center"
-                    style={{ 
-                        backgroundImage: `linear-gradient(to bottom, rgba(5, 20, 15, 0.45) 0%, rgba(3, 15, 10, 0.75) 100%), url('/images/botanical-bg.jpg')` 
-                    }}
-                >
-                    {/* TOP HEADER: ROLE TABS & PRESETS */}
-                    <div className="relative z-10 space-y-3 pt-2">
-                        {/* ROLE SELECTOR PILL */}
-                        <div className="flex items-center justify-between">
-                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-[11px] font-semibold">
-                                <span className="w-1.5 h-1.5 rounded-full bg-lime-400"></span>
-                                <span>LotusCare</span>
-                            </div>
+                {/* Vertically centered brand copy (matches reference composition) */}
+                <div className="py-10 lg:py-0 max-w-md space-y-5">
+                    <Link href="/" className="inline-flex items-center gap-3 group">
+                        <LotusLogoMark
+                            className="w-10 h-10 group-hover:brightness-110 transition-all"
+                            iconClassName="w-[26px] h-[26px]"
+                        />
+                        <span className="text-[22px] font-extrabold tracking-tight leading-none text-white">
+                            Lotus<span className="text-blue-400">Care</span>
+                        </span>
+                    </Link>
 
-                            <div className="inline-flex p-1 rounded-full bg-black/30 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white">
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('CUSTOMER')}
-                                    className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
-                                        activeTab === 'CUSTOMER' ? 'bg-[#5cb334] text-white shadow-sm' : 'text-white/60 hover:text-white'
-                                    }`}
-                                >
-                                    Khách hàng
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('STAFF')}
-                                    className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
-                                        activeTab === 'STAFF' ? 'bg-[#5cb334] text-white shadow-sm' : 'text-white/60 hover:text-white'
-                                    }`}
-                                >
-                                    Nhân viên
-                                </button>
-                            </div>
-                        </div>
+                    <h1 className="text-[30px] sm:text-[36px] xl:text-[40px] font-extrabold text-white tracking-[-0.025em] leading-[1.18]">
+                        {activeTab === 'STAFF'
+                            ? 'Bàn làm việc tiếp nhận & xử lý hỗ trợ'
+                            : 'Theo dõi và gửi yêu cầu hỗ trợ dễ dàng'}
+                    </h1>
 
-                        {/* PRESETS QUICK CHIPS (CHỈ HIỂN THỊ KHI DEV) */}
-                        {PRESET_ACCOUNTS.length > 0 && (
-                            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-                                {PRESET_ACCOUNTS.map((preset) => (
-                                    <button
-                                        key={preset.role}
-                                        type="button"
-                                        onClick={() => handleApplyPreset(preset)}
-                                        className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
-                                            activePreset === preset.role 
-                                                ? 'bg-white/25 border-lime-400 text-white shadow-xs' 
-                                                : 'bg-white/10 hover:bg-white/15 border-white/15 text-white/80'
-                                        }`}
-                                    >
-                                        {preset.label}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
+                    <p className="text-[15px] text-slate-300 leading-relaxed">
+                        {activeTab === 'STAFF'
+                            ? 'Quản lý tập trung phiếu hỗ trợ, phản hồi khách hàng nhanh chóng và phối hợp xử lý đơn hàng, bảo hành, hoàn tiền.'
+                            : 'Xem tiến trình phiếu, tra cứu đơn hàng, nhận thông báo tự động và trò chuyện trực tiếp với chuyên viên LotusCare.'}
+                    </p>
+
+                    <ul className="hidden lg:space-y-2.5 lg:block pt-2 text-[13.5px] text-slate-300">
+                        <li className="flex items-center gap-2.5">
+                            <CheckCircle2 size={15} className="text-blue-400 shrink-0" />
+                            <span>Tra cứu đơn hàng, bảo hành và hoàn tiền tại một nơi</span>
+                        </li>
+                        <li className="flex items-center gap-2.5">
+                            <CheckCircle2 size={15} className="text-blue-400 shrink-0" />
+                            <span>Cập nhật tiến trình xử lý minh bạch theo thời gian thực</span>
+                        </li>
+                    </ul>
+                </div>
+
+                {/* Subtle bottom footer */}
+                <div className="hidden lg:flex items-center justify-between text-[12px] text-slate-400">
+                    <span>© 2026 LotusCare</span>
+                    <span>Hotline: 1900 6868</span>
+                </div>
+            </aside>
+
+            {/* RIGHT AUTH FORM PANEL — CLEAN PURE WHITE */}
+            <main className="flex-1 bg-white flex items-center justify-center px-6 sm:px-10 py-10 sm:py-14">
+                <div className="w-full max-w-[420px] space-y-6">
+                    {/* Heading */}
+                    <div>
+                        <h2 className="text-[28px] sm:text-[30px] font-extrabold text-[#0B1B34] tracking-[-0.02em]">
+                            Đăng nhập
+                        </h2>
+                        <p className="text-[14px] text-[#64748B] mt-1">
+                            {activeTab === 'STAFF'
+                                ? 'Đăng nhập bằng tài khoản nội bộ LotusCare của bạn.'
+                                : 'Đăng nhập để quản lý đơn hàng và phiếu hỗ trợ của bạn.'}
+                        </p>
                     </div>
 
-                    {/* FROSTED GLASS LOGIN CARD (CHÍNH GIỮA THEO ĐÚNG HÌNH MẪU) */}
-                    <div className="relative z-10 w-full rounded-[30px] p-6 sm:p-7 bg-white/[0.08] backdrop-blur-xl border border-white/20 shadow-2xl space-y-4 my-auto">
-                        
-                        {error && (
-                            <div className="p-3 rounded-2xl bg-rose-500/20 border border-rose-400/30 text-rose-200 text-xs flex items-center gap-2">
-                                <AlertCircle size={15} className="text-rose-400 shrink-0" />
-                                <span className="line-clamp-2">{error}</span>
-                            </div>
-                        )}
+                    {/* Role Segmented Control (Khách hàng | Nhân viên) */}
+                    <div
+                        role="tablist"
+                        aria-label="Chọn loại tài khoản đăng nhập"
+                        className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F4F7FB] border border-slate-200/70"
+                    >
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'CUSTOMER'}
+                            onClick={() => {
+                                setActiveTab('CUSTOMER');
+                                setError('');
+                            }}
+                            className={`py-2.5 px-4 rounded-lg text-[14px] transition-all cursor-pointer ${
+                                activeTab === 'CUSTOMER'
+                                    ? 'bg-[#2563EB] text-white font-semibold shadow-xs'
+                                    : 'text-[#475569] hover:text-[#0B1B34] font-medium'
+                            }`}
+                        >
+                            Khách hàng
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'STAFF'}
+                            onClick={() => {
+                                setActiveTab('STAFF');
+                                setError('');
+                            }}
+                            className={`py-2.5 px-4 rounded-lg text-[14px] transition-all cursor-pointer ${
+                                activeTab === 'STAFF'
+                                    ? 'bg-[#2563EB] text-white font-semibold shadow-xs'
+                                    : 'text-[#475569] hover:text-[#0B1B34] font-medium'
+                            }`}
+                        >
+                            Nhân viên
+                        </button>
+                    </div>
 
-                        <form onSubmit={handleLogin} className="space-y-3.5">
-                            {/* EMAIL INPUT */}
-                            <div>
-                                <input
-                                    type="email"
-                                    value={email}
-                                    onChange={(e) => {
-                                        setEmail(e.target.value);
-                                        setActivePreset(null);
-                                    }}
-                                    required
-                                    placeholder="example@mail.com"
-                                    className="w-full px-5 py-3.5 rounded-2xl bg-white/[0.08] border border-white/20 text-white placeholder-white/40 text-sm focus:outline-none focus:bg-white/[0.14] focus:border-lime-400 focus:ring-2 focus:ring-lime-400/25 transition font-medium"
-                                />
-                            </div>
+                    {/* Dev-only quick account presets */}
+                    {PRESET_ACCOUNTS.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {PRESET_ACCOUNTS.map((preset) => (
+                                <button
+                                    key={preset.role}
+                                    type="button"
+                                    onClick={() => handleApplyPreset(preset)}
+                                    className={`px-2.5 py-1 rounded-lg text-[11.5px] font-semibold border transition-colors cursor-pointer ${
+                                        activePreset === preset.role
+                                            ? 'bg-[#EEF4FE] border-[#2563EB] text-[#2563EB]'
+                                            : 'bg-[#F8FAFC] border-slate-200 text-[#475569] hover:border-slate-300'
+                                    }`}
+                                >
+                                    {preset.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
 
-                            {/* PASSWORD INPUT WITH EYE TOGGLE */}
+                    {/* Error Alert */}
+                    {error && (
+                        <div
+                            role="alert"
+                            className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[13.5px] flex items-start gap-2.5"
+                        >
+                            <AlertCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+                            <span>{error}</span>
+                        </div>
+                    )}
+
+                    {/* Form */}
+                    <form onSubmit={handleLogin} className="space-y-4">
+                        <div className="space-y-1.5">
+                            <label htmlFor="login-email" className="block text-[13.5px] font-semibold text-[#0B1B34]">
+                                Địa chỉ Email
+                            </label>
+                            <input
+                                id="login-email"
+                                type="email"
+                                autoComplete="email"
+                                value={email}
+                                onChange={(e) => {
+                                    setEmail(e.target.value);
+                                    setActivePreset(null);
+                                }}
+                                required
+                                placeholder={activeTab === 'STAFF' ? 'nhanvien@lotuscare.vn' : 'ban@email.com'}
+                                className="w-full h-11 px-4 rounded-xl border border-slate-200/90 bg-white text-[14px] text-[#0B1B34] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 transition-colors"
+                            />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label htmlFor="login-password" className="block text-[13.5px] font-semibold text-[#0B1B34]">
+                                Mật khẩu
+                            </label>
                             <div className="relative">
                                 <input
+                                    id="login-password"
                                     type={showPassword ? 'text' : 'password'}
+                                    autoComplete="current-password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     required
                                     placeholder="••••••••"
-                                    className="w-full px-5 pr-12 py-3.5 rounded-2xl bg-white/[0.08] border border-white/20 text-white placeholder-white/40 text-sm focus:outline-none focus:bg-white/[0.14] focus:border-lime-400 focus:ring-2 focus:ring-lime-400/25 transition font-medium font-mono"
+                                    className="w-full h-11 pl-4 pr-11 rounded-xl border border-slate-200/90 bg-white text-[14px] text-[#0B1B34] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 transition-colors"
                                 />
                                 <button
                                     type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white/50 hover:text-white transition p-1 cursor-pointer"
+                                    onClick={() => setShowPassword((v) => !v)}
+                                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-[#0B1B34] transition-colors cursor-pointer"
                                     tabIndex={-1}
                                 >
-                                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                                 </button>
                             </div>
+                        </div>
 
-                            {/* ĐĂNG NHẬP BUTTON */}
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="w-full mt-2 py-3.5 rounded-2xl bg-[#5cb334] hover:bg-[#509d2e] active:scale-[0.98] text-white font-extrabold text-sm tracking-wider uppercase shadow-lg shadow-[#5cb334]/35 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                        {/* Remember me & Forgot password row */}
+                        <div className="flex items-center justify-between gap-3 pt-0.5 text-[13.5px]">
+                            <label className="inline-flex items-center gap-2 text-[#475569] cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
+                                    checked={rememberMe}
+                                    onChange={(e) => setRememberMe(e.target.checked)}
+                                    className="w-4 h-4 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/30 accent-[#2563EB] cursor-pointer"
+                                />
+                                <span>Ghi nhớ đăng nhập</span>
+                            </label>
+
+                            <Link
+                                href="/user/faq"
+                                className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors"
                             >
-                                {loading ? (
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                        <span>Đang đăng nhập...</span>
-                                    </div>
-                                ) : (
-                                    <span>Đăng nhập</span>
-                                )}
-                            </button>
-
-                            {/* HỖ TRỢ QUÊN MẬT KHẨU */}
-                            <div className="text-center pt-1">
-                                <Link 
-                                    href="/user/faq" 
-                                    className="text-xs text-white/70 hover:text-white transition cursor-pointer"
-                                >
-                                    Cần hỗ trợ đăng nhập? Liên hệ chăm sóc khách hàng
-                                </Link>
-                            </div>
-                        </form>
-
-                        {/* SIGN UP REDIRECT */}
-                        <div className="text-center text-xs text-white/70 pt-2">
-                            Chưa có tài khoản?{' '}
-                            <Link href="/register" className="text-lime-400 font-bold hover:underline cursor-pointer">
-                                Đăng ký ngay
+                                Quên mật khẩu?
                             </Link>
                         </div>
-                    </div>
 
-                    {/* BOTTOM INFO BAR */}
-                    <div className="relative z-10 text-center text-[11px] text-white/60 pt-2 flex items-center justify-center gap-2">
-                        <ShieldCheck size={13} className="text-lime-400/80" />
-                        <span>LotusCare • Bảo mật thông tin đăng nhập</span>
-                    </div>
+                        {/* Submit Button */}
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="w-full h-11 mt-1 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14.5px] font-semibold shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                        >
+                            {loading ? (
+                                <>
+                                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    <span>Đang đăng nhập...</span>
+                                </>
+                            ) : (
+                                <span>Đăng nhập</span>
+                            )}
+                        </button>
+                    </form>
+
+                    {/* Footer Redirect */}
+                    {activeTab === 'CUSTOMER' ? (
+                        <p className="text-[13.5px] text-[#64748B]">
+                            Chưa có tài khoản?{' '}
+                            <Link
+                                href="/register"
+                                className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors"
+                            >
+                                Đăng ký ngay
+                            </Link>
+                        </p>
+                    ) : (
+                        <p className="text-[13.5px] text-[#64748B]">
+                            Cần chọn nhanh phòng ban nội bộ?{' '}
+                            <Link
+                                href="/staff/login"
+                                className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors"
+                            >
+                                Mở cổng nhân viên
+                            </Link>
+                        </p>
+                    )}
                 </div>
-            </div>
+            </main>
         </div>
     );
 }

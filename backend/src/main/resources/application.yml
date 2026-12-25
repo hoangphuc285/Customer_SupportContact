@@ -31,6 +31,23 @@ spring:
       max-file-size: 6MB
       max-request-size: 6MB
 
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
 server:
   port: 8080
 
@@ -71,3 +88,8 @@ app:
     api-key: ${N8N_API_KEY:n8n-super-secret-key-2026}
   upload:
     dir: ${UPLOAD_DIR:./uploads}
+  mail:
+    from: ${MAIL_FROM:${MAIL_USERNAME:no-reply@lotuscare.vn}}
+    from-name: ${MAIL_FROM_NAME:LotusCare Support}
+    otp-ttl-minutes: ${OTP_TTL_MINUTES:10}
+    otp-resend-cooldown-seconds: ${OTP_RESEND_COOLDOWN_SECONDS:60}

@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -19,10 +21,22 @@ public class AuthController {
         this.auth = auth;
     }
 
-    /** Khach hang tu dang ky. */
+    /** Buoc 1: Khach hang tu dang ky -> gui ma OTP 6 so ve email. */
     @PostMapping("/register")
-    public ResponseEntity<TokenResponse> register(@Valid @RequestBody RegisterRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(auth.registerCustomer(req));
+    public ResponseEntity<Map<String, Object>> register(@Valid @RequestBody RegisterRequest req) {
+        return ResponseEntity.ok(auth.requestCustomerRegistration(req));
+    }
+
+    /** Buoc 2: Xac thuc ma OTP 6 so -> tao tai khoan va cap JWT dang nhap ngay. */
+    @PostMapping("/register/verify")
+    public ResponseEntity<TokenResponse> verifyRegistration(@Valid @RequestBody VerifyOtpRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(auth.verifyCustomerRegistration(req));
+    }
+
+    /** Gui lai ma OTP xac thuc email dang ky (co cooldown 60s). */
+    @PostMapping("/register/resend")
+    public ResponseEntity<Map<String, Object>> resendRegistrationOtp(@Valid @RequestBody ResendOtpRequest req) {
+        return ResponseEntity.ok(auth.resendRegistrationOtp(req));
     }
 
     /** Dang nhap chung cho nhan vien va khach hang. */

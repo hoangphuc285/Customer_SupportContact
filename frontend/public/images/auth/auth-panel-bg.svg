@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000" preserveAspectRatio="xMidYMid slice" fill="none">
+  <defs>
+    <linearGradient id="navyBase" x1="0" y1="0" x2="800" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1C34" />
+      <stop offset="55%" stop-color="#0C203D" />
+      <stop offset="100%" stop-color="#081529" />
+    </linearGradient>
+
+    <radialGradient id="topGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(680 120) rotate(130) scale(440 420)">
+      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.34" />
+      <stop offset="55%" stop-color="#1D4ED8" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#0B1C34" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="bottomGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(120 880) rotate(40) scale(460 380)">
+      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.28" />
+      <stop offset="60%" stop-color="#1E40AF" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#081529" stop-opacity="0" />
+    </radialGradient>
+
+    <pattern id="subtleDots" x="0" y="0" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#93C5FD" opacity="0.11" />
+    </pattern>
+  </defs>
+
+  <!-- Base Deep Navy gradient -->
+  <rect width="800" height="1000" fill="url(#navyBase)" />
+  <rect width="800" height="1000" fill="url(#topGlow)" />
+  <rect width="800" height="1000" fill="url(#bottomGlow)" />
+
+  <!-- Subtle architectural dot matrix in upper-right corner -->
+  <rect x="420" y="0" width="380" height="340" fill="url(#subtleDots)" />
+
+  <!-- Minimalist architectural concentric curves (top-right) -->
+  <circle cx="720" cy="110" r="180" stroke="#60A5FA" stroke-opacity="0.1" stroke-width="1.5" />
+  <circle cx="720" cy="110" r="270" stroke="#60A5FA" stroke-opacity="0.07" stroke-width="1.5" />
+  <circle cx="720" cy="110" r="360" stroke="#60A5FA" stroke-opacity="0.045" stroke-width="1.5" />
+
+  <!-- Soft layered waves along bottom edge -->
+  <path d="M-40 820C140 760 280 860 470 810C620 770 720 710 840 740V1040H-40V820Z" fill="#132B4F" opacity="0.4" />
+  <path d="M-40 890C180 830 340 930 560 885C690 858 760 815 840 830V1040H-40V890Z" fill="#2563EB" opacity="0.1" />
+
+  <!-- Subtle translucent shield watermark (bottom-right) -->
+  <g transform="translate(560, 725)" opacity="0.09">
+    <path d="M76 0L148 26V86C148 134 116 170 76 190C36 170 4 134 4 86V26L76 0Z" stroke="#93C5FD" stroke-width="4" />
+    <path d="M46 96L68 118L110 74" stroke="#93C5FD" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>
