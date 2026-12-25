@@ -7,7 +7,6 @@ import {
     FileText,
     Send,
     ArrowLeft,
-    Upload,
     CheckCircle2,
     Copy,
     Check,
@@ -26,6 +25,7 @@ import {
 import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
 import OrderPicker from '@/components/user/OrderPicker';
 import StatusBadge from '@/components/user/StatusBadge';
+import EvidenceUploadInput from '@/components/user/EvidenceUploadInput';
 import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import {
     PortalOrder,
@@ -454,20 +454,17 @@ function NewTicketFormContent() {
 
                                 <div className="space-y-1.5">
                                     <label htmlFor="ticket-attachment" className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                                        <span>Link ảnh hoặc tài liệu đính kèm</span>
+                                        <span>Ảnh hoặc tài liệu đính kèm</span>
                                         <span className="text-[11px] text-slate-500 font-normal">Tùy chọn</span>
                                     </label>
-                                    <div className="relative">
-                                        <input
-                                            id="ticket-attachment"
-                                            type="text"
-                                            value={formData.attachmentUrl}
-                                            onChange={(e) => setFormData({ ...formData, attachmentUrl: e.target.value })}
-                                            placeholder="Dán đường dẫn ảnh lỗi hoặc chứng từ liên quan..."
-                                            className="w-full pl-3.5 pr-10 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#5B3DF5]/15 focus:border-[#5B3DF5] transition-colors"
-                                        />
-                                        <Upload size={16} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true" />
-                                    </div>
+                                    <EvidenceUploadInput
+                                        id="ticket-attachment"
+                                        value={formData.attachmentUrl}
+                                        onChange={(url) => setFormData({ ...formData, attachmentUrl: url })}
+                                        accent="violet"
+                                        placeholder="Hoặc dán đường dẫn ảnh lỗi, chứng từ liên quan..."
+                                        helperText="Tải trực tiếp ảnh (JPG, PNG, WEBP, GIF) hoặc PDF tối đa 5 MB."
+                                    />
                                 </div>
                             </div>
 

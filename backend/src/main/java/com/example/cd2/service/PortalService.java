@@ -99,6 +99,9 @@ public class PortalService {
     private String sanitizeHttpUrlOrEmpty(String raw) {
         if (raw == null || raw.isBlank()) return "";
         String trimmed = raw.trim();
+        if (trimmed.matches("^/api/uploads/[a-zA-Z0-9._-]+$")) {
+            return trimmed;
+        }
         try {
             java.net.URI uri = java.net.URI.create(trimmed);
             String scheme = uri.getScheme();
@@ -107,7 +110,7 @@ public class PortalService {
                 return uri.toString();
             }
         } catch (IllegalArgumentException ignored) {}
-        throw new ApiException(HttpStatus.BAD_REQUEST, "URL không hợp lệ (chỉ chấp nhận http/https)");
+        throw new ApiException(HttpStatus.BAD_REQUEST, "URL không hợp lệ (chỉ chấp nhận http/https hoặc tệp đã tải lên)");
     }
 
     public void assertCustomerOwnsTicket(AccountPrincipal p, Long ticketId) {

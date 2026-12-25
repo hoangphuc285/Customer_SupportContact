@@ -25,6 +25,12 @@ spring:
     init:
       mode: always # Tự động chạy file data.sql nếu có
 
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 6MB
+      max-request-size: 6MB
+
 server:
   port: 8080
 
@@ -57,3 +63,5 @@ app:
     password: ${SEED_PASSWORD:ChangeMe@123}
   n8n:
     api-key: ${N8N_API_KEY:n8n-super-secret-key-2026}
+  upload:
+    dir: ${UPLOAD_DIR:./uploads}

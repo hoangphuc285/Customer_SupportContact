@@ -23,6 +23,7 @@ import {
 import { API_BASE, getAuthHeaders } from '@/utils/api';
 import OrderPicker from '@/components/user/OrderPicker';
 import StatusBadge from '@/components/user/StatusBadge';
+import EvidenceUploadInput from '@/components/user/EvidenceUploadInput';
 import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import {
     PortalOrder,
@@ -467,24 +468,19 @@ function RefundFormContent() {
                             <div className="space-y-3 pt-5 border-t border-[#F0F1F3]">
                                 <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                                     <Upload size={15} className="text-emerald-600" aria-hidden="true" />
-                                    <span>3. Hình ảnh / video bằng chứng (tùy chọn)</span>
+                                    <span>3. Hình ảnh / tài liệu bằng chứng (tùy chọn)</span>
                                 </h3>
-                                <div className="space-y-1.5">
-                                    <label htmlFor="refund-evidence" className="sr-only">
-                                        Đường dẫn ảnh hoặc video bằng chứng
-                                    </label>
-                                    <input
-                                        id="refund-evidence"
-                                        type="url"
-                                        value={evidenceUrl}
-                                        onChange={(e) => setEvidenceUrl(e.target.value)}
-                                        placeholder="Dán link ảnh Google Drive, Imgur hoặc video mở hộp..."
-                                        className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
-                                    />
-                                    <p className="text-xs text-slate-500">
-                                        Đính kèm ảnh rõ tình trạng sản phẩm giúp bộ phận Kế toán duyệt yêu cầu nhanh hơn.
-                                    </p>
-                                </div>
+                                <label htmlFor="refund-evidence" className="sr-only">
+                                    Tải ảnh/PDF hoặc dán đường dẫn bằng chứng
+                                </label>
+                                <EvidenceUploadInput
+                                    id="refund-evidence"
+                                    value={evidenceUrl}
+                                    onChange={setEvidenceUrl}
+                                    accent="emerald"
+                                    placeholder="Hoặc dán link ảnh Google Drive, Imgur, video mở hộp..."
+                                    helperText="Hỗ trợ tải trực tiếp ảnh (JPG, PNG, WEBP, GIF) hoặc PDF tối đa 5 MB để Kế toán duyệt nhanh hơn."
+                                />
                             </div>
 
                             {/* Submit */}

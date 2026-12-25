@@ -84,6 +84,9 @@ services:
       N8N_API_KEY: ${N8N_API_KEY:-n8n-super-secret-key-2026}
       SEED_ENABLED: ${SEED_ENABLED:-true}
       SEED_PASSWORD: ${SEED_PASSWORD:-ChangeMe@123}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploadsdata:/app/uploads
     depends_on:
       mysql:
         condition: service_healthy
@@ -104,3 +107,4 @@ volumes:
   mysqldata:
   qdrantdata:
   n8ndata:
+  uploadsdata:
