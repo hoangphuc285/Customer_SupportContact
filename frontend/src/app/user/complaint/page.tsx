@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
     AlertTriangle,
-    ArrowLeft,
     Scale,
     CheckCircle2,
     AlertCircle,
@@ -22,13 +21,11 @@ import {
     CreditCard,
     Package,
     LogIn,
-    Info,
 } from 'lucide-react';
 import { API_BASE, getAuthHeaders } from '@/utils/api';
 import OrderPicker from '@/components/user/OrderPicker';
 import StatusBadge from '@/components/user/StatusBadge';
 import EvidenceUploadInput from '@/components/user/EvidenceUploadInput';
-import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import {
     COMPLAINT_STATUS_LABEL,
     SEVERITY_LABEL,
@@ -78,23 +75,23 @@ const SEVERITIES = [
     {
         id: 'CRITICAL',
         label: 'Khẩn cấp',
-        sla: 'SLA 2 giờ',
+        sla: 'Xử lý trong 2 giờ',
         desc: 'Sự cố đặc biệt nghiêm trọng cần can thiệp ngay lập tức.',
         badge: 'bg-rose-50 text-rose-700 border-rose-200',
     },
     {
         id: 'MAJOR',
         label: 'Nghiêm trọng',
-        sla: 'SLA 12 giờ',
+        sla: 'Xử lý trong 12 giờ',
         desc: 'Ảnh hưởng lớn tới quyền lợi, giao hàng trễ hoặc hoàn tiền sai lệch.',
         badge: 'bg-amber-50 text-amber-800 border-amber-200',
     },
     {
         id: 'MINOR',
         label: 'Thông thường',
-        sla: 'Phản hồi ≤ 24h • Xử lý ≤ 72h',
+        sla: 'Xử lý trong 24–72 giờ',
         desc: 'Góp ý quy trình, khâu đóng gói hoặc trải nghiệm tra cứu.',
-        badge: 'bg-[#F4F3FF] text-[#4C30DC] border-[#DDD6FE]',
+        badge: 'bg-[#EEF4FE] text-[#2563EB] border-[#D2E1FC]',
     },
 ];
 
@@ -116,7 +113,6 @@ function ComplaintFormContent() {
     const [needsLogin, setNeedsLogin] = useState(false);
     const [copied, setCopied] = useState(false);
 
-    // Form inputs
     const [complaintType, setComplaintType] = useState('STAFF');
     const [severity, setSeverity] = useState('MAJOR');
     const [departmentCode, setDepartmentCode] = useState('SUPPORT');
@@ -125,7 +121,6 @@ function ComplaintFormContent() {
     const [customerPhone, setCustomerPhone] = useState('');
     const [evidenceUrl, setEvidenceUrl] = useState('');
 
-    // Result
     const [complaintResult, setComplaintResult] = useState<any | null>(null);
 
     useEffect(() => {
@@ -214,86 +209,92 @@ function ComplaintFormContent() {
     const selectedDeptObj = DEPARTMENTS.find((d) => d.code === departmentCode) || DEPARTMENTS[0];
 
     return (
-        <div className="pb-14">
-            <EditorialPageHeader
-                crumb="Khiếu nại"
-                badge="Khiếu nại ưu tiên"
-                badgeIcon={AlertTriangle}
-                title="Gửi khiếu nại &"
-                accentTitle="phản ánh dịch vụ."
-                description="Ban Pháp chế và Trưởng bộ phận trực tiếp giám sát, xác minh minh bạch theo cam kết thời gian SLA."
-                actions={
-                    <Link
-                        href="/user/orders?tab=complaints"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F6F7F9] text-[#0F1115] text-[13px] font-medium transition-colors"
-                    >
-                        <Clock size={14} aria-hidden="true" />
-                        <span>Lịch sử khiếu nại</span>
-                    </Link>
-                }
-            />
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-7">
+            {/* TOP HEADER ROW */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <div className="flex items-center gap-2 text-[13px] font-medium text-[#64748B]">
+                        <Link href="/" className="hover:text-[#2563EB] transition-colors">
+                            Trang chủ
+                        </Link>
+                        <span className="text-slate-400">/</span>
+                        <span className="text-[#475569] font-semibold">Khiếu nại dịch vụ</span>
+                    </div>
+                    <h1 className="text-[28px] sm:text-[32px] font-extrabold text-[#0B1B34] tracking-[-0.025em] leading-tight mt-1">
+                        Gửi khiếu nại &amp; phản ánh dịch vụ
+                    </h1>
+                    <p className="text-[14px] text-[#64748B] mt-1">
+                        Ban Pháp chế và Trưởng bộ phận trực tiếp giám sát, xác minh minh bạch và phản hồi đúng thời hạn cam kết.
+                    </p>
+                </div>
 
-            <div className="px-6 sm:px-10 lg:px-14 pt-8 space-y-6">
+                <Link
+                    href="/user/orders?tab=complaints"
+                    className="self-start sm:self-end inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-[#0B1B34] text-[13.5px] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors whitespace-nowrap"
+                >
+                    <Clock size={14} className="text-[#2563EB]" />
+                    <span>Lịch sử khiếu nại</span>
+                </Link>
+            </div>
 
             {complaintResult ? (
-                /* Confirmation Screen */
-                <div className="bg-white rounded-2xl border border-rose-200 p-6 sm:p-10 shadow-sm max-w-2xl mx-auto text-center space-y-6">
-                    <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto">
-                        <ShieldAlert size={32} aria-hidden="true" />
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-7 sm:p-10 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] max-w-2xl mx-auto text-center space-y-6">
+                    <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200/80 flex items-center justify-center mx-auto">
+                        <ShieldAlert size={28} aria-hidden="true" />
                     </div>
 
                     <div className="space-y-2">
                         <div className="flex justify-center">
                             <StatusBadge
                                 status={complaintResult.status || 'OPEN'}
-                                label={COMPLAINT_STATUS_LABEL[complaintResult.status] || 'Đang thụ lý'}
+                                label={COMPLAINT_STATUS_LABEL[complaintResult.status] || 'Đã tiếp nhận'}
                             />
                         </div>
-                        <h2 className="text-2xl font-bold text-[#0F1115] tracking-tight">
+                        <h2 className="text-[22px] font-extrabold text-[#0B1B34] tracking-tight">
                             Đã ghi nhận khiếu nại của bạn
                         </h2>
-                        <p className="text-sm text-[#5C606C] max-w-lg mx-auto leading-relaxed">
-                            Hồ sơ đã được chuyển tới bộ phận phụ trách với mức ưu tiên tương ứng. Chúng tôi cam kết xác minh minh bạch và phản hồi đúng thời hạn SLA.
+                        <p className="text-[14px] text-[#526077] max-w-lg mx-auto leading-relaxed">
+                            Hồ sơ đã được chuyển tới bộ phận phụ trách với mức ưu tiên tương ứng. Chúng tôi cam kết xác minh minh bạch và phản hồi đúng thời hạn.
                         </p>
                     </div>
 
-                    <div className="p-5 rounded-2xl bg-[#FCFCFD] border border-[#EAECEF] text-left space-y-3 text-sm">
-                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EAECEF]">
-                            <span className="text-[#5C606C] text-xs font-medium">Mã khiếu nại</span>
+                    <div className="p-5 rounded-xl bg-[#F4F7FB] border border-slate-200/70 text-left space-y-3 text-[13.5px]">
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
+                            <span className="text-[#64748B]">Mã khiếu nại</span>
                             <div className="flex items-center gap-2">
-                                <span className="font-mono font-bold text-rose-700 text-base">
-                                    {complaintResult.complaintCode}
+                                <span className="font-mono font-bold text-rose-700 text-[15px]">
+                                    #{complaintResult.complaintCode}
                                 </span>
                                 <button
                                     type="button"
                                     onClick={() => copyToClipboard(complaintResult.complaintCode)}
-                                    className="p-1.5 rounded-lg bg-white border border-[#EAECEF] hover:bg-slate-100 text-[#5C606C] transition-colors cursor-pointer"
+                                    className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-[#475569] transition-colors cursor-pointer"
                                     aria-label="Sao chép mã khiếu nại"
                                 >
-                                    {copied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                                    {copied ? <Check size={14} className="text-[#10B981]" /> : <Copy size={14} />}
                                 </button>
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span className="text-[#5C606C]">Mức độ nghiêm trọng</span>
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[#64748B]">Mức độ nghiêm trọng</span>
                             <StatusBadge
                                 status={complaintResult.severity || severity}
                                 label={SEVERITY_LABEL[complaintResult.severity || severity] || severity}
                             />
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span className="text-[#5C606C]">Hạn chót giải quyết (SLA)</span>
-                            <span className="font-mono font-semibold text-[#0F1115]">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[#64748B]">Thời hạn giải quyết dự kiến</span>
+                            <span className="font-mono font-bold text-[#0B1B34]">
                                 {complaintResult.dueAt ? formatDateVi(complaintResult.dueAt, true) : selectedSeverityObj.sla}
                             </span>
                         </div>
 
                         {complaintResult.ticketCode && (
-                            <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                                <span className="text-[#5C606C]">Mã vé liên kết</span>
-                                <span className="font-mono font-semibold text-[#4C30DC]">{complaintResult.ticketCode}</span>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[#64748B]">Mã phiếu liên kết</span>
+                                <span className="font-mono font-bold text-[#2563EB]">{complaintResult.ticketCode}</span>
                             </div>
                         )}
                     </div>
@@ -301,53 +302,53 @@ function ComplaintFormContent() {
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
                         <Link
                             href="/user/orders?tab=complaints"
-                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition-colors cursor-pointer"
+                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[14px] transition-colors shadow-sm"
                         >
                             <span>Xem lịch sử khiếu nại</span>
                             <ArrowRight size={15} />
                         </Link>
                         <Link
                             href={`/user/tickets?q=${encodeURIComponent(complaintResult.ticketCode || complaintResult.complaintCode)}`}
-                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-white border border-[#EAECEF] hover:bg-[#FCFCFD] text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-[#0B1B34] font-semibold text-[14px] transition-colors"
                         >
-                            Theo dõi vé hỗ trợ
+                            Theo dõi phiếu hỗ trợ
                         </Link>
                         <button
                             type="button"
                             onClick={handleReset}
-                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#F4F7FB] hover:bg-slate-200/70 text-[#475569] font-semibold text-[14px] transition-colors cursor-pointer"
                         >
                             Gửi phản ánh khác
                         </button>
                     </div>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    {/* Main Form */}
-                    <div className="lg:col-span-8 bg-white rounded-2xl border border-[#EAECEF] shadow-sm overflow-hidden">
-                        <div className="px-6 py-5 border-b border-[#F0F1F3] bg-[#FCFCFD]">
-                            <h2 className="text-base font-bold text-[#0F1115]">
-                                Nội dung phản ánh & yêu cầu giải quyết
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+                    {/* MAIN FORM */}
+                    <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)] overflow-hidden">
+                        <div className="px-6 py-5 border-b border-slate-100">
+                            <h2 className="text-[17px] font-bold text-[#0B1B34]">
+                                Nội dung phản ánh &amp; yêu cầu giải quyết
                             </h2>
-                            <p className="text-xs text-[#5C606C] mt-0.5">
+                            <p className="text-[13px] text-[#64748B] mt-0.5">
                                 LotusCare tiếp nhận mọi góp ý và cam kết xử lý công tâm, bảo mật thông tin người phản ánh.
                             </p>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-6">
+                        <form onSubmit={handleSubmit} className="p-6 space-y-6">
                             {errorMsg && (
                                 <div
                                     role="alert"
-                                    className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                    className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[13.5px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                                 >
                                     <div className="flex items-start gap-2.5">
-                                        <AlertCircle size={18} className="text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+                                        <AlertCircle size={17} className="text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
                                         <span>{errorMsg}</span>
                                     </div>
                                     {needsLogin && (
                                         <Link
                                             href="/login"
-                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors"
                                         >
                                             <LogIn size={13} />
                                             <span>Đăng nhập</span>
@@ -356,7 +357,6 @@ function ComplaintFormContent() {
                                 </div>
                             )}
 
-                            {/* Reusable Order / Ticket Picker */}
                             <OrderPicker
                                 mode="complaint"
                                 selectedCode={relatedCode}
@@ -364,10 +364,10 @@ function ComplaintFormContent() {
                                 onSelectTicket={(t) => setRelatedCode(t.ticketCode)}
                             />
 
-                            {/* Section 1: Type */}
-                            <div className="space-y-3 pt-2 border-t border-[#F0F1F3]">
-                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                                    <AlertTriangle size={15} className="text-rose-600" aria-hidden="true" />
+                            {/* Section 1 */}
+                            <div className="space-y-3 pt-2 border-t border-slate-100">
+                                <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
+                                    <AlertTriangle size={15} className="text-[#2563EB]" aria-hidden="true" />
                                     <span>1. Nhóm sự cố khiếu nại</span>
                                 </h3>
 
@@ -382,26 +382,28 @@ function ComplaintFormContent() {
                                                 role="radio"
                                                 aria-checked={isSelected}
                                                 onClick={() => handleSelectType(ct.id, ct.defaultDept)}
-                                                className={`p-3.5 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 ${
+                                                className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
                                                     isSelected
-                                                        ? 'bg-rose-50/70 border-rose-600 ring-2 ring-rose-500/15'
-                                                        : 'bg-white border-[#EAECEF] hover:border-rose-300'
+                                                        ? 'bg-[#EEF4FE] border-[#2563EB] ring-1 ring-[#2563EB]/20'
+                                                        : 'bg-white border-slate-200/80 hover:border-blue-300'
                                                 }`}
                                             >
                                                 <div className="space-y-1.5">
                                                     <div className="flex items-center gap-2">
                                                         <div
                                                             className={`p-1.5 rounded-lg shrink-0 ${
-                                                                isSelected ? 'bg-rose-600 text-white' : 'bg-slate-100 text-[#5C606C]'
+                                                                isSelected ? 'bg-[#2563EB] text-white' : 'bg-[#F4F7FB] text-[#475569]'
                                                             }`}
                                                         >
-                                                            <Icon size={15} aria-hidden="true" />
+                                                            <Icon size={14} aria-hidden="true" />
                                                         </div>
-                                                        <span className="text-xs font-bold text-[#0F1115] leading-snug">{ct.label}</span>
+                                                        <span className="text-[13px] font-bold text-[#0B1B34] leading-snug">
+                                                            {ct.label}
+                                                        </span>
                                                     </div>
-                                                    <p className="text-[11px] text-[#5C606C] leading-relaxed">{ct.desc}</p>
+                                                    <p className="text-[12px] text-[#526077] leading-relaxed">{ct.desc}</p>
                                                 </div>
-                                                <span className={`text-[11px] font-semibold ${isSelected ? 'text-rose-700' : 'text-slate-500'}`}>
+                                                <span className={`text-[11.5px] font-semibold ${isSelected ? 'text-[#2563EB]' : 'text-[#64748B]'}`}>
                                                     {isSelected ? 'Đã chọn' : 'Chọn nhóm'}
                                                 </span>
                                             </button>
@@ -410,11 +412,11 @@ function ComplaintFormContent() {
                                 </div>
                             </div>
 
-                            {/* Section 2: Severity */}
-                            <div className="space-y-3 pt-5 border-t border-[#F0F1F3]">
-                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                                    <Clock size={15} className="text-rose-600" aria-hidden="true" />
-                                    <span>2. Mức độ nghiêm trọng & cam kết SLA</span>
+                            {/* Section 2 */}
+                            <div className="space-y-3 pt-5 border-t border-slate-100">
+                                <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
+                                    <Clock size={15} className="text-[#2563EB]" aria-hidden="true" />
+                                    <span>2. Mức độ nghiêm trọng &amp; thời gian xử lý</span>
                                 </h3>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Mức độ nghiêm trọng">
@@ -427,42 +429,42 @@ function ComplaintFormContent() {
                                                 role="radio"
                                                 aria-checked={isSelected}
                                                 onClick={() => setSeverity(sev.id)}
-                                                className={`p-3.5 rounded-xl border text-left transition-all duration-200 cursor-pointer space-y-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 ${
+                                                className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer space-y-2 ${
                                                     isSelected
-                                                        ? 'bg-rose-50/70 border-rose-600 ring-2 ring-rose-500/15'
-                                                        : 'bg-white border-[#EAECEF] hover:border-rose-300'
+                                                        ? 'bg-[#EEF4FE] border-[#2563EB] ring-1 ring-[#2563EB]/20'
+                                                        : 'bg-white border-slate-200/80 hover:border-blue-300'
                                                 }`}
                                             >
                                                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                                                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${sev.badge}`}>
+                                                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${sev.badge}`}>
                                                         {sev.label}
                                                     </span>
-                                                    <span className="text-[11px] font-mono font-semibold text-[#5C606C]">{sev.sla}</span>
+                                                    <span className="text-[11.5px] font-mono font-semibold text-[#475569]">{sev.sla}</span>
                                                 </div>
-                                                <p className="text-xs text-[#5C606C] leading-relaxed">{sev.desc}</p>
+                                                <p className="text-[12.5px] text-[#526077] leading-relaxed">{sev.desc}</p>
                                             </button>
                                         );
                                     })}
                                 </div>
                             </div>
 
-                            {/* Section 3: Department & Reference */}
-                            <div className="space-y-4 pt-5 border-t border-[#F0F1F3]">
-                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                                    <Building2 size={15} className="text-rose-600" aria-hidden="true" />
-                                    <span>3. Bộ phận tiếp nhận & mã tham chiếu</span>
+                            {/* Section 3 */}
+                            <div className="space-y-4 pt-5 border-t border-slate-100">
+                                <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
+                                    <Building2 size={15} className="text-[#2563EB]" aria-hidden="true" />
+                                    <span>3. Bộ phận tiếp nhận &amp; mã liên quan</span>
                                 </h3>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
-                                        <label htmlFor="complaint-dept" className="block text-xs font-semibold text-slate-700">
+                                        <label htmlFor="complaint-dept" className="block text-[13px] font-semibold text-[#334155]">
                                             Bộ phận chuyên trách <span className="text-rose-600">*</span>
                                         </label>
                                         <select
                                             id="complaint-dept"
                                             value={departmentCode}
                                             onChange={(e) => setDepartmentCode(e.target.value)}
-                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors cursor-pointer"
+                                            className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] text-[#0B1B34] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors cursor-pointer"
                                         >
                                             {DEPARTMENTS.map((d) => (
                                                 <option key={d.code} value={d.code}>
@@ -473,30 +475,30 @@ function ComplaintFormContent() {
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <label htmlFor="complaint-related" className="block text-xs font-semibold text-slate-700">
-                                            Mã đơn hàng hoặc mã vé (tùy chọn)
+                                        <label htmlFor="complaint-related" className="block text-[13px] font-semibold text-[#334155]">
+                                            Mã đơn hàng hoặc mã phiếu (tùy chọn)
                                         </label>
                                         <input
                                             id="complaint-related"
                                             type="text"
                                             value={relatedCode}
                                             onChange={(e) => setRelatedCode(e.target.value)}
-                                            placeholder="Ví dụ: DH-1001, TK-85D1932A"
-                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-mono font-semibold text-[#0F1115] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors"
+                                            placeholder="VD: DH-1001, TK-85D1932A"
+                                            className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] font-mono font-semibold text-[#0B1B34] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors"
                                         />
                                     </div>
                                 </div>
                             </div>
 
-                            {/* Section 4: Details */}
-                            <div className="space-y-4 pt-5 border-t border-[#F0F1F3]">
-                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                                    <FileText size={15} className="text-rose-600" aria-hidden="true" />
-                                    <span>4. Nội dung sự cố & thông tin liên hệ</span>
+                            {/* Section 4 */}
+                            <div className="space-y-4 pt-5 border-t border-slate-100">
+                                <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
+                                    <FileText size={15} className="text-[#2563EB]" aria-hidden="true" />
+                                    <span>4. Nội dung sự cố &amp; thông tin liên hệ</span>
                                 </h3>
 
                                 <div className="space-y-1.5">
-                                    <label htmlFor="complaint-description" className="block text-xs font-semibold text-slate-700">
+                                    <label htmlFor="complaint-description" className="block text-[13px] font-semibold text-[#334155]">
                                         Mô tả chi tiết sự cố <span className="text-rose-600">*</span>
                                     </label>
                                     <textarea
@@ -506,13 +508,13 @@ function ComplaintFormContent() {
                                         value={description}
                                         onChange={(e) => setDescription(e.target.value)}
                                         placeholder="Nêu rõ thời gian xảy ra, sự việc cụ thể và phương án bạn mong muốn LotusCare giải quyết..."
-                                        className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors resize-y"
+                                        className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] text-[#0B1B34] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors resize-y"
                                     />
                                 </div>
 
                                 <div className="space-y-4">
                                     <div className="space-y-1.5 sm:max-w-xs">
-                                        <label htmlFor="complaint-phone" className="block text-xs font-semibold text-slate-700">
+                                        <label htmlFor="complaint-phone" className="block text-[13px] font-semibold text-[#334155]">
                                             Số điện thoại phản hồi <span className="text-rose-600">*</span>
                                         </label>
                                         <input
@@ -521,48 +523,48 @@ function ComplaintFormContent() {
                                             required
                                             value={customerPhone}
                                             onChange={(e) => setCustomerPhone(e.target.value)}
-                                            placeholder="Ví dụ: 0912345678"
-                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-mono font-semibold text-[#0F1115] placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors"
+                                            placeholder="VD: 0912345678"
+                                            className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] font-mono font-semibold text-[#0B1B34] placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors"
                                         />
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <label htmlFor="complaint-evidence" className="block text-xs font-semibold text-slate-700">
+                                        <label htmlFor="complaint-evidence" className="block text-[13px] font-semibold text-[#334155]">
                                             Ảnh / PDF bằng chứng (tùy chọn)
                                         </label>
                                         <EvidenceUploadInput
                                             id="complaint-evidence"
                                             value={evidenceUrl}
                                             onChange={setEvidenceUrl}
-                                            accent="rose"
-                                            placeholder="Hoặc dán link ảnh chụp màn hình, hóa đơn..."
-                                            helperText="Tải trực tiếp ảnh (JPG, PNG, WEBP, GIF) hoặc PDF tối đa 5 MB để xác minh khiếu nại."
+                                            accent="violet"
+                                            placeholder="Hoặc dán đường dẫn ảnh chụp màn hình, hóa đơn..."
+                                            helperText="Hỗ trợ tải trực tiếp ảnh (JPG, PNG) hoặc tệp PDF tối đa 5 MB để xác minh nhanh hơn."
                                         />
                                     </div>
                                 </div>
                             </div>
 
                             {/* Submit */}
-                            <div className="pt-5 border-t border-[#F0F1F3] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <p className="text-xs text-[#5C606C] flex items-center gap-2">
-                                    <ShieldCheck size={16} className="text-rose-600 shrink-0" aria-hidden="true" />
+                            <div className="pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <p className="text-[12.5px] text-[#64748B] flex items-center gap-2">
+                                    <ShieldCheck size={16} className="text-[#10B981] shrink-0" aria-hidden="true" />
                                     <span>Thông tin khiếu nại được bảo mật với nhân viên bị phản ánh.</span>
                                 </p>
 
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+                                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[14px] transition-colors shadow-sm disabled:opacity-50 cursor-pointer shrink-0"
                                 >
                                     {loading ? (
                                         <>
-                                            <AlertTriangle size={16} className="animate-spin motion-reduce:animate-none" />
+                                            <AlertTriangle size={15} className="animate-spin motion-reduce:animate-none" />
                                             <span>Đang gửi khiếu nại...</span>
                                         </>
                                     ) : (
                                         <>
                                             <span>Gửi khiếu nại dịch vụ</span>
-                                            <ArrowRight size={16} />
+                                            <ArrowRight size={15} />
                                         </>
                                     )}
                                 </button>
@@ -570,66 +572,74 @@ function ComplaintFormContent() {
                         </form>
                     </div>
 
-                    {/* Sticky SLA Sidebar */}
-                    <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
-                        <div className="bg-white rounded-2xl border border-[#EAECEF] shadow-sm p-5 space-y-4">
-                            <h2 className="text-sm font-bold text-[#0F1115] flex items-center gap-2">
-                                <Scale size={16} className="text-rose-600" aria-hidden="true" />
-                                <span>Tóm tắt hồ sơ khiếu nại</span>
-                            </h2>
+                    {/* RIGHT SIDEBAR */}
+                    <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
+                        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)] p-6 space-y-4">
+                            <h2 className="text-[17px] font-bold text-[#0B1B34]">Tóm tắt hồ sơ</h2>
 
-                            <dl className="space-y-2.5 text-xs">
+                            <dl className="space-y-3 text-[13.5px]">
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-slate-500">Nhóm sự cố</dt>
-                                    <dd className="font-semibold text-[#0F1115]">{selectedTypeObj.label}</dd>
+                                    <dt className="text-[#64748B]">Nhóm sự cố</dt>
+                                    <dd className="font-bold text-[#0B1B34]">{selectedTypeObj.label}</dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-slate-500">Mức độ</dt>
+                                    <dt className="text-[#64748B]">Mức độ</dt>
                                     <dd>
-                                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${selectedSeverityObj.badge}`}>
+                                        <span className={`px-2 py-0.5 rounded-md text-[11.5px] font-semibold border ${selectedSeverityObj.badge}`}>
                                             {selectedSeverityObj.label}
                                         </span>
                                     </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-slate-500">Cam kết phản hồi</dt>
-                                    <dd className="font-mono font-bold text-rose-700">{selectedSeverityObj.sla}</dd>
+                                    <dt className="text-[#64748B]">Thời gian xử lý</dt>
+                                    <dd className="font-semibold text-[#2563EB]">{selectedSeverityObj.sla}</dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-slate-500">Bộ phận tiếp nhận</dt>
-                                    <dd className="font-semibold text-slate-800 text-right">{selectedDeptObj.name}</dd>
+                                    <dt className="text-[#64748B]">Bộ phận</dt>
+                                    <dd className="font-semibold text-[#0B1B34] text-right">{selectedDeptObj.name}</dd>
                                 </div>
-                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F0F1F3]">
-                                    <dt className="text-slate-500">Mã liên quan</dt>
-                                    <dd className="font-mono font-bold text-[#0F1115]">{relatedCode.trim().toUpperCase() || '—'}</dd>
+                                <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+                                    <dt className="text-[#64748B]">Mã liên quan</dt>
+                                    <dd className="font-mono font-bold text-[#0B1B34]">{relatedCode.trim().toUpperCase() || '—'}</dd>
                                 </div>
                             </dl>
                         </div>
 
-                        <div className="bg-white rounded-2xl border border-[#EAECEF] shadow-sm p-5 space-y-3">
-                            <h3 className="text-sm font-bold text-[#0F1115] flex items-center gap-2">
-                                <Info size={16} className="text-[#5B3DF5]" aria-hidden="true" />
-                                <span>Cam kết bảo vệ khách hàng</span>
-                            </h3>
-                            <ul className="space-y-2.5 text-xs text-[#5C606C] leading-relaxed">
+                        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)] p-6 space-y-3">
+                            <h3 className="text-[16px] font-bold text-[#0B1B34]">Cam kết bảo vệ khách hàng</h3>
+                            <ul className="space-y-2.5 text-[13px] text-[#526077] leading-relaxed">
                                 <li className="flex items-start gap-2">
-                                    <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
                                     <span>Xác minh độc lập bởi Trưởng bộ phận và Ban Pháp chế.</span>
                                 </li>
                                 <li className="flex items-start gap-2">
-                                    <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
                                     <span>Theo dõi tiến trình và hạn xử lý minh bạch trong Lịch sử khiếu nại.</span>
                                 </li>
                                 <li className="flex items-start gap-2">
-                                    <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
-                                    <span>Đường dây nóng khẩn cấp: <strong className="text-[#0F1115]">1900 6868</strong>.</span>
+                                    <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Đường dây nóng khẩn cấp: <strong className="text-[#0B1B34]">1900 6868</strong>.</span>
                                 </li>
                             </ul>
+                        </div>
+
+                        <div className="bg-[#E3ECFD] border border-[#D2E1FC] rounded-2xl p-6">
+                            <h3 className="text-[16.5px] font-bold text-[#0B1B34]">Cần phản hồi ngay?</h3>
+                            <p className="text-[13.5px] text-[#526077] leading-relaxed mt-1.5">
+                                Kết nối trực tiếp với chuyên viên qua Live Chat 24/7 hoặc gọi Hotline 1900 6868.
+                            </p>
+                            <div className="mt-4">
+                                <Link
+                                    href="/user/chat"
+                                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-[#2563EB] text-[13.5px] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-colors"
+                                >
+                                    Chat ngay
+                                </Link>
+                            </div>
                         </div>
                     </aside>
                 </div>
             )}
-            </div>
         </div>
     );
 }
@@ -638,8 +648,8 @@ export default function UserComplaintPage() {
     return (
         <Suspense
             fallback={
-                <div className="max-w-6xl mx-auto py-10">
-                    <div className="h-96 rounded-2xl bg-white border border-[#EAECEF] animate-pulse" />
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 text-center text-[14px] text-[#64748B]">
+                    Đang tải biểu mẫu khiếu nại...
                 </div>
             }
         >

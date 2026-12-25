@@ -4,28 +4,22 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-    Search,
     Package,
     RotateCcw,
     ShieldCheck,
     AlertTriangle,
-    MessageSquare,
-    FileText,
-    Clock,
-    Mail,
-    Phone,
-    Send,
-    CheckCircle2,
-    AlertCircle,
     ArrowRight,
     ChevronDown,
-    LogIn,
     Menu,
     X,
-    HelpCircle,
+    Plus,
+    Minus,
+    CheckCircle2,
+    BookOpen,
+    LogOut,
     type LucideIcon,
 } from 'lucide-react';
-import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
+import { API_BASE, clearAuthSession, getAuthHeaders, getAuthToken } from '@/utils/api';
 import { getStoredUser } from '@/components/user/types';
 import { LotusLogoMark } from '@/components/BrandLogo';
 
@@ -36,144 +30,300 @@ interface DropdownItem {
     icon: LucideIcon;
 }
 
-const NAV_DROPDOWNS: Record<'services' | 'solutions' | 'resources', { label: string; items: DropdownItem[] }> = {
-    services: {
-        label: 'Dịch vụ',
-        items: [
-            { href: '/user/orders', label: 'Đơn hàng & Lịch sử', desc: 'Tra cứu toàn bộ đơn mua và tiến trình', icon: Package },
-            { href: '/user/refund', label: 'Đổi trả & Hoàn tiền', desc: 'Hoàn tiền nhanh trong 24–48 giờ', icon: RotateCcw },
-            { href: '/user/warranty', label: 'Bảo hành thiết bị', desc: 'Kiểm tra serial và gửi bảo hành', icon: ShieldCheck },
-            { href: '/user/complaint', label: 'Khiếu nại dịch vụ', desc: 'Ưu tiên xử lý đúng cam kết SLA', icon: AlertTriangle },
-        ],
-    },
-    solutions: {
-        label: 'Hỗ trợ',
-        items: [
-            { href: '/user/chat', label: 'Live Chat 24/7', desc: 'Trò chuyện cùng AI và chuyên viên', icon: MessageSquare },
-            { href: '/user/new', label: 'Gửi phiếu yêu cầu', desc: 'Tạo ticket mới có mã theo dõi', icon: FileText },
-            { href: '/user/tickets', label: 'Theo dõi vé hỗ trợ', desc: 'Xem trạng thái xử lý theo thời gian thực', icon: Clock },
-        ],
-    },
-    resources: {
-        label: 'Tài nguyên',
-        items: [
-            { href: '/user/faq', label: 'Trung tâm trợ giúp', desc: 'Câu hỏi thường gặp và chính sách', icon: HelpCircle },
-            { href: '/user/feedback', label: 'Đánh giá dịch vụ', desc: 'Gửi phản hồi chất lượng hỗ trợ', icon: CheckCircle2 },
-            { href: '/staff/login', label: 'Cổng nhân viên', desc: 'Đăng nhập bàn làm việc CSKH nội bộ', icon: ShieldCheck },
-        ],
-    },
-};
-
-const CORE_SERVICES = [
+const SERVICE_MENU_ITEMS: DropdownItem[] = [
     {
         href: '/user/orders',
-        title: 'Đơn hàng & Vận chuyển',
-        desc: 'Theo dõi hành trình giao nhận, mã vận đơn và hóa đơn mua hàng.',
+        label: 'Đơn hàng & Lịch sử',
+        desc: 'Tra cứu toàn bộ đơn mua và lộ trình giao nhận',
         icon: Package,
-        iconBg: 'bg-blue-50 text-blue-600',
     },
     {
         href: '/user/refund',
-        title: 'Đổi trả & Hoàn tiền',
-        desc: 'Gửi yêu cầu hoàn tiền trực tiếp từ đơn hàng, xử lý trong 24–48h.',
+        label: 'Đổi trả & Hoàn tiền',
+        desc: 'Đổi trả trong 7 ngày, xử lý hoàn tiền minh bạch',
         icon: RotateCcw,
-        iconBg: 'bg-emerald-50 text-emerald-600',
     },
     {
         href: '/user/warranty',
-        title: 'Bảo hành chính hãng',
-        desc: 'Tra cứu hạn bảo hành theo số Serial và đặt lịch kiểm định.',
+        label: 'Bảo hành chính hãng',
+        desc: 'Kiểm tra hạn bảo hành theo số Serial và sửa chữa',
         icon: ShieldCheck,
-        iconBg: 'bg-sky-50 text-sky-600',
     },
     {
         href: '/user/complaint',
-        title: 'Khiếu nại & Phản ánh',
-        desc: 'Ghi nhận sự cố đơn hàng hoặc chất lượng phục vụ để xử lý ưu tiên.',
+        label: 'Khiếu nại dịch vụ',
+        desc: 'Tiếp nhận sự cố và ưu tiên xử lý nhanh chóng',
         icon: AlertTriangle,
-        iconBg: 'bg-orange-50 text-orange-600',
     },
 ];
 
-const QUICK_FAQS = [
+const HELP_CARDS = [
     {
-        q: 'Thời gian hoàn tiền về tài khoản mất bao lâu?',
-        a: 'Sau khi yêu cầu được phê duyệt, tiền sẽ được hoàn về phương thức thanh toán ban đầu trong vòng 24–48 giờ làm việc.',
+        badge: 'ĐƠN HÀNG',
+        title: 'Đơn hàng & Giao nhận',
+        desc: 'Theo dõi hành trình giao nhận, mã vận đơn và lịch sử mua hàng của bạn.',
+        cta: 'Tra cứu ngay',
+        href: '/user/orders',
     },
     {
-        q: 'Cách kiểm tra thời hạn bảo hành theo số Serial?',
-        a: 'Truy cập mục Bảo hành chính hãng, chọn thiết bị từ đơn hàng của bạn hoặc nhập số Serial (SN-...) để xem chi tiết.',
+        badge: 'HOÀN TIỀN',
+        title: 'Đổi trả & Hoàn tiền',
+        desc: 'Gửi yêu cầu đổi trả trong 7 ngày và theo dõi tiến độ hoàn tiền minh bạch.',
+        cta: 'Yêu cầu ngay',
+        href: '/user/refund',
     },
     {
-        q: 'Làm sao theo dõi tiến độ phiếu hỗ trợ đã gửi?',
-        a: 'Nhập mã phiếu (TK-...) vào thanh tra cứu ở đầu trang hoặc mở mục Theo dõi vé hỗ trợ để xem phản hồi mới nhất.',
+        badge: 'BẢO HÀNH',
+        title: 'Bảo hành chính hãng',
+        desc: 'Kiểm tra hạn bảo hành 12–24 tháng theo số Serial và đặt lịch sửa chữa.',
+        cta: 'Kiểm tra ngay',
+        href: '/user/warranty',
+    },
+    {
+        badge: 'KHIẾU NẠI',
+        title: 'Khiếu nại & Phản ánh',
+        desc: 'Ghi nhận sự cố đơn hàng hoặc chất lượng phục vụ để được ưu tiên xử lý sớm.',
+        cta: 'Gửi phản ánh',
+        href: '/user/complaint',
     },
 ];
 
-const TOPIC_OPTIONS = [
-    { value: 'GENERAL', label: 'Câu hỏi sản phẩm & dịch vụ' },
-    { value: 'ORDER_STATUS', label: 'Tra cứu trạng thái đơn hàng' },
-    { value: 'REFUND', label: 'Đổi trả & Hoàn tiền' },
-    { value: 'WARRANTY', label: 'Bảo hành & Sửa chữa' },
-    { value: 'COMPLAINT', label: 'Khiếu nại & Phản ánh' },
+const STATS_ITEMS = [
+    { value: '24/7', label: 'Trò chuyện & tiếp nhận yêu cầu' },
+    { value: '≤ 15 phút', label: 'Phản hồi sự cố khẩn cấp' },
+    { value: '7 ngày', label: 'Đổi trả & hoàn tiền minh bạch' },
+    { value: '12–24 tháng', label: 'Bảo hành chính hãng theo mã máy' },
+];
+
+const PLATFORM_FEATURES = [
+    {
+        step: '01',
+        title: 'Trò chuyện & hỗ trợ đa kênh 24/7',
+        desc: 'Trò chuyện trực tuyến 24/7 cùng Trợ lý AI tra cứu đơn hàng, bảo hành tức thì hoặc kết nối chuyên viên qua Web và Tổng đài 1900 6868.',
+        href: '/user/chat',
+    },
+    {
+        step: '02',
+        title: 'Chuyển đúng chuyên viên phụ trách',
+        desc: 'Mọi yêu cầu hoàn tiền, bảo hành kỹ thuật, giao vận hay khiếu nại đều được tự động chuyển đúng chuyên viên phụ trách.',
+        href: '/user/new',
+    },
+    {
+        step: '03',
+        title: 'Theo dõi tiến độ & thời gian xử lý',
+        desc: 'Cấp mã phiếu rõ ràng cho từng yêu cầu, cập nhật thông báo tự động và ghi nhận đánh giá hài lòng theo thời gian thực.',
+        href: '/user/tickets',
+    },
+];
+
+type FaqCategory = 'ALL' | 'ORDER' | 'REFUND' | 'WARRANTY' | 'TICKET';
+
+interface FaqItem {
+    id: string;
+    category: Exclude<FaqCategory, 'ALL'>;
+    question: string;
+    answer: string;
+}
+
+const FAQ_TABS: { key: FaqCategory; label: string }[] = [
+    { key: 'ALL', label: 'Tất cả' },
+    { key: 'ORDER', label: 'Đơn hàng' },
+    { key: 'REFUND', label: 'Hoàn tiền' },
+    { key: 'WARRANTY', label: 'Bảo hành' },
+    { key: 'TICKET', label: 'Phiếu & Tài khoản' },
+];
+
+const FAQ_ITEMS: FaqItem[] = [
+    {
+        id: 'track-ticket',
+        category: 'TICKET',
+        question: 'Làm sao để theo dõi phiếu hỗ trợ?',
+        answer: 'Vào mục "Phiếu của tôi" và nhập mã phiếu (VD: TK-...) để xem trạng thái xử lý, bộ phận phụ trách và phản hồi mới nhất theo thời gian thực.',
+    },
+    {
+        id: 'sla-time',
+        category: 'TICKET',
+        question: 'Bao lâu thì yêu cầu của tôi được phản hồi?',
+        answer: 'LotusCare cam kết thời gian phản hồi rõ ràng: sự cố khẩn cấp phản hồi trong 15 phút, yêu cầu ưu tiên cao (như hoàn tiền) trong 1 giờ, và yêu cầu thông thường trong vòng 24 giờ.',
+    },
+    {
+        id: 'late-order',
+        category: 'ORDER',
+        question: 'Đơn hàng giao chậm hoặc gặp sự cố, tôi cần làm gì?',
+        answer: 'Bạn hãy kiểm tra mã vận đơn trong mục "Đơn hàng & Lịch sử" hoặc nhắn mã đơn (VD: DH-2103) vào Live Chat 24/7 để bộ phận giao vận kiểm tra lộ trình và hỗ trợ kịp thời.',
+    },
+    {
+        id: 'refund-time',
+        category: 'REFUND',
+        question: 'Khi nào tôi nhận được tiền hoàn sau khi yêu cầu đổi trả?',
+        answer: 'Khách hàng được đổi trả hoặc hoàn tiền 100% trong vòng 7 ngày nếu sản phẩm lỗi từ nhà sản xuất. Sau khi phê duyệt, tiền sẽ về tài khoản trong 24–48 giờ (tối đa 3–5 ngày làm việc tùy ngân hàng).',
+    },
+    {
+        id: 'warranty-serial',
+        category: 'WARRANTY',
+        question: 'Cách kiểm tra thời hạn bảo hành của thiết bị?',
+        answer: 'Truy cập mục "Bảo hành chính hãng", chọn trực tiếp thiết bị từ đơn hàng của bạn hoặc nhập số Serial / mã máy (VD: SN-...) để xem thời hạn bảo hành 12–24 tháng và gửi phiếu sửa chữa.',
+    },
+    {
+        id: 'complaint-guide',
+        category: 'TICKET',
+        question: 'Tôi muốn gửi khiếu nại về dịch vụ hoặc sản phẩm thì làm thế nào?',
+        answer: 'Bạn có thể tạo phản ánh tại mục "Khiếu nại dịch vụ" và đính kèm mã đơn hàng hoặc mã phiếu liên quan. Yêu cầu sẽ được chuyển thẳng tới bộ phận phụ trách và Ban Quản lý.',
+    },
+];
+
+interface PolicyItem {
+    id: string;
+    title: string;
+    summary: string;
+    details: string[];
+    actionLabel: string;
+    actionHref: string;
+}
+
+const POLICY_ITEMS: PolicyItem[] = [
+    {
+        id: 'refund-policy',
+        title: 'Chính sách đổi trả & hoàn tiền',
+        summary: 'Đổi trả hoặc hoàn tiền 100% trong 7 ngày nếu sản phẩm lỗi từ nhà sản xuất.',
+        details: [
+            'Áp dụng đổi mới hoặc hoàn tiền 100% trong vòng 7 ngày kể từ ngày nhận hàng đối với sản phẩm lỗi kỹ thuật từ nhà sản xuất.',
+            'Hạn mức phê duyệt minh bạch: đơn ≤ 500.000đ duyệt tự động khi hợp lệ; từ > 500.000đ đến 5.000.000đ duyệt bởi Trưởng nhóm Chăm sóc khách hàng; trên 5.000.000đ duyệt bởi Quản lý.',
+            'Thời gian tiền hoàn về phương thức thanh toán ban đầu từ 24–48 giờ (tối đa 3–5 ngày làm việc tùy ngân hàng).',
+        ],
+        actionLabel: 'Gửi yêu cầu đổi trả',
+        actionHref: '/user/refund',
+    },
+    {
+        id: 'warranty-policy',
+        title: 'Chính sách bảo hành chính hãng',
+        summary: 'Bảo hành tiêu chuẩn 12–24 tháng theo số Serial, hỗ trợ 100% phí vận chuyển hai chiều.',
+        details: [
+            'Thời hạn bảo hành tiêu chuẩn từ 12 đến 24 tháng theo từng thiết bị và số Serial (SN-...).',
+            'Hỗ trợ 3 hình thức tiếp nhận linh hoạt: gửi qua bưu điện, mang trực tiếp tới trạm LotusCare hoặc kỹ thuật viên hỗ trợ tận nơi.',
+            'Cửa hàng hỗ trợ 100% phí vận chuyển hai chiều đối với sản phẩm đủ điều kiện bảo hành.',
+            'Từ chối bảo hành với thiết bị có dấu hiệu rơi vỡ, ngấm nước hoặc rách tem bảo hành.',
+        ],
+        actionLabel: 'Đăng ký bảo hành',
+        actionHref: '/user/warranty',
+    },
+    {
+        id: 'sla-policy',
+        title: 'Cam kết thời gian xử lý',
+        summary: 'Phản hồi nhanh từ 15 phút đến 1 giờ, giải quyết đúng hẹn theo mức độ ưu tiên.',
+        details: [
+            'Mức Khẩn cấp: Phản hồi trong 15 phút, giải quyết trong 4 giờ (riêng khiếu nại khẩn cấp trong 2 giờ).',
+            'Mức Ưu tiên cao: Phản hồi trong 1 giờ, giải quyết trong 24 giờ (riêng yêu cầu hoàn tiền trong 12 giờ).',
+            'Mức Thông thường: Phản hồi trong 24 giờ, giải quyết trong 72 giờ.',
+            'Mức Thấp: Phản hồi trong 48 giờ, giải quyết trong 120 giờ.',
+        ],
+        actionLabel: 'Theo dõi phiếu hỗ trợ',
+        actionHref: '/user/tickets',
+    },
+    {
+        id: 'privacy-complaint-policy',
+        title: 'Chính sách bảo mật & khiếu nại',
+        summary: 'Bảo vệ dữ liệu đơn hàng của bạn và đảm bảo quy trình tiếp nhận khiếu nại công khai.',
+        details: [
+            'Thông tin cá nhân, lịch sử đơn hàng và bằng chứng đính kèm chỉ được sử dụng cho mục đích xác minh và xử lý yêu cầu hỗ trợ.',
+            'Phản ánh chất lượng dịch vụ hoặc sự cố nhân sự được kiểm soát bảo mật chặt chẽ và chuyển trực tiếp tới Ban Quản lý.',
+            'Khách hàng có thể bật/tắt thông báo tự động và gửi đánh giá mức độ hài lòng sau mỗi lần xử lý.',
+        ],
+        actionLabel: 'Gửi khiếu nại dịch vụ',
+        actionHref: '/user/complaint',
+    },
 ];
 
 export default function LandingHomePage() {
     const router = useRouter();
     const [user, setUser] = useState<any>(null);
-    const [openDropdown, setOpenDropdown] = useState<null | 'services' | 'solutions' | 'resources'>(null);
+    const [unreadCount, setUnreadCount] = useState(0);
+    const [servicesOpen, setServicesOpen] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const navRef = useRef<HTMLDivElement>(null);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
-    // Form state (mapped to real POST /api/portal/tickets)
-    const [name, setName] = useState('');
-    const [email, setEmail] = useState('');
-    const [orderCode, setOrderCode] = useState('');
-    const [topic, setTopic] = useState('GENERAL');
-    const [message, setMessage] = useState('');
-    const [submitting, setSubmitting] = useState(false);
-    const [errorMsg, setErrorMsg] = useState<string | null>(null);
-    const [needsLogin, setNeedsLogin] = useState(false);
-    const [createdTicket, setCreatedTicket] = useState<{ ticketCode: string; subject: string } | null>(null);
+    // FAQ & Policy interactive state
+    const [faqSearch, setFaqSearch] = useState('');
+    const [activeCategory, setActiveCategory] = useState<FaqCategory>('ALL');
+    const [openFaqId, setOpenFaqId] = useState<string | null>(FAQ_ITEMS[0].id);
+    const [selectedPolicy, setSelectedPolicy] = useState<PolicyItem | null>(null);
 
     useEffect(() => {
         const stored = getStoredUser();
         if (stored) {
             setUser(stored);
-            setName((prev) => prev || stored.fullName || stored.name || '');
-            setEmail((prev) => prev || stored.email || '');
+            const token = getAuthToken();
+            if (token) {
+                const params = new URLSearchParams();
+                const customerId = stored.customerId || stored.id;
+                if (customerId) params.set('customerId', String(customerId));
+                if (stored.email) params.set('email', stored.email);
+                fetch(`${API_BASE}/api/portal/notifications?${params.toString()}`, { headers: getAuthHeaders() })
+                    .then((res) => (res.ok ? res.json() : []))
+                    .then((data) => {
+                        if (Array.isArray(data)) {
+                            setUnreadCount(data.filter((n: any) => !n.isRead).length);
+                        }
+                    })
+                    .catch(() => {});
+            }
         }
     }, []);
+
+    const handleLogout = () => {
+        if (confirm('Bạn có muốn đăng xuất khỏi Cổng Dịch Vụ Khách Hàng?')) {
+            clearAuthSession();
+            setUser(null);
+            setUnreadCount(0);
+            router.push('/login');
+        }
+    };
 
     useEffect(() => {
         const onClickOutside = (e: MouseEvent) => {
             if (navRef.current && !navRef.current.contains(e.target as Node)) {
-                setOpenDropdown(null);
+                setServicesOpen(false);
             }
         };
-        const onKey = (e: KeyboardEvent) => {
+        const onKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
-                setOpenDropdown(null);
+                setServicesOpen(false);
                 setMobileMenuOpen(false);
+                setSelectedPolicy(null);
             }
         };
         document.addEventListener('mousedown', onClickOutside);
-        document.addEventListener('keydown', onKey);
+        document.addEventListener('keydown', onKeyDown);
         return () => {
             document.removeEventListener('mousedown', onClickOutside);
-            document.removeEventListener('keydown', onKey);
+            document.removeEventListener('keydown', onKeyDown);
         };
     }, []);
 
-    const handleQuickLookup = (e: React.FormEvent) => {
+    const normalizedQuery = faqSearch.trim().toLowerCase();
+
+    const filteredFaqs = FAQ_ITEMS.filter((item) => {
+        const matchCat = activeCategory === 'ALL' || item.category === activeCategory;
+        const matchQuery =
+            !normalizedQuery ||
+            item.question.toLowerCase().includes(normalizedQuery) ||
+            item.answer.toLowerCase().includes(normalizedQuery);
+        return matchCat && matchQuery;
+    });
+
+    const filteredPolicies = POLICY_ITEMS.filter((policy) => {
+        if (!normalizedQuery) return true;
+        return (
+            policy.title.toLowerCase().includes(normalizedQuery) ||
+            policy.summary.toLowerCase().includes(normalizedQuery) ||
+            policy.details.some((d) => d.toLowerCase().includes(normalizedQuery))
+        );
+    });
+
+    const handleFaqSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        const q = searchQuery.trim();
-        if (!q) {
-            router.push('/user/tickets');
-            return;
-        }
+        const q = faqSearch.trim();
+        if (!q) return;
         if (/^DH-/i.test(q)) {
             router.push(`/user/orders?q=${encodeURIComponent(q.toUpperCase())}`);
             return;
@@ -182,167 +332,70 @@ export default function LandingHomePage() {
             router.push(`/user/tickets?q=${encodeURIComponent(q.toUpperCase())}`);
             return;
         }
-        router.push(`/user/faq?q=${encodeURIComponent(q)}`);
-    };
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setErrorMsg(null);
-        setNeedsLogin(false);
-
-        if (!name.trim() || !email.trim() || !message.trim()) {
-            setErrorMsg('Vui lòng điền đầy đủ Họ tên, Email và Nội dung.');
-            return;
-        }
-
-        const token = getAuthToken();
-        if (!token) {
-            setNeedsLogin(true);
-            setErrorMsg('Vui lòng đăng nhập để hệ thống tạo phiếu hỗ trợ và theo dõi tiến trình phản hồi.');
-            return;
-        }
-
-        setSubmitting(true);
-        const topicLabel = TOPIC_OPTIONS.find((t) => t.value === topic)?.label || 'Hỗ trợ khách hàng';
-        const cleanOrder = orderCode.trim().toUpperCase();
-        const subject = cleanOrder ? `[${cleanOrder}] ${topicLabel}` : topicLabel;
-        const content = cleanOrder
-            ? `${message.trim()}\n\nMã đơn hàng liên kết: ${cleanOrder}`
-            : message.trim();
-
-        try {
-            const res = await fetch(`${API_BASE}/api/portal/tickets`, {
-                method: 'POST',
-                headers: getAuthHeaders(true),
-                body: JSON.stringify({
-                    customerName: name.trim(),
-                    customerEmail: email.trim(),
-                    subject,
-                    content,
-                }),
-            });
-
-            if (res.status === 401) {
-                setNeedsLogin(true);
-                setErrorMsg('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để gửi yêu cầu.');
-                return;
-            }
-
-            if (!res.ok) {
-                const err = await res.json().catch(() => null);
-                throw new Error(err?.message || err?.error || `Máy chủ phản hồi mã lỗi ${res.status}`);
-            }
-
-            const data = await res.json();
-            setCreatedTicket({
-                ticketCode: data.ticketCode || `TK-${Date.now().toString().slice(-6)}`,
-                subject: data.subject || subject,
-            });
-            setMessage('');
-            setOrderCode('');
-        } catch (err: any) {
-            setErrorMsg(err?.message || 'Không thể kết nối máy chủ. Vui lòng thử lại sau giây lát.');
-        } finally {
-            setSubmitting(false);
+        const resultsEl = document.getElementById('faq-results');
+        if (resultsEl) {
+            resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
     };
 
     return (
-        <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] font-sans antialiased">
-            {/* STICKY HEADER */}
-            <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-                    <Link href="/" className="inline-flex items-center gap-3 shrink-0 group">
-                        <LotusLogoMark className="w-10 h-10 group-hover:brightness-110 transition-all" iconClassName="w-[26px] h-[26px]" />
+        <div className="min-h-screen bg-white text-[#0B1B34] font-sans antialiased">
+            {/* STICKY HEADER — CLEAN WHITE STYLE WITH ORIGINAL LOTUSCARE LOGO */}
+            <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
+                    {/* Original LotusCare Logo */}
+                    <Link
+                        href="/"
+                        className="inline-flex items-center gap-3 shrink-0 group focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 rounded-lg"
+                    >
+                        <LotusLogoMark
+                            className="w-10 h-10 group-hover:brightness-110 transition-all"
+                            iconClassName="w-[26px] h-[26px]"
+                        />
                         <span className="text-[20px] font-extrabold tracking-tight leading-none text-slate-900">
                             Lotus<span className="text-blue-600">Care</span>
                         </span>
                     </Link>
 
-                    <nav ref={navRef} aria-label="Điều hướng chính" className="hidden md:flex items-center gap-1">
-                        {(['services', 'solutions'] as const).map((key) => {
-                            const dd = NAV_DROPDOWNS[key];
-                            const isOpen = openDropdown === key;
-                            return (
-                                <div key={key} className="relative">
-                                    <button
-                                        type="button"
-                                        aria-expanded={isOpen}
-                                        onClick={() => setOpenDropdown(isOpen ? null : key)}
-                                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-bold transition-colors cursor-pointer ${
-                                            isOpen
-                                                ? 'bg-blue-50 text-blue-600'
-                                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                                        }`}
-                                    >
-                                        <span>{dd.label}</span>
-                                        <ChevronDown size={13} className={`transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
-                                    </button>
-                                    {isOpen && (
-                                        <div className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-2 z-50">
-                                            {dd.items.map((item) => {
-                                                const Icon = item.icon;
-                                                return (
-                                                    <Link
-                                                        key={item.href}
-                                                        href={item.href}
-                                                        onClick={() => setOpenDropdown(null)}
-                                                        className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-slate-50 transition-colors"
-                                                    >
-                                                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
-                                                            <Icon size={15} />
-                                                        </div>
-                                                        <div className="min-w-0">
-                                                            <div className="text-[13px] font-semibold text-slate-900">{item.label}</div>
-                                                            <div className="text-[11.5px] text-slate-500 leading-snug">{item.desc}</div>
-                                                        </div>
-                                                    </Link>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
-
-                        <Link
-                            href="/user/tickets"
-                            className="px-3 py-1.5 rounded-lg text-[13.5px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                        >
-                            Tra cứu
-                        </Link>
-
+                    {/* Center Clean Navigation */}
+                    <nav ref={navRef} aria-label="Điều hướng chính" className="hidden lg:flex items-center gap-7">
                         <div className="relative">
                             <button
                                 type="button"
-                                aria-expanded={openDropdown === 'resources'}
-                                onClick={() => setOpenDropdown(openDropdown === 'resources' ? null : 'resources')}
-                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-bold transition-colors cursor-pointer ${
-                                    openDropdown === 'resources'
-                                        ? 'bg-blue-50 text-blue-600'
-                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                                aria-expanded={servicesOpen}
+                                onClick={() => setServicesOpen((prev) => !prev)}
+                                className={`inline-flex items-center gap-1 text-[14.5px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                                    servicesOpen ? 'text-[#2563EB]' : 'text-[#475569] hover:text-[#0B1B34]'
                                 }`}
                             >
-                                <span>{NAV_DROPDOWNS.resources.label}</span>
-                                <ChevronDown size={13} className={`transition-transform duration-150 ${openDropdown === 'resources' ? 'rotate-180' : ''}`} />
+                                <span>Dịch vụ</span>
+                                <ChevronDown
+                                    size={14}
+                                    className={`transition-transform duration-150 ${servicesOpen ? 'rotate-180' : ''}`}
+                                />
                             </button>
-                            {openDropdown === 'resources' && (
-                                <div className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-2 z-50">
-                                    {NAV_DROPDOWNS.resources.items.map((item) => {
+
+                            {servicesOpen && (
+                                <div className="absolute left-0 top-full mt-3 w-80 rounded-2xl bg-white border border-slate-200/90 shadow-xl p-2 z-50">
+                                    {SERVICE_MENU_ITEMS.map((item) => {
                                         const Icon = item.icon;
                                         return (
                                             <Link
                                                 key={item.href}
                                                 href={item.href}
-                                                onClick={() => setOpenDropdown(null)}
-                                                className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-slate-50 transition-colors"
+                                                onClick={() => setServicesOpen(false)}
+                                                className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#F4F7FB] transition-colors"
                                             >
-                                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+                                                <div className="w-8 h-8 rounded-lg bg-[#E6EFFF] text-[#2563EB] flex items-center justify-center shrink-0 mt-0.5">
                                                     <Icon size={15} />
                                                 </div>
                                                 <div className="min-w-0">
-                                                    <div className="text-[13px] font-semibold text-slate-900">{item.label}</div>
-                                                    <div className="text-[11.5px] text-slate-500 leading-snug">{item.desc}</div>
+                                                    <div className="text-[13.5px] font-semibold text-[#0B1B34]">
+                                                        {item.label}
+                                                    </div>
+                                                    <div className="text-[12px] text-[#64748B] leading-snug mt-0.5">
+                                                        {item.desc}
+                                                    </div>
                                                 </div>
                                             </Link>
                                         );
@@ -350,55 +403,99 @@ export default function LandingHomePage() {
                                 </div>
                             )}
                         </div>
+
+                        <Link
+                            href="/user/tickets"
+                            className="text-[14.5px] font-medium text-[#475569] hover:text-[#0B1B34] transition-colors whitespace-nowrap"
+                        >
+                            Phiếu của tôi
+                        </Link>
+                        <a
+                            href="#faq-chinh-sach"
+                            className="text-[14.5px] font-medium text-[#475569] hover:text-[#0B1B34] transition-colors whitespace-nowrap"
+                        >
+                            Trung tâm trợ giúp
+                        </a>
+                        <Link
+                            href="/user/notifications"
+                            className="text-[14.5px] font-medium text-[#475569] hover:text-[#0B1B34] transition-colors whitespace-nowrap"
+                        >
+                            {unreadCount > 0 ? `Thông báo (${unreadCount})` : 'Thông báo'}
+                        </Link>
+                        <Link
+                            href="/user/feedback"
+                            className="text-[14.5px] font-medium text-[#475569] hover:text-[#0B1B34] transition-colors whitespace-nowrap"
+                        >
+                            Đánh giá
+                        </Link>
                     </nav>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    {/* Right Actions */}
+                    <div className="flex items-center gap-3 shrink-0">
                         {user ? (
-                            <Link
-                                href="/user/orders"
-                                className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-slate-800 transition-colors"
-                            >
-                                {user.fullName || user.name || 'Tài khoản'}
-                            </Link>
+                            <div className="hidden sm:flex items-center gap-1.5">
+                                <Link
+                                    href="/user/orders"
+                                    className="inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#0B1B34] transition-colors max-w-[160px] truncate"
+                                    title="Xem đơn hàng & lịch sử"
+                                >
+                                    {user.fullName || user.name || user.email?.split('@')[0] || 'Tài khoản'}
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={handleLogout}
+                                    title="Đăng xuất"
+                                    aria-label="Đăng xuất"
+                                    className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                >
+                                    <LogOut size={16} />
+                                </button>
+                            </div>
                         ) : (
                             <Link
                                 href="/login"
-                                className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-slate-800 transition-colors"
+                                className="hidden sm:inline-flex items-center px-3 py-2 rounded-lg text-[14px] font-semibold text-[#475569] hover:text-[#0B1B34] transition-colors"
                             >
                                 Đăng nhập
                             </Link>
                         )}
                         <Link
                             href="/user/chat"
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold transition-colors shadow-sm whitespace-nowrap"
+                            className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold transition-colors shadow-sm whitespace-nowrap"
                         >
-                            <MessageSquare size={14} />
-                            <span>Chat 24/7</span>
+                            Live Chat 24/7
                         </Link>
                         <button
                             type="button"
                             onClick={() => setMobileMenuOpen((v) => !v)}
                             aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu'}
-                            className="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
                         >
                             {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
                         </button>
                     </div>
                 </div>
 
+                {/* Mobile Drawer */}
                 {mobileMenuOpen && (
-                    <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
+                    <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
                         {[
                             { href: '/user/orders', label: 'Đơn hàng & Lịch sử' },
                             { href: '/user/refund', label: 'Đổi trả & Hoàn tiền' },
                             { href: '/user/warranty', label: 'Bảo hành chính hãng' },
                             { href: '/user/complaint', label: 'Khiếu nại dịch vụ' },
-                            { href: '/user/tickets', label: 'Theo dõi vé hỗ trợ' },
+                            { href: '/user/tickets', label: 'Phiếu của tôi' },
+                            { href: '/user/new', label: 'Gửi phiếu hỗ trợ' },
+                            {
+                                href: '/user/notifications',
+                                label: unreadCount > 0 ? `Thông báo (${unreadCount})` : 'Thông báo',
+                            },
                             { href: '/user/faq', label: 'Trung tâm trợ giúp' },
-                            { href: '/login', label: user ? 'Tài khoản của tôi' : 'Đăng nhập' },
+                            { href: '/user/feedback', label: 'Đánh giá dịch vụ' },
+                            { href: user ? '/user/orders' : '/login', label: user ? 'Tài khoản của tôi' : 'Đăng nhập' },
                         ].map((item) => (
                             <Link
-                                key={item.href}
+                                key={item.href + item.label}
                                 href={item.href}
                                 onClick={() => setMobileMenuOpen(false)}
                                 className="block px-3 py-2 rounded-lg text-[14px] font-medium text-slate-700 hover:bg-slate-100"
@@ -410,441 +507,436 @@ export default function LandingHomePage() {
                 )}
             </header>
 
-            {/* HERO SECTION WITH REAL PHOTOGRAPHY */}
-            <section className="bg-white">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-                        {/* Left Copy + Lookup */}
-                        <div className="lg:col-span-7 space-y-6">
-                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-[12.5px] font-semibold">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                                <span>Hỗ trợ khách hàng trực tuyến 24/7</span>
-                            </div>
+            <main>
+                {/* SECTION 1: HERO (SOFT ICE-BLUE BACKGROUND + FLOATING CHAT PREVIEW) */}
+                <section className="bg-[#F3F7FE]">
+                    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-24">
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+                            {/* Left Copy */}
+                            <div className="lg:col-span-7 space-y-6">
+                                <p className="text-[11.5px] font-bold tracking-[0.09em] uppercase text-[#2563EB]">
+                                    LOTUSCARE · TRUNG TÂM CHĂM SÓC KHÁCH HÀNG
+                                </p>
 
-                            <h1 className="text-[32px] sm:text-[44px] font-bold text-slate-900 tracking-tight leading-[1.15]">
-                                Tra cứu nhanh &amp; giải quyết mọi yêu cầu hậu mãi.
-                            </h1>
+                                <h1 className="text-[36px] sm:text-[46px] lg:text-[50px] font-extrabold text-[#0B1B34] tracking-[-0.028em] leading-[1.13]">
+                                    Hỗ trợ khách hàng nhanh chóng trên mọi kênh
+                                </h1>
 
-                            <p className="text-[16px] text-slate-600 leading-relaxed max-w-xl">
-                                Kiểm tra tiến độ đơn hàng, đăng ký bảo hành theo số Serial, yêu cầu hoàn tiền hoặc kết nối trực tiếp với chuyên viên LotusCare chỉ trong một nơi.
-                            </p>
+                                <p className="text-[15.5px] sm:text-[16.5px] text-[#526077] leading-[1.68] max-w-[530px]">
+                                    Hợp nhất tra cứu đơn hàng, đổi trả hoàn tiền, bảo hành theo số Serial và trò chuyện trực tiếp cùng Trợ lý AI &amp; chuyên viên LotusCare trên một nền tảng duy nhất.
+                                </p>
 
-                            {/* Quick Lookup Form */}
-                            <form onSubmit={handleQuickLookup} className="flex flex-col sm:flex-row gap-2.5 max-w-xl">
-                                <div className="relative flex-1">
-                                    <Search
-                                        size={18}
-                                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                                    />
-                                    <input
-                                        type="text"
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                        placeholder="Nhập mã đơn (DH-...), mã phiếu (TK-...) hoặc câu hỏi..."
-                                        className="w-full h-12 pl-10 pr-4 rounded-xl border border-slate-300 bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
-                                    />
-                                </div>
-                                <button
-                                    type="submit"
-                                    className="h-12 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[14px] font-semibold transition-colors cursor-pointer shrink-0 shadow-sm"
-                                >
-                                    Tra cứu ngay
-                                </button>
-                            </form>
-
-                            {/* Quick Action Links */}
-                            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                                <Link
-                                    href="/user/orders"
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-[13px] font-semibold text-slate-800 transition-colors"
-                                >
-                                    <Package size={14} className="text-blue-600" />
-                                    <span>Đơn hàng của tôi</span>
-                                </Link>
-                                <Link
-                                    href="/user/warranty"
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-[13px] font-semibold text-slate-800 transition-colors"
-                                >
-                                    <ShieldCheck size={14} className="text-sky-600" />
-                                    <span>Gửi bảo hành</span>
-                                </Link>
-                                <Link
-                                    href="/user/refund"
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-[13px] font-semibold text-slate-800 transition-colors"
-                                >
-                                    <RotateCcw size={14} className="text-emerald-600" />
-                                    <span>Yêu cầu hoàn tiền</span>
-                                </Link>
-                            </div>
-                        </div>
-
-                        {/* Right Real Image Showcase */}
-                        <div className="lg:col-span-5">
-                            <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-lg bg-slate-100">
-                                <img
-                                    src="/images/support-hero.jpg"
-                                    alt="Đội ngũ chăm sóc khách hàng LotusCare"
-                                    className="w-full h-[300px] sm:h-[360px] object-cover"
-                                />
-                                <div className="absolute inset-x-3 bottom-3 rounded-xl bg-white/95 backdrop-blur border border-slate-200/90 p-3.5 shadow-md flex items-center justify-between gap-3">
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <img
-                                            src="/images/agent.jpg"
-                                            alt="Chuyên viên CSKH"
-                                            className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
-                                        />
-                                        <div className="min-w-0">
-                                            <div className="text-[13px] font-bold text-slate-900 truncate">
-                                                Chuyên viên đang trực tuyến
-                                            </div>
-                                            <div className="text-[12px] text-slate-600 truncate">
-                                                Phản hồi trung bình dưới 5 phút
-                                            </div>
-                                        </div>
-                                    </div>
+                                <div className="flex flex-wrap items-center gap-3.5 pt-2">
                                     <Link
                                         href="/user/chat"
-                                        className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-semibold shrink-0 transition-colors"
+                                        className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14.5px] font-semibold transition-colors shadow-sm"
                                     >
-                                        Nhắn ngay
+                                        Bắt đầu ngay
+                                    </Link>
+                                    <Link
+                                        href="/user/orders"
+                                        className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-white hover:bg-slate-50 text-[#0B1B34] border border-slate-200/90 text-[14.5px] font-semibold transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                                    >
+                                        Tra cứu đơn hàng
                                     </Link>
                                 </div>
                             </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
 
-            {/* DEDICATED FULL-WIDTH SERVICES SECTION WITH SIDE STAFF */}
-            <section className="relative bg-white overflow-hidden">
-                {/* Left outer margin staff */}
-                <div className="hidden xl:block pointer-events-none select-none absolute left-0 2xl:left-4 bottom-0 z-0">
-                    <img
-                        src="/images/agent-left.png"
-                        alt="Nhân viên tư vấn LotusCare"
-                        className="w-[155px] 2xl:w-[215px] h-auto object-contain object-bottom"
-                    />
-                </div>
-                {/* Right outer margin staff */}
-                <div className="hidden xl:block pointer-events-none select-none absolute right-0 2xl:right-4 bottom-0 z-0">
-                    <img
-                        src="/images/agent-right.png"
-                        alt="Chuyên viên hỗ trợ LotusCare"
-                        className="w-[155px] 2xl:w-[215px] h-auto object-contain object-bottom"
-                    />
-                </div>
-
-                <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
-                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
-                        <div>
-                            <h2 className="text-[22px] sm:text-[26px] font-bold text-slate-900 tracking-tight">
-                                Dịch vụ hỗ trợ sau bán hàng
-                            </h2>
-                            <p className="text-[14px] text-slate-600 mt-1">
-                                Chọn đúng danh mục để yêu cầu của bạn được chuyển thẳng tới bộ phận phụ trách.
-                            </p>
-                        </div>
-                        <Link
-                            href="/user/tickets"
-                            className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-blue-600 hover:text-blue-800"
-                        >
-                            <FileText size={15} />
-                            <span>Xem tất cả phiếu của tôi</span>
-                            <ArrowRight size={14} />
-                        </Link>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        {CORE_SERVICES.map((item) => {
-                            const Icon = item.icon;
-                            return (
+                            {/* Right Floating Live Chat Mockup Card */}
+                            <div className="lg:col-span-5">
                                 <Link
-                                    key={item.href}
-                                    href={item.href}
-                                    className="group bg-white rounded-2xl border border-slate-200 p-5 hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between gap-5"
+                                    href="/user/chat"
+                                    aria-label="Mở cửa sổ trò chuyện trực tuyến LotusCare"
+                                    className="block bg-white rounded-[20px] p-6 sm:p-7 shadow-[0_24px_60px_-18px_rgba(11,27,52,0.14)] border border-slate-200/60 hover:border-blue-200 transition-colors cursor-pointer"
                                 >
-                                    <div className="space-y-3.5">
-                                        <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${item.iconBg}`}>
-                                            <Icon size={20} />
+                                    <div className="flex items-center gap-2 mb-5">
+                                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+                                        <span className="text-[14.5px] font-bold text-[#0B1B34]">
+                                            Trò chuyện trực tuyến
+                                        </span>
+                                    </div>
+
+                                    <div className="space-y-3.5 text-[13.5px] leading-relaxed">
+                                        <div className="bg-[#F1F5F9] text-[#1E293B] rounded-2xl rounded-tl-md px-4 py-3 max-w-[84%]">
+                                            Chào bạn, mình cần kiểm tra đơn hàng.
                                         </div>
-                                        <div>
-                                            <h3 className="text-[15.5px] font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
-                                                {item.title}
-                                            </h3>
-                                            <p className="text-[13px] text-slate-600 leading-relaxed mt-1.5">
-                                                {item.desc}
-                                            </p>
+
+                                        <div className="ml-auto bg-[#2563EB] text-white rounded-2xl rounded-tr-md px-4 py-3 max-w-[84%]">
+                                            Chào bạn! LotusCare hỗ trợ ngay. Bạn cho mình xin mã đơn hàng nhé?
+                                        </div>
+
+                                        <div className="bg-[#F1F5F9] text-[#1E293B] rounded-2xl rounded-tl-md px-4 py-3 max-w-[80%]">
+                                            Mã đơn của mình là #DH-2103.
+                                        </div>
+
+                                        <div className="ml-auto bg-[#2563EB] text-white rounded-2xl rounded-tr-md px-4 py-3 max-w-[86%]">
+                                            Đơn hàng #DH-2103 đang được giao, dự kiến đến hôm nay.
                                         </div>
                                     </div>
-                                    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600">
-                                        <span>Thực hiện</span>
-                                        <ArrowRight size={13.5} className="transition-transform group-hover:translate-x-0.5" />
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                {/* SECTION 2: "CHÚNG TÔI CÓ THỂ GIÚP GÌ CHO BẠN?" (4 CARDS) */}
+                <section id="dich-vu" className="bg-white py-20 lg:py-24">
+                    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div className="text-center max-w-2xl mx-auto">
+                            <h2 className="text-[28px] sm:text-[34px] font-extrabold text-[#0B1B34] tracking-[-0.02em]">
+                                Chúng tôi có thể giúp gì cho bạn?
+                            </h2>
+                            <p className="text-[15px] text-[#64748B] mt-2.5">
+                                Chọn dịch vụ hậu mãi phù hợp nhất với nhu cầu của bạn
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 mt-12">
+                            {HELP_CARDS.map((card) => (
+                                <Link
+                                    key={card.href}
+                                    href={card.href}
+                                    className="group bg-[#F6F9FD] hover:bg-[#EEF4FE] border border-slate-200/70 hover:border-blue-200 rounded-2xl p-7 flex flex-col justify-between transition-colors duration-200 cursor-pointer"
+                                >
+                                    <div>
+                                        <span className="inline-block px-3 py-1 rounded-md bg-[#E4EEFF] text-[#2563EB] text-[11px] font-bold tracking-[0.06em] uppercase">
+                                            {card.badge}
+                                        </span>
+                                        <h3 className="text-[16.5px] font-bold text-[#0B1B34] mt-4 group-hover:text-[#2563EB] transition-colors">
+                                            {card.title}
+                                        </h3>
+                                        <p className="text-[13.5px] text-[#64748B] leading-relaxed mt-2">
+                                            {card.desc}
+                                        </p>
+                                    </div>
+
+                                    <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#2563EB] mt-6">
+                                        <span>{card.cta}</span>
+                                        <ArrowRight
+                                            size={14}
+                                            className="transition-transform duration-200 group-hover:translate-x-0.5"
+                                        />
                                     </span>
                                 </Link>
-                            );
-                        })}
+                            ))}
+                        </div>
                     </div>
-                </div>
-            </section>
+                </section>
 
-            {/* MAIN CONTENT */}
-            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-14">
-                {/* FORM + CONTACT & FAQ */}
-                <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                    {/* Left: Ticket Form */}
-                    <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
-                        <div className="mb-6">
-                            <h2 className="text-[20px] sm:text-[22px] font-bold text-slate-900">
-                                Gửi yêu cầu hỗ trợ trực tiếp
+                {/* SECTION 3: DARK NAVY STATS BAR */}
+                <section className="bg-[#0B1C34] py-14 sm:py-16">
+                    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10 text-center">
+                            {STATS_ITEMS.map((stat) => (
+                                <div key={stat.label}>
+                                    <div className="text-[30px] sm:text-[38px] font-extrabold text-white tracking-[-0.02em] leading-tight">
+                                        {stat.value}
+                                    </div>
+                                    <div className="text-[13.5px] text-slate-300 mt-1.5">
+                                        {stat.label}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+
+                {/* SECTION 4: UNIFIED PLATFORM CAPABILITIES (3 NUMBERED CARDS) */}
+                <section className="bg-[#F4F7FB] py-20 lg:py-24">
+                    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div className="text-center max-w-3xl mx-auto">
+                            <h2 className="text-[28px] sm:text-[34px] font-extrabold text-[#0B1B34] tracking-[-0.02em]">
+                                Một nền tảng cho toàn bộ chăm sóc khách hàng
                             </h2>
-                            <p className="text-[13.5px] text-slate-600 mt-1">
-                                Điền thông tin bên dưới để hệ thống cấp mã theo dõi và phân công chuyên viên xử lý.
+                            <p className="text-[15px] text-[#64748B] mt-2.5">
+                                Kết nối đa kênh, tự động chuyển đúng chuyên viên và theo dõi tiến trình hỗ trợ rõ ràng
                             </p>
                         </div>
 
-                        {createdTicket ? (
-                            <div className="py-10 text-center space-y-4">
-                                <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
-                                    <CheckCircle2 size={24} />
-                                </div>
-                                <div className="space-y-1">
-                                    <h3 className="text-[18px] font-bold text-slate-900">
-                                        Đã tiếp nhận yêu cầu
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
+                            {PLATFORM_FEATURES.map((item) => (
+                                <Link
+                                    key={item.step}
+                                    href={item.href}
+                                    className="group bg-white rounded-2xl p-7 border border-slate-200/75 hover:border-blue-200 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] transition-colors duration-200 cursor-pointer"
+                                >
+                                    <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#E6EFFF] text-[#2563EB] text-[12px] font-bold">
+                                        {item.step}
+                                    </span>
+                                    <h3 className="text-[17px] font-bold text-[#0B1B34] mt-4 group-hover:text-[#2563EB] transition-colors">
+                                        {item.title}
                                     </h3>
-                                    <p className="text-[14px] text-slate-600">
-                                        Mã phiếu hỗ trợ của bạn là{' '}
-                                        <strong className="font-mono text-slate-900">{createdTicket.ticketCode}</strong>
+                                    <p className="text-[13.5px] text-[#64748B] leading-relaxed mt-2">
+                                        {item.desc}
                                     </p>
-                                </div>
-                                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                                    <Link
-                                        href={`/user/tickets?q=${encodeURIComponent(createdTicket.ticketCode)}`}
-                                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[13.5px] font-semibold transition-colors"
-                                    >
-                                        <span>Theo dõi tiến trình</span>
-                                        <ArrowRight size={14} />
-                                    </Link>
+                                </Link>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+
+                {/* SECTION 5: CÂU HỎI THƯỜNG GẶP & CHÍNH SÁCH (AT THE END OF HOMEPAGE BEFORE FOOTER) */}
+                <section id="faq-chinh-sach" className="scroll-mt-[72px]">
+                    {/* Dark Navy Search Header */}
+                    <div className="bg-[#0B1C34] py-14 sm:py-16 px-4">
+                        <div className="max-w-3xl mx-auto text-center">
+                            <h2 className="text-[28px] sm:text-[36px] font-extrabold text-white tracking-[-0.02em]">
+                                Câu hỏi thường gặp &amp; Chính sách
+                            </h2>
+                            <p className="text-[14.5px] text-slate-300 mt-2.5">
+                                Tìm câu trả lời nhanh trước khi gửi phiếu hỗ trợ
+                            </p>
+
+                            <form
+                                onSubmit={handleFaqSearchSubmit}
+                                className="max-w-[600px] mx-auto mt-7 bg-white rounded-xl p-1.5 pl-4 sm:pl-5 flex items-center gap-2 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.45)]"
+                            >
+                                <input
+                                    type="text"
+                                    value={faqSearch}
+                                    onChange={(e) => setFaqSearch(e.target.value)}
+                                    aria-label="Tìm kiếm câu hỏi thường gặp và chính sách"
+                                    placeholder="Nhập từ khóa: đơn hàng, hoàn tiền, bảo hành, tài khoản..."
+                                    className="flex-1 min-w-0 bg-transparent text-[14px] text-[#0B1B34] placeholder:text-slate-400 focus:outline-none py-2"
+                                />
+                                {faqSearch && (
                                     <button
                                         type="button"
-                                        onClick={() => setCreatedTicket(null)}
-                                        className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-slate-700 cursor-pointer"
+                                        onClick={() => setFaqSearch('')}
+                                        aria-label="Xóa từ khóa"
+                                        className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer"
                                     >
-                                        Gửi yêu cầu khác
+                                        <X size={16} />
                                     </button>
-                                </div>
-                            </div>
-                        ) : (
-                            <form onSubmit={handleSubmit} className="space-y-4">
-                                {errorMsg && (
-                                    <div
-                                        role="alert"
-                                        className="px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[13px] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                                    >
-                                        <span className="inline-flex items-start gap-2">
-                                            <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                                            <span>{errorMsg}</span>
-                                        </span>
-                                        {needsLogin && (
-                                            <Link
-                                                href="/login"
-                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-800 font-semibold text-[12px] shrink-0 hover:bg-rose-100"
-                                            >
-                                                <LogIn size={13} /> Đăng nhập
-                                            </Link>
-                                        )}
-                                    </div>
                                 )}
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label htmlFor="home-name" className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
-                                            Họ và tên
-                                        </label>
-                                        <input
-                                            id="home-name"
-                                            type="text"
-                                            required
-                                            value={name}
-                                            onChange={(e) => setName(e.target.value)}
-                                            placeholder="Nguyễn Văn A"
-                                            className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label htmlFor="home-email" className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
-                                            Email liên hệ
-                                        </label>
-                                        <input
-                                            id="home-email"
-                                            type="email"
-                                            required
-                                            value={email}
-                                            onChange={(e) => setEmail(e.target.value)}
-                                            placeholder="ban@example.com"
-                                            className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label htmlFor="home-order" className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
-                                            Mã đơn hàng <span className="font-normal text-slate-400">(tùy chọn)</span>
-                                        </label>
-                                        <input
-                                            id="home-order"
-                                            type="text"
-                                            value={orderCode}
-                                            onChange={(e) => setOrderCode(e.target.value)}
-                                            placeholder="VD: DH-1026"
-                                            className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label htmlFor="home-topic" className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
-                                            Chủ đề hỗ trợ
-                                        </label>
-                                        <select
-                                            id="home-topic"
-                                            value={topic}
-                                            onChange={(e) => setTopic(e.target.value)}
-                                            className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-[13.5px] text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 cursor-pointer"
-                                        >
-                                            {TOPIC_OPTIONS.map((t) => (
-                                                <option key={t.value} value={t.value}>
-                                                    {t.label}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label htmlFor="home-message" className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
-                                        Nội dung chi tiết
-                                    </label>
-                                    <textarea
-                                        id="home-message"
-                                        rows={4}
-                                        required
-                                        value={message}
-                                        onChange={(e) => setMessage(e.target.value)}
-                                        placeholder="Mô tả ngắn gọn vấn đề bạn cần hỗ trợ..."
-                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 resize-y"
-                                    />
-                                </div>
-
-                                <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <p className="text-[12px] text-slate-500">
-                                        Thông tin được bảo mật và chỉ dùng để xử lý yêu cầu của bạn.
-                                    </p>
-                                    <button
-                                        type="submit"
-                                        disabled={submitting}
-                                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[13.5px] font-semibold transition-colors disabled:opacity-60 cursor-pointer shrink-0 shadow-sm"
-                                    >
-                                        <Send size={14} />
-                                        <span>{submitting ? 'Đang gửi...' : 'Gửi yêu cầu'}</span>
-                                    </button>
-                                </div>
+                                <button
+                                    type="submit"
+                                    className="px-5 sm:px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold transition-colors shrink-0 cursor-pointer"
+                                >
+                                    Tìm kiếm
+                                </button>
                             </form>
-                        )}
+                        </div>
                     </div>
 
-                    {/* Right: Direct Channels + FAQ */}
-                    <div className="lg:col-span-5 space-y-6">
-                        {/* Contact Card */}
-                        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                            <h3 className="text-[16px] font-bold text-slate-900">
-                                Kênh liên hệ trực tiếp
-                            </h3>
-                            <div className="space-y-3.5 text-[13.5px]">
-                                <a href="tel:19006868" className="flex items-start gap-3 group">
-                                    <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors">
-                                        <Phone size={16} />
+                    {/* 2-Column FAQ & Policies Body */}
+                    <div id="faq-results" className="bg-[#F4F7FB] py-14 sm:py-16">
+                        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+                                {/* Left Column: FAQ Accordion */}
+                                <div className="lg:col-span-7">
+                                    <h3 className="text-[22px] font-extrabold text-[#0B1B34] tracking-[-0.015em]">
+                                        Câu hỏi thường gặp
+                                    </h3>
+
+                                    {/* Filter Tabs */}
+                                    <div className="flex flex-wrap items-center gap-2 mt-4 mb-5">
+                                        {FAQ_TABS.map((tab) => {
+                                            const active = activeCategory === tab.key;
+                                            return (
+                                                <button
+                                                    key={tab.key}
+                                                    type="button"
+                                                    onClick={() => setActiveCategory(tab.key)}
+                                                    className={`px-4 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
+                                                        active
+                                                            ? 'bg-[#2563EB] text-white shadow-xs'
+                                                            : 'bg-white text-[#475569] hover:text-[#0B1B34] border border-slate-200/80 hover:border-slate-300'
+                                                    }`}
+                                                >
+                                                    {tab.label}
+                                                </button>
+                                            );
+                                        })}
                                     </div>
-                                    <div>
-                                        <div className="font-semibold text-slate-900 group-hover:text-blue-600">
-                                            Hotline 1900 6868
+
+                                    {/* Accordion List */}
+                                    {filteredFaqs.length === 0 ? (
+                                        <div className="bg-white rounded-xl border border-slate-200/80 p-8 text-center space-y-3">
+                                            <p className="text-[14.5px] font-semibold text-[#0B1B34]">
+                                                Không tìm thấy câu hỏi phù hợp với &ldquo;{faqSearch}&rdquo;
+                                            </p>
+                                            <p className="text-[13px] text-[#64748B]">
+                                                Thử từ khóa khác hoặc mở Trung tâm trợ giúp để xem đầy đủ tài liệu.
+                                            </p>
+                                            <div className="flex items-center justify-center gap-3 pt-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setFaqSearch('');
+                                                        setActiveCategory('ALL');
+                                                    }}
+                                                    className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#0B1B34] cursor-pointer"
+                                                >
+                                                    Xem tất cả câu hỏi
+                                                </button>
+                                                <Link
+                                                    href="/user/faq"
+                                                    className="px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold"
+                                                >
+                                                    Mở Trung tâm trợ giúp
+                                                </Link>
+                                            </div>
                                         </div>
-                                        <div className="text-[12.5px] text-slate-500">
-                                            08:00 – 22:00 hàng ngày (kể cả cuối tuần)
+                                    ) : (
+                                        <div className="space-y-3">
+                                            {filteredFaqs.map((item) => {
+                                                const isOpen = openFaqId === item.id;
+                                                return (
+                                                    <div
+                                                        key={item.id}
+                                                        className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] hover:border-slate-300/90 transition-colors"
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            aria-expanded={isOpen}
+                                                            onClick={() => setOpenFaqId(isOpen ? null : item.id)}
+                                                            className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left cursor-pointer"
+                                                        >
+                                                            <span className="text-[14.5px] font-bold text-[#0B1B34]">
+                                                                {item.question}
+                                                            </span>
+                                                            <span className="text-[#2563EB] shrink-0">
+                                                                {isOpen ? <Minus size={17} /> : <Plus size={17} />}
+                                                            </span>
+                                                        </button>
+
+                                                        {isOpen && (
+                                                            <div className="px-5 sm:px-6 pb-5 pt-0 text-[13.5px] text-[#526077] leading-relaxed">
+                                                                {item.answer}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
                                         </div>
-                                    </div>
-                                </a>
-                                <a href="mailto:support@lotuscare.vn" className="flex items-start gap-3 group">
-                                    <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors">
-                                        <Mail size={16} />
-                                    </div>
-                                    <div>
-                                        <div className="font-semibold text-slate-900 group-hover:text-blue-600">
-                                            support@lotuscare.vn
-                                        </div>
-                                        <div className="text-[12.5px] text-slate-500">
-                                            Hỗ trợ Tiếng Việt &amp; English qua Email
-                                        </div>
-                                    </div>
-                                </a>
-                                <div className="flex items-start gap-3">
-                                    <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                                        <Clock size={16} />
-                                    </div>
-                                    <div>
-                                        <div className="font-semibold text-slate-900">
-                                            Live Chat AI 24/7
-                                        </div>
-                                        <div className="text-[12.5px] text-slate-500">
-                                            Tra cứu đơn hàng &amp; giải đáp chính sách tức thì
-                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Right Column: Policies */}
+                                <div className="lg:col-span-5">
+                                    <h3 className="text-[22px] font-extrabold text-[#0B1B34] tracking-[-0.015em]">
+                                        Chính sách
+                                    </h3>
+
+                                    <div className="space-y-3.5 mt-4">
+                                        {(filteredPolicies.length > 0 ? filteredPolicies : POLICY_ITEMS).map((policy) => (
+                                            <div
+                                                key={policy.id}
+                                                className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)] hover:border-blue-200 transition-colors"
+                                            >
+                                                <h4 className="text-[15px] font-bold text-[#0B1B34]">
+                                                    {policy.title}
+                                                </h4>
+                                                <p className="text-[13.5px] text-[#526077] leading-relaxed mt-1.5">
+                                                    {policy.summary}
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSelectedPolicy(policy)}
+                                                    className="mt-3 inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors cursor-pointer"
+                                                >
+                                                    <span>Xem chi tiết</span>
+                                                    <ArrowRight size={14} />
+                                                </button>
+                                            </div>
+                                        ))}
                                     </div>
                                 </div>
                             </div>
                         </div>
+                    </div>
 
-                        {/* Quick FAQ */}
-                        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-                            <div className="flex items-center justify-between gap-2 mb-3">
-                                <h3 className="text-[16px] font-bold text-slate-900">
-                                    Câu hỏi thường gặp
-                                </h3>
-                                <Link href="/user/faq" className="text-[12.5px] font-semibold text-blue-600 hover:underline">
-                                    Xem thêm
+                    {/* Soft Blue Bottom Strip — Exact Image 2 Callout */}
+                    <div className="bg-[#E3ECFD] py-12 px-4 text-center">
+                        <div className="max-w-xl mx-auto">
+                            <h3 className="text-[20px] sm:text-[22px] font-extrabold text-[#0B1B34] tracking-[-0.015em]">
+                                Chưa tìm thấy câu trả lời?
+                            </h3>
+                            <div className="mt-4">
+                                <Link
+                                    href="/user/new"
+                                    className="inline-flex items-center justify-center px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold shadow-sm transition-colors"
+                                >
+                                    Gửi phiếu hỗ trợ
                                 </Link>
-                            </div>
-                            <div className="divide-y divide-slate-200">
-                                {QUICK_FAQS.map((item, idx) => {
-                                    const isOpen = openFaqIdx === idx;
-                                    return (
-                                        <div key={item.q} className="py-3 first:pt-1 last:pb-0">
-                                            <button
-                                                type="button"
-                                                onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
-                                                className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
-                                            >
-                                                <span className="text-[13.5px] font-semibold text-slate-900">
-                                                    {item.q}
-                                                </span>
-                                                <ChevronDown
-                                                    size={15}
-                                                    className={`text-slate-400 shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
-                                                />
-                                            </button>
-                                            {isOpen && (
-                                                <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">
-                                                    {item.a}
-                                                </p>
-                                            )}
-                                        </div>
-                                    );
-                                })}
                             </div>
                         </div>
                     </div>
                 </section>
             </main>
 
-            {/* SOLID SLATE FOOTER */}
-            <footer className="bg-slate-900 text-slate-300 mt-10">
+            {/* POLICY DETAIL MODAL */}
+            {selectedPolicy && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="policy-modal-title"
+                    onClick={() => setSelectedPolicy(null)}
+                    className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden animate-scale-in"
+                    >
+                        <div className="px-6 py-5 bg-[#0B1C34] text-white flex items-start justify-between gap-4">
+                            <div>
+                                <div className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-blue-300 uppercase tracking-wider">
+                                    <BookOpen size={13} />
+                                    <span>Chính sách LotusCare</span>
+                                </div>
+                                <h3 id="policy-modal-title" className="text-[18px] font-bold mt-1">
+                                    {selectedPolicy.title}
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedPolicy(null)}
+                                aria-label="Đóng cửa sổ chính sách"
+                                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                            >
+                                <X size={17} />
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-4">
+                            <p className="text-[14px] text-[#526077] leading-relaxed">
+                                {selectedPolicy.summary}
+                            </p>
+
+                            <ul className="space-y-2.5">
+                                {selectedPolicy.details.map((line) => (
+                                    <li key={line} className="flex items-start gap-2.5 text-[13.5px] text-[#0B1B34] leading-relaxed">
+                                        <CheckCircle2 size={16} className="text-[#2563EB] shrink-0 mt-0.5" />
+                                        <span>{line}</span>
+                                    </li>
+                                ))}
+                            </ul>
+
+                            <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                                <Link
+                                    href="/user/faq"
+                                    onClick={() => setSelectedPolicy(null)}
+                                    className="text-[13.5px] font-semibold text-[#475569] hover:text-[#0B1B34] transition-colors"
+                                >
+                                    Xem toàn bộ Trung tâm trợ giúp
+                                </Link>
+                                <Link
+                                    href={selectedPolicy.actionHref}
+                                    onClick={() => setSelectedPolicy(null)}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13.5px] font-semibold transition-colors"
+                                >
+                                    <span>{selectedPolicy.actionLabel}</span>
+                                    <ArrowRight size={14} />
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* SOLID SLATE FOOTER — EXACTLY PRESERVING IMAGE 3 INFO & LINKS */}
+            <footer className="bg-slate-900 text-slate-300">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-8 text-[13px]">
                     <div className="col-span-2 sm:col-span-4 lg:col-span-1 space-y-2.5">
                         <div className="inline-flex items-center gap-2.5 text-white font-extrabold text-[18px]">
@@ -861,39 +953,99 @@ export default function LandingHomePage() {
                     <div className="space-y-2.5">
                         <h3 className="font-semibold text-white">Dịch vụ</h3>
                         <ul className="space-y-2 text-slate-400">
-                            <li><Link href="/user/orders" className="hover:text-white transition-colors">Đơn hàng &amp; Lịch sử</Link></li>
-                            <li><Link href="/user/refund" className="hover:text-white transition-colors">Đổi trả &amp; Hoàn tiền</Link></li>
-                            <li><Link href="/user/warranty" className="hover:text-white transition-colors">Bảo hành chính hãng</Link></li>
-                            <li><Link href="/user/complaint" className="hover:text-white transition-colors">Khiếu nại dịch vụ</Link></li>
+                            <li>
+                                <Link href="/user/orders" className="hover:text-white transition-colors">
+                                    Đơn hàng &amp; Lịch sử
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/refund" className="hover:text-white transition-colors">
+                                    Đổi trả &amp; Hoàn tiền
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/warranty" className="hover:text-white transition-colors">
+                                    Bảo hành chính hãng
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/complaint" className="hover:text-white transition-colors">
+                                    Khiếu nại dịch vụ
+                                </Link>
+                            </li>
                         </ul>
                     </div>
 
                     <div className="space-y-2.5">
                         <h3 className="font-semibold text-white">Hỗ trợ</h3>
                         <ul className="space-y-2 text-slate-400">
-                            <li><Link href="/user/chat" className="hover:text-white transition-colors">Live Chat 24/7</Link></li>
-                            <li><Link href="/user/new" className="hover:text-white transition-colors">Gửi phiếu yêu cầu</Link></li>
-                            <li><Link href="/user/tickets" className="hover:text-white transition-colors">Theo dõi vé hỗ trợ</Link></li>
-                            <li><Link href="/user/notifications" className="hover:text-white transition-colors">Thông báo của tôi</Link></li>
+                            <li>
+                                <Link href="/user/chat" className="hover:text-white transition-colors">
+                                    Live Chat 24/7
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/new" className="hover:text-white transition-colors">
+                                    Gửi phiếu yêu cầu
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/tickets" className="hover:text-white transition-colors">
+                                    Theo dõi vé hỗ trợ
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/notifications" className="hover:text-white transition-colors">
+                                    Thông báo của tôi
+                                </Link>
+                            </li>
                         </ul>
                     </div>
 
                     <div className="space-y-2.5">
                         <h3 className="font-semibold text-white">Tài khoản</h3>
                         <ul className="space-y-2 text-slate-400">
-                            <li><Link href="/login" className="hover:text-white transition-colors">Đăng nhập</Link></li>
-                            <li><Link href="/register" className="hover:text-white transition-colors">Đăng ký tài khoản</Link></li>
-                            <li><Link href="/user/faq" className="hover:text-white transition-colors">Trung tâm trợ giúp</Link></li>
-                            <li><Link href="/user/feedback" className="hover:text-white transition-colors">Đánh giá dịch vụ</Link></li>
+                            <li>
+                                <Link href="/login" className="hover:text-white transition-colors">
+                                    Đăng nhập
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/register" className="hover:text-white transition-colors">
+                                    Đăng ký tài khoản
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/faq" className="hover:text-white transition-colors">
+                                    Trung tâm trợ giúp
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/feedback" className="hover:text-white transition-colors">
+                                    Đánh giá dịch vụ
+                                </Link>
+                            </li>
                         </ul>
                     </div>
 
                     <div className="space-y-2.5">
                         <h3 className="font-semibold text-white">Nội bộ</h3>
                         <ul className="space-y-2 text-slate-400">
-                            <li><Link href="/staff/login" className="hover:text-white transition-colors">Cổng nhân viên</Link></li>
-                            <li><Link href="/staff/dashboard" className="hover:text-white transition-colors">Bàn làm việc CSKH</Link></li>
-                            <li><Link href="/admin" className="hover:text-white transition-colors">Quản trị hệ thống</Link></li>
+                            <li>
+                                <Link href="/staff/login" className="hover:text-white transition-colors">
+                                    Cổng nhân viên
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/staff/dashboard" className="hover:text-white transition-colors">
+                                    Bàn làm việc CSKH
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/admin" className="hover:text-white transition-colors">
+                                    Quản trị hệ thống
+                                </Link>
+                            </li>
                         </ul>
                     </div>
                 </div>

@@ -8,24 +8,16 @@ import { LotusLogoMark } from '@/components/BrandLogo';
 import { API_BASE, clearAuthSession, getAuthHeaders, getAuthToken } from '@/utils/api';
 import {
     Package,
-    Shield,
+    ShieldCheck,
     RotateCcw,
     AlertTriangle,
-    MessageSquare,
     LogOut,
     Menu,
     X,
-    Bell,
     ChevronDown,
-    FileText,
     Clock,
-    HelpCircle,
-    CheckCircle2,
-    ShieldCheck,
     type LucideIcon,
 } from 'lucide-react';
-
-const BRAND_MARK = <LotusLogoMark className="w-10 h-10 group-hover:brightness-110 transition-all" iconClassName="w-[26px] h-[26px]" />;
 
 interface DropdownItem {
     href: string;
@@ -34,40 +26,39 @@ interface DropdownItem {
     icon: LucideIcon;
 }
 
-const NAV_DROPDOWNS: Record<'services' | 'solutions' | 'resources', { label: string; items: DropdownItem[] }> = {
-    services: {
-        label: 'Dịch vụ',
-        items: [
-            { href: '/user/orders', label: 'Đơn hàng & Lịch sử', desc: 'Tra cứu toàn bộ đơn mua và tiến trình', icon: Package },
-            { href: '/user/refund', label: 'Đổi trả & Hoàn tiền', desc: 'Hoàn tiền nhanh trong 24–48 giờ', icon: RotateCcw },
-            { href: '/user/warranty', label: 'Bảo hành thiết bị', desc: 'Kiểm tra serial và gửi bảo hành', icon: Shield },
-            { href: '/user/complaint', label: 'Khiếu nại dịch vụ', desc: 'Ưu tiên xử lý đúng cam kết SLA', icon: AlertTriangle },
-        ],
+const SERVICE_MENU_ITEMS: DropdownItem[] = [
+    {
+        href: '/user/orders',
+        label: 'Đơn hàng & Lịch sử',
+        desc: 'Tra cứu toàn bộ đơn mua và lộ trình giao nhận',
+        icon: Package,
     },
-    solutions: {
-        label: 'Hỗ trợ',
-        items: [
-            { href: '/user/chat', label: 'Live Chat 24/7', desc: 'Trò chuyện cùng AI và chuyên viên', icon: MessageSquare },
-            { href: '/user/new', label: 'Gửi phiếu yêu cầu', desc: 'Tạo ticket mới có mã theo dõi', icon: FileText },
-            { href: '/user/tickets', label: 'Theo dõi vé hỗ trợ', desc: 'Xem trạng thái xử lý theo thời gian thực', icon: Clock },
-        ],
+    {
+        href: '/user/refund',
+        label: 'Đổi trả & Hoàn tiền',
+        desc: 'Đổi trả trong 7 ngày, xử lý hoàn tiền minh bạch',
+        icon: RotateCcw,
     },
-    resources: {
-        label: 'Tài nguyên',
-        items: [
-            { href: '/user/faq', label: 'Trung tâm trợ giúp', desc: 'Câu hỏi thường gặp và chính sách', icon: HelpCircle },
-            { href: '/user/feedback', label: 'Đánh giá dịch vụ', desc: 'Gửi phản hồi chất lượng hỗ trợ', icon: CheckCircle2 },
-            { href: '/staff/login', label: 'Cổng nhân viên', desc: 'Đăng nhập bàn làm việc CSKH nội bộ', icon: ShieldCheck },
-        ],
+    {
+        href: '/user/warranty',
+        label: 'Bảo hành chính hãng',
+        desc: 'Kiểm tra hạn bảo hành theo số Serial và sửa chữa',
+        icon: ShieldCheck,
     },
-};
+    {
+        href: '/user/complaint',
+        label: 'Khiếu nại dịch vụ',
+        desc: 'Tiếp nhận sự cố và ưu tiên xử lý nhanh chóng',
+        icon: AlertTriangle,
+    },
+];
 
 export default function UserPortalLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const router = useRouter();
     const [user, setUser] = useState<any>(null);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-    const [openDropdown, setOpenDropdown] = useState<null | 'services' | 'solutions' | 'resources'>(null);
+    const [servicesOpen, setServicesOpen] = useState(false);
     const [unreadCount, setUnreadCount] = useState<number>(0);
     const navRef = useRef<HTMLDivElement>(null);
 
@@ -105,14 +96,25 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
     }, [pathname]);
 
     useEffect(() => {
+        const onNotificationsUpdated = (e: Event) => {
+            const custom = e as CustomEvent<{ unreadCount?: number }>;
+            if (typeof custom.detail?.unreadCount === 'number') {
+                setUnreadCount(custom.detail.unreadCount);
+            }
+        };
+        window.addEventListener('lotuscare:notifications-updated', onNotificationsUpdated);
+        return () => window.removeEventListener('lotuscare:notifications-updated', onNotificationsUpdated);
+    }, []);
+
+    useEffect(() => {
         const onClickOutside = (e: MouseEvent) => {
             if (navRef.current && !navRef.current.contains(e.target as Node)) {
-                setOpenDropdown(null);
+                setServicesOpen(false);
             }
         };
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
-                setOpenDropdown(null);
+                setServicesOpen(false);
                 setMobileMenuOpen(false);
             }
         };
@@ -137,117 +139,75 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
         return <>{children}</>;
     }
 
+    const isServiceRoute = SERVICE_MENU_ITEMS.some((item) => pathname.startsWith(item.href));
+
     return (
-        <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] font-sans flex flex-col antialiased">
-            {/* STICKY NAVBAR (MATCHES HOMEPAGE) */}
-            <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-                    {/* Brand */}
+        <div className="min-h-screen bg-[#F4F7FB] text-[#0B1B34] font-sans flex flex-col antialiased">
+            {/* STICKY HEADER — SYNCHRONIZED WITH HOMEPAGE */}
+            <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
+                    {/* Original LotusCare Logo */}
                     <Link
-                        href="/user"
+                        href="/"
                         className="inline-flex items-center gap-3 shrink-0 group focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 rounded-lg"
                     >
-                        {BRAND_MARK}
+                        <LotusLogoMark
+                            className="w-10 h-10 group-hover:brightness-110 transition-all"
+                            iconClassName="w-[26px] h-[26px]"
+                        />
                         <span className="text-[20px] font-extrabold tracking-tight leading-none text-slate-900">
                             Lotus<span className="text-blue-600">Care</span>
                         </span>
                     </Link>
 
-                    {/* Center Navigation */}
-                    <nav ref={navRef} aria-label="Điều hướng chính" className="hidden md:flex items-center gap-1">
-                        {(['services', 'solutions'] as const).map((key) => {
-                            const dd = NAV_DROPDOWNS[key];
-                            const isOpen = openDropdown === key;
-                            const hasActiveChild = dd.items.some((i) => pathname.startsWith(i.href));
-                            return (
-                                <div key={key} className="relative">
-                                    <button
-                                        type="button"
-                                        aria-expanded={isOpen}
-                                        onClick={() => setOpenDropdown(isOpen ? null : key)}
-                                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-bold transition-colors cursor-pointer ${
-                                            hasActiveChild || isOpen
-                                                ? 'text-blue-600 bg-blue-50'
-                                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                                        }`}
-                                    >
-                                        <span>{dd.label}</span>
-                                        <ChevronDown size={13} className={`transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
-                                    </button>
-                                    {isOpen && (
-                                        <div className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-2 z-50">
-                                            {dd.items.map((item) => {
-                                                const Icon = item.icon;
-                                                const active = pathname.startsWith(item.href);
-                                                return (
-                                                    <Link
-                                                        key={item.href}
-                                                        href={item.href}
-                                                        onClick={() => setOpenDropdown(null)}
-                                                        className={`flex items-start gap-3 p-2.5 rounded-lg transition-colors ${
-                                                            active ? 'bg-blue-50' : 'hover:bg-slate-50'
-                                                        }`}
-                                                    >
-                                                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
-                                                            <Icon size={15} />
-                                                        </div>
-                                                        <div className="min-w-0">
-                                                            <div className={`text-[13px] font-semibold ${active ? 'text-blue-600' : 'text-slate-900'}`}>
-                                                                {item.label}
-                                                            </div>
-                                                            <div className="text-[11.5px] text-slate-500 leading-snug">{item.desc}</div>
-                                                        </div>
-                                                    </Link>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
-
-                        <Link
-                            href="/user/tickets"
-                            className={`px-3 py-1.5 rounded-lg text-[13.5px] font-bold transition-colors ${
-                                pathname.startsWith('/user/tickets')
-                                    ? 'text-blue-600 bg-blue-50'
-                                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                            }`}
-                        >
-                            Tra cứu
-                        </Link>
-
+                    {/* Center Clean Navigation (Matches Homepage) */}
+                    <nav ref={navRef} aria-label="Điều hướng chính" className="hidden lg:flex items-center gap-7">
                         <div className="relative">
                             <button
                                 type="button"
-                                aria-expanded={openDropdown === 'resources'}
-                                onClick={() => setOpenDropdown(openDropdown === 'resources' ? null : 'resources')}
-                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[13.5px] font-bold transition-colors cursor-pointer ${
-                                    pathname.startsWith('/user/faq') || pathname.startsWith('/user/feedback') || openDropdown === 'resources'
-                                        ? 'text-blue-600 bg-blue-50'
-                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                                aria-expanded={servicesOpen}
+                                onClick={() => setServicesOpen((prev) => !prev)}
+                                className={`inline-flex items-center gap-1 text-[14.5px] whitespace-nowrap transition-colors cursor-pointer ${
+                                    isServiceRoute || servicesOpen
+                                        ? 'text-[#2563EB] font-semibold'
+                                        : 'text-[#475569] hover:text-[#0B1B34] font-medium'
                                 }`}
                             >
-                                <span>{NAV_DROPDOWNS.resources.label}</span>
-                                <ChevronDown size={13} className={`transition-transform duration-150 ${openDropdown === 'resources' ? 'rotate-180' : ''}`} />
+                                <span>Dịch vụ</span>
+                                <ChevronDown
+                                    size={14}
+                                    className={`transition-transform duration-150 ${servicesOpen ? 'rotate-180' : ''}`}
+                                />
                             </button>
-                            {openDropdown === 'resources' && (
-                                <div className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-2 z-50">
-                                    {NAV_DROPDOWNS.resources.items.map((item) => {
+
+                            {servicesOpen && (
+                                <div className="absolute left-0 top-full mt-3 w-80 rounded-2xl bg-white border border-slate-200/90 shadow-xl p-2 z-50">
+                                    {SERVICE_MENU_ITEMS.map((item) => {
                                         const Icon = item.icon;
+                                        const active = pathname.startsWith(item.href);
                                         return (
                                             <Link
                                                 key={item.href}
                                                 href={item.href}
-                                                onClick={() => setOpenDropdown(null)}
-                                                className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-slate-50 transition-colors"
+                                                onClick={() => setServicesOpen(false)}
+                                                className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${
+                                                    active ? 'bg-[#EEF4FE]' : 'hover:bg-[#F4F7FB]'
+                                                }`}
                                             >
-                                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+                                                <div className="w-8 h-8 rounded-lg bg-[#E6EFFF] text-[#2563EB] flex items-center justify-center shrink-0 mt-0.5">
                                                     <Icon size={15} />
                                                 </div>
                                                 <div className="min-w-0">
-                                                    <div className="text-[13px] font-semibold text-slate-900">{item.label}</div>
-                                                    <div className="text-[11.5px] text-slate-500 leading-snug">{item.desc}</div>
+                                                    <div
+                                                        className={`text-[13.5px] font-semibold ${
+                                                            active ? 'text-[#2563EB]' : 'text-[#0B1B34]'
+                                                        }`}
+                                                    >
+                                                        {item.label}
+                                                    </div>
+                                                    <div className="text-[12px] text-[#64748B] leading-snug mt-0.5">
+                                                        {item.desc}
+                                                    </div>
                                                 </div>
                                             </Link>
                                         );
@@ -255,56 +215,77 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                                 </div>
                             )}
                         </div>
-                    </nav>
 
-                    {/* Right Actions */}
-                    <div className="flex items-center gap-2 shrink-0">
                         <Link
-                            href="/user/notifications"
-                            title="Thông báo của tôi"
-                            aria-label={`Thông báo của tôi${unreadCount > 0 ? ` (${unreadCount} chưa đọc)` : ''}`}
-                            className={`relative p-2 rounded-lg transition-colors cursor-pointer ${
-                                pathname.startsWith('/user/notifications')
-                                    ? 'bg-blue-50 text-blue-600'
-                                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                            href="/user/tickets"
+                            className={`text-[14.5px] whitespace-nowrap transition-colors ${
+                                pathname.startsWith('/user/tickets')
+                                    ? 'text-[#2563EB] font-semibold'
+                                    : 'text-[#475569] hover:text-[#0B1B34] font-medium'
                             }`}
                         >
-                            <Bell size={17} />
-                            {unreadCount > 0 && (
-                                <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 bg-blue-600 text-white text-[9.5px] font-semibold rounded-full flex items-center justify-center border-2 border-white">
-                                    {unreadCount > 9 ? '9+' : unreadCount}
-                                </span>
-                            )}
+                            Phiếu của tôi
                         </Link>
 
+                        <Link
+                            href="/user/faq"
+                            className={`text-[14.5px] whitespace-nowrap transition-colors ${
+                                pathname.startsWith('/user/faq')
+                                    ? 'text-[#2563EB] font-semibold'
+                                    : 'text-[#475569] hover:text-[#0B1B34] font-medium'
+                            }`}
+                        >
+                            Trung tâm trợ giúp
+                        </Link>
+
+                        <Link
+                            href="/user/notifications"
+                            className={`text-[14.5px] whitespace-nowrap transition-colors ${
+                                pathname.startsWith('/user/notifications')
+                                    ? 'text-[#2563EB] font-semibold'
+                                    : 'text-[#475569] hover:text-[#0B1B34] font-medium'
+                            }`}
+                        >
+                            {unreadCount > 0 ? `Thông báo (${unreadCount})` : 'Thông báo'}
+                        </Link>
+
+                        <Link
+                            href="/user/feedback"
+                            className={`text-[14.5px] whitespace-nowrap transition-colors ${
+                                pathname.startsWith('/user/feedback')
+                                    ? 'text-[#2563EB] font-semibold'
+                                    : 'text-[#475569] hover:text-[#0B1B34] font-medium'
+                            }`}
+                        >
+                            Đánh giá
+                        </Link>
+                    </nav>
+
+                    {/* Right Actions (Matches Homepage) */}
+                    <div className="flex items-center gap-3 shrink-0">
                         {user ? (
                             <div className="hidden sm:flex items-center gap-1.5">
                                 <Link
                                     href="/user/orders"
-                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-slate-800 transition-colors max-w-[160px]"
+                                    className="inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#0B1B34] transition-colors max-w-[160px] truncate"
                                     title="Xem đơn hàng & lịch sử"
                                 >
-                                    <span className="w-5 h-5 rounded-full bg-blue-50 text-blue-600 text-[10.5px] font-semibold flex items-center justify-center shrink-0">
-                                        {(user.fullName || user.name || user.email || 'K').charAt(0).toUpperCase()}
-                                    </span>
-                                    <span className="truncate">
-                                        {user.fullName || user.name || user.email?.split('@')[0]}
-                                    </span>
+                                    {user.fullName || user.name || user.email?.split('@')[0] || 'Tài khoản'}
                                 </Link>
                                 <button
                                     type="button"
                                     onClick={handleLogout}
                                     title="Đăng xuất"
                                     aria-label="Đăng xuất"
-                                    className="p-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                                    className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                                 >
-                                    <LogOut size={15} />
+                                    <LogOut size={16} />
                                 </button>
                             </div>
                         ) : (
                             <Link
                                 href="/login"
-                                className="hidden sm:inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-slate-800 transition-colors"
+                                className="hidden sm:inline-flex items-center px-3 py-2 rounded-lg text-[14px] font-semibold text-[#475569] hover:text-[#0B1B34] transition-colors"
                             >
                                 Đăng nhập
                             </Link>
@@ -312,49 +293,57 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
 
                         <Link
                             href="/user/chat"
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold transition-colors shadow-sm whitespace-nowrap"
+                            className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold transition-colors shadow-sm whitespace-nowrap"
                         >
-                            <MessageSquare size={14} />
-                            <span>Chat 24/7</span>
+                            Live Chat 24/7
                         </Link>
 
                         <button
                             type="button"
                             onClick={() => setMobileMenuOpen((v) => !v)}
                             aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu'}
-                            className="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
                         >
-                            {mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}
+                            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
                         </button>
                     </div>
                 </div>
 
-                {/* Mobile drawer */}
+                {/* Mobile Drawer */}
                 {mobileMenuOpen && (
-                    <div className="md:hidden border-t border-[#EAECEF] bg-white px-5 py-4 space-y-1">
+                    <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
                         {[
-                            { href: '/user', label: 'Trang chủ' },
+                            { href: '/', label: 'Trang chủ' },
                             { href: '/user/orders', label: 'Đơn hàng & Lịch sử' },
                             { href: '/user/refund', label: 'Đổi trả & Hoàn tiền' },
-                            { href: '/user/warranty', label: 'Bảo hành thiết bị' },
+                            { href: '/user/warranty', label: 'Bảo hành chính hãng' },
                             { href: '/user/complaint', label: 'Khiếu nại dịch vụ' },
-                            { href: '/user/tickets', label: 'Tra cứu vé hỗ trợ' },
-                            { href: '/user/new', label: 'Gửi phiếu yêu cầu' },
+                            { href: '/user/tickets', label: 'Phiếu của tôi' },
+                            { href: '/user/new', label: 'Gửi phiếu hỗ trợ' },
                             { href: '/user/faq', label: 'Trung tâm trợ giúp' },
-                            { href: '/user/notifications', label: `Thông báo${unreadCount > 0 ? ` (${unreadCount})` : ''}` },
-                        ].map((link) => (
-                            <Link
-                                key={link.href}
-                                href={link.href}
-                                onClick={() => setMobileMenuOpen(false)}
-                                className={`block px-3 py-2 rounded-lg text-[14px] font-medium ${
-                                    pathname === link.href ? 'bg-[#F4F3FF] text-[#5B3DF5]' : 'text-[#374151] hover:bg-[#F6F7F9]'
-                                }`}
-                            >
-                                {link.label}
-                            </Link>
-                        ))}
-                        <div className="pt-2 mt-2 border-t border-[#EAECEF] flex items-center justify-between px-3">
+                            {
+                                href: '/user/notifications',
+                                label: unreadCount > 0 ? `Thông báo (${unreadCount})` : 'Thông báo',
+                            },
+                            { href: '/user/feedback', label: 'Đánh giá dịch vụ' },
+                        ].map((link) => {
+                            const active = pathname === link.href;
+                            return (
+                                <Link
+                                    key={link.href}
+                                    href={link.href}
+                                    onClick={() => setMobileMenuOpen(false)}
+                                    className={`block px-3 py-2 rounded-lg text-[14px] font-medium ${
+                                        active
+                                            ? 'bg-[#EEF4FE] text-[#2563EB] font-semibold'
+                                            : 'text-slate-700 hover:bg-slate-100'
+                                    }`}
+                                >
+                                    {link.label}
+                                </Link>
+                            );
+                        })}
+                        <div className="pt-2 mt-2 border-t border-slate-200 flex items-center justify-between px-3">
                             {user ? (
                                 <button
                                     type="button"
@@ -362,7 +351,7 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                                         setMobileMenuOpen(false);
                                         handleLogout();
                                     }}
-                                    className="text-[13px] font-medium text-[#DC2626] inline-flex items-center gap-1.5 py-1.5 cursor-pointer"
+                                    className="text-[13.5px] font-semibold text-rose-600 inline-flex items-center gap-1.5 py-1.5 cursor-pointer"
                                 >
                                     <LogOut size={14} /> Đăng xuất
                                 </button>
@@ -370,12 +359,12 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                                 <Link
                                     href="/login"
                                     onClick={() => setMobileMenuOpen(false)}
-                                    className="text-[13px] font-medium text-[#0F1115] py-1.5"
+                                    className="text-[13.5px] font-semibold text-[#0B1B34] py-1.5"
                                 >
                                     Đăng nhập
                                 </Link>
                             )}
-                            <a href="tel:19006868" className="text-[13px] font-medium text-[#5B3DF5]">
+                            <a href="tel:19006868" className="text-[13px] font-semibold text-[#2563EB]">
                                 Hotline: 1900 6868
                             </a>
                         </div>
@@ -383,104 +372,132 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                 )}
             </header>
 
-            {/* ARCHITECTURAL FRAME (MATCHES HOMEPAGE RAILS) */}
-            <main className="flex-1 w-full max-w-[1160px] mx-auto bg-white border-x border-[#EAECEF]">
-                {children}
-            </main>
+            {/* MAIN CONTENT — UNIFIED FULL-BLEED CANVAS ACROSS ALL /user/* PAGES */}
+            <main className="flex-1 w-full bg-[#F4F7FB]">{children}</main>
 
-            <FloatingContactDock />
+            {!pathname.startsWith('/user/chat') && <FloatingContactDock />}
 
-            {/* EDITORIAL FOOTER (MATCHES HOMEPAGE) */}
-            <footer className="border-t border-[#EAECEF] bg-white">
-                <div className="max-w-[1160px] mx-auto px-5 sm:px-8">
-                    <div className="py-10 flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-[#EAECEF]">
-                        <div className="space-y-2.5 max-w-sm">
-                            <Link href="/user" className="inline-flex items-center gap-2.5">
-                                {BRAND_MARK}
-                                <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-[#0F1115]">
-                                    LotusCare
-                                </span>
-                            </Link>
-                            <p className="text-[12.5px] text-[#5C606C] leading-relaxed">
-                                Cổng chăm sóc khách hàng minh bạch. Theo dõi đơn hàng, hoàn tiền, bảo hành và khiếu nại trong một không gian duy nhất.
-                            </p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#EAECEF] bg-[#FAFAFB] text-[11.5px] font-medium text-[#4B4F5A]">
-                                <ShieldCheck size={13} className="text-[#6B707B]" />
-                                Bảo mật dữ liệu khách hàng
+            {/* FOOTER — CONSISTENT WITH HOMEPAGE */}
+            <footer className="bg-slate-900 text-slate-300">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-8 text-[13px]">
+                    <div className="col-span-2 sm:col-span-4 lg:col-span-1 space-y-2.5">
+                        <div className="inline-flex items-center gap-2.5 text-white font-extrabold text-[18px]">
+                            <LotusLogoMark className="w-8 h-8" iconClassName="w-[21px] h-[21px]" />
+                            <span>
+                                Lotus<span className="text-blue-400">Care</span>
                             </span>
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#EAECEF] bg-[#FAFAFB] text-[11.5px] font-medium text-[#4B4F5A]">
-                                <Clock size={13} className="text-[#6B707B]" />
-                                Hỗ trợ trực tuyến 24/7
-                            </span>
-                            <Link
-                                href="/user/chat"
-                                className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[12.5px] font-semibold transition-colors"
-                            >
-                                Tư vấn ngay
-                            </Link>
                         </div>
+                        <p className="text-[12.5px] text-slate-400 leading-relaxed">
+                            Cổng chăm sóc khách hàng, bảo hành và xử lý hậu mãi minh bạch.
+                        </p>
                     </div>
 
-                    <div className="py-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-8 text-[12.5px]">
-                        <div className="space-y-2.5">
-                            <h3 className="font-semibold text-[#0F1115]">Dịch vụ</h3>
-                            <ul className="space-y-2 text-[#5C606C]">
-                                <li><Link href="/user/orders" className="hover:text-[#0F1115] transition-colors">Đơn hàng &amp; Lịch sử</Link></li>
-                                <li><Link href="/user/refund" className="hover:text-[#0F1115] transition-colors">Đổi trả &amp; Hoàn tiền</Link></li>
-                                <li><Link href="/user/warranty" className="hover:text-[#0F1115] transition-colors">Bảo hành thiết bị</Link></li>
-                                <li><Link href="/user/complaint" className="hover:text-[#0F1115] transition-colors">Khiếu nại &amp; Phản ánh</Link></li>
-                            </ul>
-                        </div>
-
-                        <div className="space-y-2.5">
-                            <h3 className="font-semibold text-[#0F1115]">Hỗ trợ</h3>
-                            <ul className="space-y-2 text-[#5C606C]">
-                                <li><Link href="/user/chat" className="hover:text-[#0F1115] transition-colors">Live Chat 24/7</Link></li>
-                                <li><Link href="/user/new" className="hover:text-[#0F1115] transition-colors">Gửi phiếu yêu cầu</Link></li>
-                                <li><Link href="/user/tickets" className="hover:text-[#0F1115] transition-colors">Theo dõi vé hỗ trợ</Link></li>
-                                <li><Link href="/user/notifications" className="hover:text-[#0F1115] transition-colors">Thông báo của tôi</Link></li>
-                            </ul>
-                        </div>
-
-                        <div className="space-y-2.5">
-                            <h3 className="font-semibold text-[#0F1115]">Tài nguyên</h3>
-                            <ul className="space-y-2 text-[#5C606C]">
-                                <li><Link href="/user/faq" className="hover:text-[#0F1115] transition-colors">Trung tâm trợ giúp</Link></li>
-                                <li><Link href="/user/feedback" className="hover:text-[#0F1115] transition-colors">Khảo sát hài lòng</Link></li>
-                                <li><a href="mailto:support@lotuscare.vn" className="hover:text-[#0F1115] transition-colors">support@lotuscare.vn</a></li>
-                                <li><a href="tel:19006868" className="hover:text-[#0F1115] transition-colors">Hotline: 1900 6868</a></li>
-                            </ul>
-                        </div>
-
-                        <div className="space-y-2.5">
-                            <h3 className="font-semibold text-[#0F1115]">Tài khoản</h3>
-                            <ul className="space-y-2 text-[#5C606C]">
-                                <li><Link href="/login" className="hover:text-[#0F1115] transition-colors">Đăng nhập</Link></li>
-                                <li><Link href="/register" className="hover:text-[#0F1115] transition-colors">Tạo tài khoản</Link></li>
-                                <li><Link href="/user/orders" className="hover:text-[#0F1115] transition-colors">Quản lý đơn hàng</Link></li>
-                            </ul>
-                        </div>
-
-                        <div className="space-y-2.5">
-                            <h3 className="font-semibold text-[#0F1115]">Nội bộ</h3>
-                            <ul className="space-y-2 text-[#5C606C]">
-                                <li><Link href="/staff/login" className="hover:text-[#0F1115] transition-colors">Cổng nhân viên</Link></li>
-                                <li><Link href="/staff/dashboard" className="hover:text-[#0F1115] transition-colors">Bàn làm việc CSKH</Link></li>
-                                <li><Link href="/admin" className="hover:text-[#0F1115] transition-colors">Quản trị hệ thống</Link></li>
-                            </ul>
-                        </div>
+                    <div className="space-y-2.5">
+                        <h3 className="font-semibold text-white">Dịch vụ</h3>
+                        <ul className="space-y-2 text-slate-400">
+                            <li>
+                                <Link href="/user/orders" className="hover:text-white transition-colors">
+                                    Đơn hàng &amp; Lịch sử
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/refund" className="hover:text-white transition-colors">
+                                    Đổi trả &amp; Hoàn tiền
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/warranty" className="hover:text-white transition-colors">
+                                    Bảo hành chính hãng
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/complaint" className="hover:text-white transition-colors">
+                                    Khiếu nại dịch vụ
+                                </Link>
+                            </li>
+                        </ul>
                     </div>
 
-                    <div className="py-5 border-t border-[#F0F1F3] flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#8C909A]">
-                        <p>© 2026 LotusCare. Cổng dịch vụ khách hàng.</p>
-                        <div className="flex items-center gap-4">
-                            <Link href="/user/faq" className="hover:text-[#0F1115] transition-colors">Chính sách bảo mật</Link>
-                            <Link href="/user/faq" className="hover:text-[#0F1115] transition-colors">Điều khoản sử dụng</Link>
-                        </div>
+                    <div className="space-y-2.5">
+                        <h3 className="font-semibold text-white">Hỗ trợ</h3>
+                        <ul className="space-y-2 text-slate-400">
+                            <li>
+                                <Link href="/user/chat" className="hover:text-white transition-colors">
+                                    Live Chat 24/7
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/new" className="hover:text-white transition-colors">
+                                    Gửi phiếu yêu cầu
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/tickets" className="hover:text-white transition-colors">
+                                    Theo dõi vé hỗ trợ
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/notifications" className="hover:text-white transition-colors">
+                                    Thông báo của tôi
+                                </Link>
+                            </li>
+                        </ul>
                     </div>
+
+                    <div className="space-y-2.5">
+                        <h3 className="font-semibold text-white">Tài khoản</h3>
+                        <ul className="space-y-2 text-slate-400">
+                            <li>
+                                <Link href="/login" className="hover:text-white transition-colors">
+                                    Đăng nhập
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/register" className="hover:text-white transition-colors">
+                                    Đăng ký tài khoản
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/faq" className="hover:text-white transition-colors">
+                                    Trung tâm trợ giúp
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/feedback" className="hover:text-white transition-colors">
+                                    Đánh giá dịch vụ
+                                </Link>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div className="space-y-2.5">
+                        <h3 className="font-semibold text-white">Nội bộ</h3>
+                        <ul className="space-y-2 text-slate-400">
+                            <li>
+                                <Link href="/staff/login" className="hover:text-white transition-colors">
+                                    Cổng nhân viên
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/staff/dashboard" className="hover:text-white transition-colors">
+                                    Bàn làm việc CSKH
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/admin" className="hover:text-white transition-colors">
+                                    Quản trị hệ thống
+                                </Link>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div className="border-t border-slate-800 py-5 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-slate-400">
+                    <p>© 2026 LotusCare. Trung tâm chăm sóc khách hàng.</p>
+                    <p className="inline-flex items-center gap-1.5">
+                        <Clock size={12} className="text-slate-500" />
+                        <span>Hotline: 1900 6868 · support@lotuscare.vn</span>
+                    </p>
                 </div>
             </footer>
         </div>

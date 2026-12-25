@@ -171,7 +171,7 @@ export const COMPLAINT_TYPE_LABEL: Record<string, string> = {
 };
 
 export const COMPLAINT_STATUS_LABEL: Record<string, string> = {
-    OPEN: 'Đang thụ lý',
+    OPEN: 'Đã tiếp nhận',
     WAITING_DEPARTMENT: 'Chờ bộ phận phản hồi',
     IN_PROGRESS: 'Đang xử lý',
     RESOLVED: 'Đã giải quyết',

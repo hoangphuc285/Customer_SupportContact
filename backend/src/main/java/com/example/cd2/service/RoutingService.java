@@ -132,7 +132,7 @@ public class RoutingService {
 
         String deptCode = body.get("departmentCode") != null ? normalizeUpper(body.get("departmentCode").toString()) : "";
         Department targetDept = !deptCode.isEmpty()
-                ? departmentRepo.findByCode(deptCode).orElse(newStaff.getDepartment())
+                ? departmentRepo.findFirstByCodeOrderByIdAsc(deptCode).orElse(newStaff.getDepartment())
                 : newStaff.getDepartment();
         if (targetDept != null) {
             ticket.setDepartment(targetDept);

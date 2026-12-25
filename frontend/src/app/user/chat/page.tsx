@@ -1,23 +1,15 @@
 'use client';
-import { API_BASE, getAuthHeaders } from '@/utils/api';
 
-import SupportMascot from "@/components/SupportMascot";
-import { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
-import { EditorialPageHeader } from '@/components/user/EditorialHeader';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
+import SupportMascot from '@/components/SupportMascot';
 import {
     Send,
-    Bot,
-    User,
     Headphones,
-    Sparkles,
     Copy,
     Check,
-    ShieldAlert,
-    ArrowLeft,
     PhoneCall,
-    CheckCircle2,
     MessageSquare,
     Plus,
     Clock,
@@ -27,7 +19,8 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     RefreshCw,
-    ChevronDown
+    ChevronDown,
+    Bell,
 } from 'lucide-react';
 
 interface ChatSession {
@@ -40,6 +33,13 @@ interface ChatSession {
     createdAt?: string;
 }
 
+const SAMPLE_QUESTIONS = [
+    'Chính sách đổi trả và hoàn tiền của cửa hàng như thế nào?',
+    'Tôi cần kiểm tra thông tin bảo hành cho sản phẩm đã mua.',
+    'Tôi muốn khiếu nại về dịch vụ giao hàng hoặc đóng gói.',
+    'Tôi cần gặp trực tiếp chuyên viên chăm sóc khách hàng.',
+];
+
 export default function UserPortalChatPage() {
     const router = useRouter();
     const [userAccount, setUserAccount] = useState<any>(null);
@@ -50,7 +50,7 @@ export default function UserPortalChatPage() {
     const [loading, setLoading] = useState(false);
     const [needHumanSupport, setNeedHumanSupport] = useState(false);
     const [copied, setCopied] = useState(false);
-    const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(true);
+    const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(false);
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [loadingSessions, setLoadingSessions] = useState(false);
     const [showScrollBottom, setShowScrollBottom] = useState(false);
@@ -65,7 +65,7 @@ export default function UserPortalChatPage() {
         if (chatContainerRef.current) {
             chatContainerRef.current.scrollTo({
                 top: chatContainerRef.current.scrollHeight,
-                behavior: smooth ? 'smooth' : 'auto'
+                behavior: smooth ? 'smooth' : 'auto',
             });
         }
         setShowScrollBottom(false);
@@ -80,7 +80,6 @@ export default function UserPortalChatPage() {
         setShowScrollBottom(!nearBottom && scrollHeight > clientHeight + 50);
     };
 
-    // Dọn dẹp polling khi component unmount
     useEffect(() => {
         return () => {
             pollingActiveRef.current = false;
@@ -88,98 +87,7 @@ export default function UserPortalChatPage() {
         };
     }, []);
 
-    // Khởi tạo tài khoản
-    useEffect(() => {
-        const savedAccount = localStorage.getItem('user_account') || localStorage.getItem('user_info');
-        if (!savedAccount) {
-            router.push('/login');
-            return;
-        }
-
-        const parsedAccount = JSON.parse(savedAccount);
-        setUserAccount(parsedAccount);
-
-        // Tải danh sách các phiên chat trước đó của người dùng
-        fetchSessions(parsedAccount);
-    }, [router]);
-
-    // Tải danh sách phiên chat từ Backend
-    const fetchSessions = async (account: any) => {
-        setLoadingSessions(true);
-        try {
-            const custId = account?.customerId ?? account?.id;
-            const email = account?.email;
-            let url = `${API_BASE}/api/chat/sessions`;
-            if (custId) {
-                url += `?customerId=${custId}`;
-            } else if (email) {
-                url += `?email=${encodeURIComponent(email)}`;
-            }
-
-            const res = await fetch(url, { headers: getAuthHeaders() });
-            if (res.ok) {
-                const data: ChatSession[] = await res.json();
-                setSessions(data);
-
-                // Nếu có session cũ thì chọn session mới nhất, nếu không tạo mới
-                if (data.length > 0) {
-                    const latest = data[0].conversationId;
-                    setConversationId(latest);
-                    fetchChatHistory(latest);
-                } else {
-                    handleStartNewChat(account);
-                }
-            } else {
-                handleStartNewChat(account);
-            }
-        } catch (err) {
-            console.error('Lỗi tải danh sách phiên chat:', err);
-            handleStartNewChat(account);
-        } finally {
-            setLoadingSessions(false);
-        }
-    };
-
-    // Tạo phiên chat mới
-    const handleStartNewChat = async (accountOverride?: any) => {
-        const acc = accountOverride || userAccount;
-        const newConvId = `CHAT-${Date.now().toString().slice(-6)}`;
-        setConversationId(newConvId);
-        setMessages([]);
-        setNeedHumanSupport(false);
-
-        try {
-            const res = await fetch(`${API_BASE}/api/chat/start`, {
-                method: 'POST',
-                headers: getAuthHeaders(true),
-                body: JSON.stringify({
-                    conversationId: newConvId,
-                }),
-            });
-            const startData = await res.json().catch(() => null);
-            if (startData?.chatToken) {
-                sessionStorage.setItem(`chat_token_${newConvId}`, startData.chatToken);
-            }
-
-            // Cập nhật lại danh sách session
-            setSessions(prev => [
-                {
-                    conversationId: newConvId,
-                    ticketCode: newConvId,
-                    subject: `Phiên Live Chat: ${newConvId}`,
-                    status: 'OPEN',
-                    channel: 'LIVECHAT',
-                    createdAt: new Date().toISOString(),
-                },
-                ...prev.filter(s => s.conversationId !== newConvId),
-            ]);
-        } catch (err) {
-            console.error('Lỗi bắt đầu phiên chat mới:', err);
-        }
-    };
-
-    // Tải lịch sử tin nhắn của một phiên chat (luôn sắp xếp đúng thứ tự ID tăng dần)
-    const fetchChatHistory = async (convId: string) => {
+    const fetchChatHistory = useCallback(async (convId: string) => {
         if (!convId) return;
         try {
             const headers = getAuthHeaders(false);
@@ -196,24 +104,112 @@ export default function UserPortalChatPage() {
         } catch (err) {
             console.error('Lỗi tải lịch sử chat:', err);
         }
-    };
+    }, []);
 
-    // Định kỳ đồng bộ tin nhắn ngầm (5 giây/lần) khi không trong trạng thái chờ tin nhắn
+    const handleStartNewChat = useCallback(async () => {
+        const newConvId = `CHAT-${Date.now().toString().slice(-6)}`;
+        setConversationId(newConvId);
+        setMessages([]);
+        setNeedHumanSupport(false);
+
+        try {
+            const res = await fetch(`${API_BASE}/api/chat/start`, {
+                method: 'POST',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({ conversationId: newConvId }),
+            });
+            const startData = await res.json().catch(() => null);
+            if (startData?.chatToken) {
+                sessionStorage.setItem(`chat_token_${newConvId}`, startData.chatToken);
+            }
+
+            setSessions((prev) => [
+                {
+                    conversationId: newConvId,
+                    ticketCode: newConvId,
+                    subject: `Phiên Live Chat: ${newConvId}`,
+                    status: 'OPEN',
+                    channel: 'LIVECHAT',
+                    createdAt: new Date().toISOString(),
+                },
+                ...prev.filter((s) => s.conversationId !== newConvId),
+            ]);
+        } catch (err) {
+            console.error('Lỗi bắt đầu phiên chat mới:', err);
+        }
+    }, []);
+
+    const fetchSessions = useCallback(
+        async (account: any) => {
+            setLoadingSessions(true);
+            try {
+                const custId = account?.customerId ?? account?.id;
+                const email = account?.email;
+                let url = `${API_BASE}/api/chat/sessions`;
+                if (custId) {
+                    url += `?customerId=${custId}`;
+                } else if (email) {
+                    url += `?email=${encodeURIComponent(email)}`;
+                }
+
+                const res = await fetch(url, { headers: getAuthHeaders() });
+                if (res.ok) {
+                    const data: ChatSession[] = await res.json();
+                    setSessions(data);
+
+                    if (data.length > 0) {
+                        const latest = data[0].conversationId;
+                        setConversationId(latest);
+                        fetchChatHistory(latest);
+                    } else {
+                        handleStartNewChat();
+                    }
+                } else {
+                    handleStartNewChat();
+                }
+            } catch (err) {
+                console.error('Lỗi tải danh sách phiên chat:', err);
+                handleStartNewChat();
+            } finally {
+                setLoadingSessions(false);
+            }
+        },
+        [fetchChatHistory, handleStartNewChat]
+    );
+
+    useEffect(() => {
+        const savedAccount = localStorage.getItem('user_account') || localStorage.getItem('user_info');
+        if (!savedAccount) {
+            router.push('/login');
+            return;
+        }
+
+        const parsedAccount = JSON.parse(savedAccount);
+        setUserAccount(parsedAccount);
+        fetchSessions(parsedAccount);
+    }, [router, fetchSessions]);
+
     useEffect(() => {
         if (!conversationId) return;
 
         const interval = setInterval(() => {
             if (!pollingActiveRef.current && !loading) {
                 const headers = getAuthHeaders(false);
-                const chatToken = typeof window !== 'undefined' ? sessionStorage.getItem(`chat_token_${conversationId}`) : null;
+                const chatToken =
+                    typeof window !== 'undefined' ? sessionStorage.getItem(`chat_token_${conversationId}`) : null;
                 if (chatToken) headers['X-Chat-Token'] = chatToken;
                 fetch(`${API_BASE}/api/chat/history/${encodeURIComponent(conversationId)}`, { headers })
-                    .then(res => res.ok ? res.json() : null)
-                    .then(data => {
+                    .then((res) => (res.ok ? res.json() : null))
+                    .then((data) => {
                         if (data && Array.isArray(data)) {
                             const sorted = [...data].sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
-                            setMessages(prev => {
-                                if (sorted.length !== prev.length || (sorted.length > 0 && prev.length > 0 && sorted[sorted.length - 1].id !== prev[prev.length - 1].id)) {
+                            setMessages((prev) => {
+                                if (
+                                    sorted.length !== prev.length ||
+                                    (sorted.length > 0 &&
+                                        prev.length > 0 &&
+                                        sorted[sorted.length - 1].id !== prev[prev.length - 1].id)
+                                ) {
                                     return sorted;
                                 }
                                 return prev;
@@ -227,20 +223,27 @@ export default function UserPortalChatPage() {
         return () => clearInterval(interval);
     }, [conversationId, loading]);
 
-    // Cuộn xuống tin nhắn mới nhất nếu người dùng đang ở cuối khung chat
     useEffect(() => {
         if (isAutoScrollEnabled.current) {
             scrollToBottom(true);
         }
     }, [messages, loading]);
 
-    // Hàm Polling đợi câu trả lời từ Backend sau khi n8n xử lý xong
+    const speakReply = (text: string) => {
+        if (!voiceReplyEnabled || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'vi-VN';
+        utterance.rate = 1;
+        window.speechSynthesis.speak(utterance);
+    };
+
     const pollForReply = (convId: string, afterMsgId: number) => {
         pollingActiveRef.current = true;
         setLoading(true);
 
         let attempts = 0;
-        const maxAttempts = 30; // 30 lần * 1.5s = 45s (đủ thời gian cho AI & RAG xử lý)
+        const maxAttempts = 30;
 
         const checkOnce = async () => {
             if (!pollingActiveRef.current) return;
@@ -254,9 +257,10 @@ export default function UserPortalChatPage() {
                 if (res.ok) {
                     const newMsgs: any[] = await res.json();
                     if (Array.isArray(newMsgs) && newMsgs.length > 0) {
-                        const reply = newMsgs.find(m => m.senderType === 'AI' || m.senderType === 'STAFF' || m.senderType === 'SYSTEM');
+                        const reply = newMsgs.find(
+                            (m) => m.senderType === 'AI' || m.senderType === 'STAFF' || m.senderType === 'SYSTEM'
+                        );
                         if (reply) {
-                            // n8n đã hoàn tất và ghi vào DB
                             pollingActiveRef.current = false;
                             setLoading(false);
                             await fetchChatHistory(convId);
@@ -268,7 +272,7 @@ export default function UserPortalChatPage() {
                     }
                 }
             } catch (err) {
-                console.warn('Lỗi kiểm tra tin nhắn mới từ n8n:', err);
+                console.warn('Lỗi kiểm tra tin nhắn mới:', err);
             }
 
             attempts++;
@@ -281,11 +285,9 @@ export default function UserPortalChatPage() {
             }
         };
 
-        // Lần kiểm tra đầu tiên sau 1.5 giây
         pollingTimerRef.current = setTimeout(checkOnce, 1500);
     };
 
-    // Gửi tin nhắn
     const handleSendMessage = async (e?: React.FormEvent, customText?: string) => {
         if (e) e.preventDefault();
         const textToSend = (customText ?? input).trim();
@@ -294,7 +296,6 @@ export default function UserPortalChatPage() {
         setInput('');
         setLoading(true);
 
-        // Hủy polling cũ nếu có
         pollingActiveRef.current = false;
         if (pollingTimerRef.current) clearTimeout(pollingTimerRef.current);
 
@@ -310,9 +311,9 @@ export default function UserPortalChatPage() {
         setTimeout(() => scrollToBottom(true), 50);
 
         try {
-            // Gửi lên Backend Spring Boot với JWT / X-Chat-Token
             const headers = getAuthHeaders(true);
-            const chatToken = typeof window !== 'undefined' ? sessionStorage.getItem(`chat_token_${conversationId}`) : null;
+            const chatToken =
+                typeof window !== 'undefined' ? sessionStorage.getItem(`chat_token_${conversationId}`) : null;
             if (chatToken) headers['X-Chat-Token'] = chatToken;
             const res = await fetch(`${API_BASE}/api/chat/send`, {
                 method: 'POST',
@@ -337,12 +338,13 @@ export default function UserPortalChatPage() {
                     {
                         id: Date.now() + 1,
                         senderType: 'SYSTEM',
-                        contentOriginal: 'Hệ thống hỗ trợ đang bận, yêu cầu của bạn đã được chuyển vào hàng đợi xử lý.',
+                        contentOriginal:
+                            'Hệ thống hỗ trợ đang bận, yêu cầu của bạn đã được chuyển vào hàng đợi xử lý.',
                         createdAt: new Date().toISOString(),
                     },
                 ]);
             }
-        } catch (err) {
+        } catch {
             setLoading(false);
             setMessages((prev) => [
                 ...prev,
@@ -356,21 +358,21 @@ export default function UserPortalChatPage() {
         }
     };
 
-    // Yêu cầu gặp nhân viên (Luồng L06 Escalation)
     const handleEscalateToHuman = async () => {
         if (!conversationId) return;
         setLoading(true);
 
         try {
             const headers = getAuthHeaders(true);
-            const chatToken = typeof window !== 'undefined' ? sessionStorage.getItem(`chat_token_${conversationId}`) : null;
+            const chatToken =
+                typeof window !== 'undefined' ? sessionStorage.getItem(`chat_token_${conversationId}`) : null;
             if (chatToken) headers['X-Chat-Token'] = chatToken;
             const res = await fetch(`${API_BASE}/api/chat/escalate`, {
                 method: 'POST',
                 headers,
-                body: JSON.stringify({ 
-                    conversationId, 
-                    reason: 'Khách hàng chủ động yêu cầu gặp Chuyên viên hỗ trợ qua Livechat' 
+                body: JSON.stringify({
+                    conversationId,
+                    reason: 'Khách hàng chủ động yêu cầu gặp Chuyên viên hỗ trợ qua Livechat',
                 }),
             });
 
@@ -381,90 +383,92 @@ export default function UserPortalChatPage() {
                     {
                         id: Date.now(),
                         senderType: 'SYSTEM',
-                        contentOriginal: 'Đã kích hoạt chuyển tiếp tới Chuyên viên CSKH trực ca. Chuyên viên sẽ phản hồi bạn trong giây lát.',
+                        contentOriginal:
+                            'Đã chuyển tiếp yêu cầu tới Chuyên viên hỗ trợ trực ca. Chuyên viên sẽ phản hồi bạn trong giây lát.',
                         createdAt: new Date().toISOString(),
                     },
                 ]);
             }
         } catch (err) {
-            console.error('Lỗi khi leo thang cuộc gọi:', err);
+            console.error('Lỗi khi chuyển chuyên viên:', err);
         } finally {
             setLoading(false);
         }
     };
 
-    const speakReply = (text: string) => {
-        if (!voiceReplyEnabled || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'vi-VN';
-        utterance.rate = 1;
-        window.speechSynthesis.speak(utterance);
-    };
-
     const copyChatId = () => {
-        navigator.clipboard.writeText(conversationId);
+        navigator.clipboard?.writeText(conversationId);
         setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        setTimeout(() => setCopied(false), 1800);
     };
-
-    // Gợi ý câu hỏi chung chuẩn (không chứa mã đơn hàng mẫu cố định)
-    const sampleQuestions = [
-        'Chính sách đổi trả và hoàn tiền của cửa hàng như thế nào?',
-        'Tôi cần kiểm tra thông tin bảo hành cho sản phẩm đã mua.',
-        'Tôi muốn khiếu nại về dịch vụ giao hàng hoặc đóng gói.',
-        'Tôi cần gặp trực tiếp chuyên viên chăm sóc khách hàng.',
-    ];
 
     if (!userAccount) return null;
 
     return (
-        <div className="pb-12 page-enter">
-            <EditorialPageHeader
-                crumb="Live Chat"
-                badge="Hỗ trợ trực tuyến 24/7"
-                badgeIcon={MessageSquare}
-                title="Live Support &"
-                accentTitle="Trợ lý AI 24/7."
-                description="Tự động phân tích yêu cầu, tra cứu đơn hàng tức thì và kết nối chuyên viên CSKH khi cần."
-                actions={
-                    <>
-                        <button
-                            onClick={copyChatId}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F6F7F9] text-[#0F1115] text-[12.5px] font-medium transition-colors cursor-pointer"
-                            title="Sao chép mã phiên chat"
-                        >
-                            <span className="font-mono text-[11.5px] text-[#5C606C]">{conversationId}</span>
-                            {copied ? <Check size={13} className="text-[#059669]" /> : <Copy size={13} className="text-[#6B707B]" />}
-                        </button>
-                        <a
-                            href="tel:19006868"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F1115] hover:bg-[#23262F] text-white text-[12.5px] font-semibold transition-colors"
-                        >
-                            <PhoneCall size={13} />
-                            <span>1900 6868</span>
-                        </a>
-                    </>
-                }
-            />
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+            {/* TOP HEADER ROW */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-[28px] sm:text-[32px] font-extrabold text-[#0B1B34] tracking-[-0.025em] leading-tight">
+                        Live Chat 24/7
+                    </h1>
+                    <p className="text-[14px] text-[#64748B] mt-1">
+                        Trò chuyện trực tuyến cùng Trợ lý AI LotusCare và kết nối chuyên viên bất cứ lúc nào.
+                    </p>
+                </div>
 
-            <div className="px-6 sm:px-10 lg:px-14 pt-6">
-            {/* KHUNG CHAT HAI CỘT: DANH SÁCH PHIÊN CHAT + KHUNG HỘI THOẠI HIỆN TẠI */}
-            <div className="bg-white rounded-[18px] border border-[#EAECEF] shadow-[0_20px_50px_-24px_rgba(15,17,21,0.12)] flex flex-row h-[74vh] min-h-[540px] overflow-hidden relative">
-                
-                {/* CỘT BÊN TRÁI: LỊCH SỬ CÁC PHIÊN CHAT */}
-                <div className={`${sidebarOpen ? 'w-72 sm:w-80 flex' : 'hidden'} border-r border-[#EAECEF] flex-col bg-[#FCFCFD] h-full min-h-0 shrink-0 transition-all duration-200`}>
-                    {/* Header cột lịch sử */}
-                    <div className="p-3.5 border-b border-[#EAECEF] flex items-center justify-between bg-white shrink-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    {conversationId && (
+                        <button
+                            type="button"
+                            onClick={copyChatId}
+                            title="Sao chép mã phiên chat"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-[#0B1B34] text-[13px] font-medium transition-colors cursor-pointer"
+                        >
+                            <span className="font-mono font-semibold text-[#475569]">{conversationId}</span>
+                            {copied ? <Check size={13.5} className="text-[#10B981]" /> : <Copy size={13.5} className="text-slate-400" />}
+                        </button>
+                    )}
+
+                    <a
+                        href="tel:19006868"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1C34] hover:bg-[#162B4D] text-white text-[13px] font-semibold transition-colors"
+                    >
+                        <PhoneCall size={13.5} />
+                        <span>1900 6868</span>
+                    </a>
+
+                    <button
+                        type="button"
+                        onClick={() => handleStartNewChat()}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold shadow-sm transition-colors cursor-pointer"
+                    >
+                        <Plus size={14} />
+                        <span>Hội thoại mới</span>
+                    </button>
+                </div>
+            </div>
+
+            {/* 2-COLUMN CHAT SHELL */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_16px_-6px_rgba(15,23,42,0.06)] flex h-[72vh] min-h-[540px] overflow-hidden relative">
+                {/* LEFT COLUMN: SESSIONS LIST */}
+                <aside
+                    className={`${
+                        sidebarOpen
+                            ? 'flex absolute inset-y-0 left-0 z-20 w-72 shadow-xl md:static md:shadow-none md:w-64 lg:w-72'
+                            : 'hidden'
+                    } border-r border-slate-200/80 flex-col bg-[#F8FAFC] h-full min-h-0 shrink-0`}
+                >
+                    <div className="px-4 py-3.5 border-b border-slate-200/80 flex items-center justify-between bg-white shrink-0">
                         <div className="flex items-center gap-2">
-                            <Clock size={16} className="text-[#5B3DF5]" />
-                            <span className="text-xs font-bold text-slate-800">Lịch Sử Hội Thoại</span>
+                            <Clock size={15} className="text-[#2563EB]" />
+                            <span className="text-[13.5px] font-bold text-[#0B1B34]">Lịch sử hội thoại</span>
                         </div>
                         <div className="flex items-center gap-1">
                             <button
                                 type="button"
                                 onClick={() => handleStartNewChat()}
-                                className="px-2.5 py-1 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[11px] font-bold transition flex items-center gap-1 shadow-xs cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg bg-[#EEF4FE] hover:bg-[#E1ECFE] text-[#2563EB] text-[12px] font-semibold transition flex items-center gap-1 cursor-pointer"
                                 title="Tạo cuộc hội thoại mới"
                             >
                                 <Plus size={13} />
@@ -473,7 +477,7 @@ export default function UserPortalChatPage() {
                             <button
                                 type="button"
                                 onClick={() => setSidebarOpen(false)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-[#5C606C] hover:bg-slate-100 transition"
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-[#0B1B34] hover:bg-slate-100 transition cursor-pointer"
                                 title="Ẩn danh sách"
                             >
                                 <PanelLeftClose size={15} />
@@ -481,15 +485,14 @@ export default function UserPortalChatPage() {
                         </div>
                     </div>
 
-                    {/* Danh sách các phiên trò chuyện */}
-                    <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5">
+                    <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1.5">
                         {loadingSessions ? (
-                            <div className="p-4 text-center text-xs text-slate-400">
-                                Đang tải danh sách...
+                            <div className="p-4 text-center text-[13px] text-[#64748B]">
+                                Đang tải lịch sử hội thoại...
                             </div>
                         ) : sessions.length === 0 ? (
-                            <div className="p-4 text-center text-xs text-slate-400">
-                                Chưa có phiên trò chuyện nào trước đó.
+                            <div className="p-4 text-center text-[13px] text-[#64748B]">
+                                Chưa có cuộc trò chuyện nào trước đó.
                             </div>
                         ) : (
                             sessions.map((s) => {
@@ -506,148 +509,166 @@ export default function UserPortalChatPage() {
                                             fetchChatHistory(s.conversationId);
                                             isAutoScrollEnabled.current = true;
                                         }}
-                                        className={`w-full p-2.5 rounded-xl text-left transition flex items-start justify-between gap-2 cursor-pointer ${
+                                        className={`w-full p-3 rounded-xl text-left transition flex items-start justify-between gap-2 cursor-pointer border ${
                                             isActive
-                                                ? 'bg-[#F4F3FF] border border-[#DDD6FE] text-indigo-950 font-bold shadow-xs'
-                                                : 'hover:bg-white border border-transparent hover:border-[#EAECEF] text-slate-700'
+                                                ? 'bg-[#E3ECFD] border-[#D2E1FC] text-[#0B1B34]'
+                                                : 'bg-transparent border-transparent hover:bg-white hover:border-slate-200/80 text-[#334155]'
                                         }`}
                                     >
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-1.5">
-                                                <MessageSquare size={13} className={isActive ? 'text-[#5B3DF5]' : 'text-slate-400'} />
-                                                <span className="font-mono text-xs truncate">
+                                                <MessageSquare
+                                                    size={13}
+                                                    className={isActive ? 'text-[#2563EB]' : 'text-slate-400'}
+                                                />
+                                                <span className="font-mono text-[12.5px] font-bold truncate">
                                                     {s.ticketCode || s.conversationId}
                                                 </span>
                                             </div>
-                                            <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                                            <div className="text-[12px] text-[#526077] truncate mt-0.5">
                                                 {s.subject || 'Phiên hỗ trợ trực tuyến'}
                                             </div>
                                             {s.createdAt && (
-                                                <div className="text-[9px] text-slate-400 mt-1">
-                                                    {new Date(s.createdAt).toLocaleDateString('vi-VN')} {new Date(s.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                                                <div className="text-[11px] text-[#64748B] mt-1">
+                                                    {new Date(s.createdAt).toLocaleDateString('vi-VN')}{' '}
+                                                    {new Date(s.createdAt).toLocaleTimeString('vi-VN', {
+                                                        hour: '2-digit',
+                                                        minute: '2-digit',
+                                                    })}
                                                 </div>
                                             )}
                                         </div>
-                                        <ChevronRight size={14} className={isActive ? 'text-[#5B3DF5]' : 'text-slate-300'} />
+                                        <ChevronRight
+                                            size={14}
+                                            className={`shrink-0 mt-0.5 ${isActive ? 'text-[#2563EB]' : 'text-slate-300'}`}
+                                        />
                                     </button>
                                 );
                             })
                         )}
                     </div>
-                </div>
+                </aside>
 
-                {/* CỘT BÊN PHẢI: GIAO DIỆN CHAT HIỆN TẠI */}
+                {/* RIGHT COLUMN: ACTIVE CONVERSATION */}
                 <div className="flex-1 flex flex-col h-full min-w-0 min-h-0 bg-white relative">
-                    {/* Thanh tiêu đề phiên chat */}
-                    <div className="px-4 py-3 bg-[#FCFCFD]/80 border-b border-[#EAECEF] flex items-center justify-between gap-3 shrink-0">
-                        <div className="flex items-center gap-3">
+                    {/* Chat Header */}
+                    <div className="px-4 sm:px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
+                        <div className="flex items-center gap-3 min-w-0">
                             {!sidebarOpen && (
                                 <button
                                     type="button"
                                     onClick={() => setSidebarOpen(true)}
-                                    className="p-1.5 rounded-lg border border-[#EAECEF] hover:bg-white text-[#5C606C] transition"
+                                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-[#F4F7FB] text-[#475569] transition cursor-pointer"
                                     title="Mở danh sách phiên chat"
                                 >
                                     <PanelLeftOpen size={16} />
                                 </button>
                             )}
 
-                            <div className="relative">
+                            <div className="relative shrink-0">
                                 {needHumanSupport ? (
-                                    <div className="w-9 h-9 rounded-full bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-700 font-bold text-xs">
-                                        CSKH
+                                    <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#059669]">
+                                        <Headphones size={18} />
                                     </div>
                                 ) : (
-                                    <div className="w-9 h-9 rounded-2xl bg-sky-100 border border-sky-200 flex items-center justify-center p-1 shadow-xs">
+                                    <div className="w-9 h-9 rounded-xl bg-[#EEF4FE] border border-[#D2E1FC] flex items-center justify-center p-1">
                                         <SupportMascot size="sm" showHalo={false} />
                                     </div>
                                 )}
-                                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+                                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#10B981] ring-2 ring-white" />
                             </div>
 
-                            <div>
+                            <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                    <h3 className="font-semibold text-xs sm:text-sm text-[#0F1115] leading-none">
-                                        {needHumanSupport ? 'Chuyên Viên CSKH Lotus' : 'Trợ Lý Hỗ Trợ Trực Tuyến'}
-                                    </h3>
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                                        {needHumanSupport ? 'Tiếp quản' : 'Trực tuyến 24/7'}
+                                    <h2 className="font-bold text-[14.5px] text-[#0B1B34] truncate">
+                                        {needHumanSupport ? 'Chuyên viên hỗ trợ LotusCare' : 'Trợ lý AI LotusCare'}
+                                    </h2>
+                                    <span className="hidden lg:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-[#059669] shrink-0">
+                                        {needHumanSupport ? 'Chuyên viên đang hỗ trợ' : 'Trực tuyến'}
                                     </span>
                                 </div>
-                                <p className="text-[10px] text-slate-500 mt-0.5">
-                                    Phiên: <strong className="font-mono text-slate-700">{conversationId}</strong>
+                                <p className="text-[12px] text-[#64748B] truncate">
+                                    Mã hội thoại: <span className="font-mono font-semibold text-[#334155]">{conversationId}</span>
                                 </p>
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 shrink-0">
                             <button
                                 type="button"
                                 onClick={() => fetchChatHistory(conversationId)}
-                                className="p-1.5 rounded-xl border border-[#EAECEF] hover:bg-white text-[#5C606C] transition"
+                                className="p-2 rounded-lg border border-slate-200 hover:bg-[#F4F7FB] text-[#64748B] hover:text-[#0B1B34] transition cursor-pointer"
                                 title="Làm mới lịch sử chat"
                             >
-                                <RefreshCw size={14} className={loading ? 'animate-spin text-[#5B3DF5]' : ''} />
+                                <RefreshCw size={14} className={loading ? 'animate-spin text-[#2563EB]' : ''} />
                             </button>
+
                             {!needHumanSupport && (
                                 <button
                                     type="button"
                                     onClick={handleEscalateToHuman}
                                     disabled={loading}
-                                    className="px-2.5 py-1.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                                    title="Chuyển sang gặp chuyên viên hỗ trợ"
+                                    className="px-2.5 lg:px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-[#EEF4FE] hover:border-blue-200 text-[#0B1B34] hover:text-[#2563EB] text-[12.5px] font-semibold transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                                 >
-                                    <Headphones size={13} />
-                                    <span className="hidden sm:inline">Gặp nhân viên</span>
+                                    <Headphones size={13.5} />
+                                    <span className="hidden lg:inline">Gặp chuyên viên</span>
                                 </button>
                             )}
+
                             <button
                                 type="button"
                                 onClick={() => setVoiceReplyEnabled(!voiceReplyEnabled)}
-                                className={`p-1.5 rounded-xl transition ${
-                                    voiceReplyEnabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                                className={`p-2 rounded-lg transition cursor-pointer ${
+                                    voiceReplyEnabled
+                                        ? 'bg-[#EEF4FE] text-[#2563EB]'
+                                        : 'bg-[#F4F7FB] text-slate-400 hover:text-[#475569]'
                                 }`}
-                                title={voiceReplyEnabled ? 'Tắt đọc âm thanh' : 'Bật đọc âm thanh'}
+                                title={voiceReplyEnabled ? 'Tắt đọc phản hồi bằng giọng nói' : 'Bật đọc phản hồi bằng giọng nói'}
                             >
-                                {voiceReplyEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                                {voiceReplyEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
                             </button>
                         </div>
                     </div>
 
-                    {/* VÙNG HIỂN THỊ TIN NHẮN */}
+                    {/* Messages Area */}
                     <div
                         ref={chatContainerRef}
                         onScroll={handleScroll}
-                        className="flex-1 min-h-0 p-4 sm:p-5 overflow-y-auto space-y-4 bg-[#FCFCFD]/40 relative"
+                        className="flex-1 min-h-0 p-4 sm:p-6 overflow-y-auto space-y-4 bg-[#F4F7FB]/70 relative"
                     >
                         {showScrollBottom && (
                             <button
                                 type="button"
                                 onClick={() => scrollToBottom(true)}
-                                className="sticky top-2 float-right px-3 py-1.5 rounded-full bg-[#5B3DF5] hover:bg-[#4C30DC] text-white shadow-md transition flex items-center gap-1 text-xs font-semibold z-20 cursor-pointer"
+                                className="sticky top-2 float-right px-3.5 py-1.5 rounded-full bg-[#0B1C34] hover:bg-[#172C4D] text-white shadow-md transition inline-flex items-center gap-1 text-[12px] font-semibold z-20 cursor-pointer"
                             >
                                 <ChevronDown size={14} />
-                                <span>Cuộn xuống mới nhất</span>
+                                <span>Mới nhất</span>
                             </button>
                         )}
+
                         {messages.length === 0 ? (
-                            <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-4 max-w-md mx-auto">
-                                <div className="w-14 h-14 rounded-[18px] bg-sky-100/80 border border-sky-200 flex items-center justify-center shadow-xs">
+                            <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-5 max-w-lg mx-auto">
+                                <div className="w-14 h-14 rounded-2xl bg-[#EEF4FE] border border-[#D2E1FC] flex items-center justify-center">
                                     <SupportMascot size="lg" />
                                 </div>
                                 <div>
-                                    <h4 className="text-sm font-semibold text-[#0F1115]">Xin chào! Bạn cần hỗ trợ vấn đề gì hôm nay?</h4>
-                                    <p className="text-xs text-[#5C606C] mt-1.5 leading-relaxed">
-                                        Hãy gửi câu hỏi, mã đơn hàng hoặc số serial thiết bị cần kiểm tra. Yêu cầu của bạn sẽ được tiếp nhận và phân loại hỗ trợ tự động.
+                                    <h3 className="text-[17px] font-bold text-[#0B1B34]">
+                                        Xin chào! LotusCare có thể giúp gì cho bạn?
+                                    </h3>
+                                    <p className="text-[13.5px] text-[#526077] mt-1.5 leading-relaxed">
+                                        Gửi câu hỏi, mã đơn hàng (DH-...) hoặc số Serial thiết bị để được tra cứu và hỗ trợ ngay lập tức.
                                     </p>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full pt-2">
-                                    {sampleQuestions.map((q, idx) => (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full pt-1">
+                                    {SAMPLE_QUESTIONS.map((q) => (
                                         <button
-                                            key={idx}
+                                            key={q}
                                             type="button"
                                             onClick={() => handleSendMessage(undefined, q)}
-                                            className="p-2.5 rounded-xl bg-white border border-[#EAECEF] hover:border-indigo-400 hover:bg-[#F4F3FF]/50 text-left text-xs font-medium text-slate-700 transition"
+                                            className="p-3.5 rounded-xl bg-white border border-slate-200/80 hover:border-blue-300 hover:bg-[#EEF4FE]/60 text-left text-[13px] font-medium text-[#334155] hover:text-[#0B1B34] transition cursor-pointer"
                                         >
                                             {q}
                                         </button>
@@ -658,46 +679,73 @@ export default function UserPortalChatPage() {
                             messages.map((m, idx) => {
                                 const isUser = m.senderType === 'CUSTOMER';
                                 const isSystem = m.senderType === 'SYSTEM';
-                                const isAI = m.senderType === 'AI' || m.senderType === 'BOT';
+                                const isStaff = m.senderType === 'STAFF';
+
+                                if (isSystem) {
+                                    return (
+                                        <div key={m.id || idx} className="flex justify-center">
+                                            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#E3ECFD] border border-[#D2E1FC] text-[#0B1B34] text-[12.5px] font-medium max-w-lg">
+                                                <Bell size={13.5} className="text-[#2563EB] shrink-0" />
+                                                <span>{m.contentOriginal || m.content || m.message}</span>
+                                            </div>
+                                        </div>
+                                    );
+                                }
+
                                 return (
                                     <div
                                         key={m.id || idx}
                                         className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : ''}`}
                                     >
                                         {!isUser && (
-                                            <div className="w-7 h-7 rounded-xl bg-sky-50 border border-sky-200 p-0.5 flex items-center justify-center shrink-0 text-xs font-bold shadow-xs">
-                                                {isSystem ? '🔔' : m.senderType === 'STAFF' ? '🎧' : <SupportMascot size="sm" showHalo={false} />}
+                                            <div className="w-8 h-8 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center shrink-0">
+                                                {isStaff ? (
+                                                    <Headphones size={15} className="text-[#059669]" />
+                                                ) : (
+                                                    <SupportMascot size="sm" showHalo={false} />
+                                                )}
                                             </div>
                                         )}
-                                        <div className={`max-w-[80%] rounded-2xl p-3 text-xs sm:text-sm leading-relaxed shadow-xs ${
-                                            isUser 
-                                                ? 'bg-slate-900 text-white font-medium rounded-tr-none' 
-                                                : isSystem 
-                                                    ? 'bg-amber-50 border border-amber-200 text-amber-900 font-medium' 
-                                                    : 'bg-white border border-[#EAECEF] text-slate-800 rounded-tl-none'
-                                        }`}>
-                                            <p className="whitespace-pre-line">{m.contentOriginal || m.content || m.message}</p>
-                                            
-                                            <span className={`block text-[10px] mt-1 ${isUser ? 'text-slate-400 text-right' : 'text-slate-400'}`}>
-                                                {m.createdAt ? new Date(m.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''}
+                                        <div
+                                            className={`max-w-[80%] rounded-2xl px-4 py-3 text-[13.5px] sm:text-[14px] leading-relaxed ${
+                                                isUser
+                                                    ? 'bg-[#2563EB] text-white rounded-tr-md shadow-xs'
+                                                    : 'bg-white border border-slate-200/80 text-[#0B1B34] rounded-tl-md shadow-[0_1px_3px_rgba(15,23,42,0.03)]'
+                                            }`}
+                                        >
+                                            <p className="whitespace-pre-line">
+                                                {m.contentOriginal || m.content || m.message}
+                                            </p>
+                                            <span
+                                                className={`block text-[10.5px] mt-1.5 ${
+                                                    isUser ? 'text-blue-100 text-right' : 'text-[#64748B]'
+                                                }`}
+                                            >
+                                                {m.createdAt
+                                                    ? new Date(m.createdAt).toLocaleTimeString('vi-VN', {
+                                                          hour: '2-digit',
+                                                          minute: '2-digit',
+                                                      })
+                                                    : ''}
                                             </span>
                                         </div>
                                     </div>
                                 );
                             })
                         )}
+
                         {loading && (
                             <div className="flex items-start gap-2.5">
-                                <div className="w-7 h-7 rounded-xl bg-sky-50 border border-sky-200 p-0.5 flex items-center justify-center shrink-0 text-xs font-bold shadow-xs">
+                                <div className="w-8 h-8 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center shrink-0">
                                     <SupportMascot size="sm" showHalo={false} />
                                 </div>
-                                <div className="bg-white border border-[#EAECEF] text-slate-700 rounded-2xl rounded-tl-none p-3 shadow-xs flex items-center gap-3">
-                                    <div className="flex items-center gap-1.5 py-1">
-                                        <span className="w-2 h-2 rounded-full bg-[#5B3DF5] animate-bounce [animation-delay:-0.3s]" />
-                                        <span className="w-2 h-2 rounded-full bg-[#5B3DF5] animate-bounce [animation-delay:-0.15s]" />
-                                        <span className="w-2 h-2 rounded-full bg-[#5B3DF5] animate-bounce" />
+                                <div className="bg-white border border-slate-200/80 text-[#334155] rounded-2xl rounded-tl-md px-4 py-3 flex items-center gap-3">
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="w-2 h-2 rounded-full bg-[#2563EB] animate-bounce [animation-delay:-0.3s]" />
+                                        <span className="w-2 h-2 rounded-full bg-[#2563EB] animate-bounce [animation-delay:-0.15s]" />
+                                        <span className="w-2 h-2 rounded-full bg-[#2563EB] animate-bounce" />
                                     </div>
-                                    <span className="text-xs text-slate-500 font-medium">
+                                    <span className="text-[13px] text-[#64748B] font-medium">
                                         Trợ lý AI đang chuẩn bị phản hồi...
                                     </span>
                                 </div>
@@ -706,26 +754,29 @@ export default function UserPortalChatPage() {
                         <div ref={messagesEndRef} />
                     </div>
 
-                    {/* KHUNG NHẬP TIN NHẮN */}
-                    <form onSubmit={handleSendMessage} className="p-3 bg-white border-t border-[#EAECEF] flex items-center gap-2">
+                    {/* Input Bar */}
+                    <form
+                        onSubmit={handleSendMessage}
+                        className="p-3.5 bg-white border-t border-slate-200/80 flex items-center gap-2.5 shrink-0"
+                    >
                         <input
                             type="text"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
-                            placeholder="Nhập nội dung cần hỗ trợ (câu hỏi, mã đơn, số serial máy)..."
-                            className="flex-1 px-4 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-xs sm:text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#5B3DF5] transition font-medium"
+                            aria-label="Nhập tin nhắn hỗ trợ"
+                            placeholder="Nhập câu hỏi, mã đơn hàng (DH-...) hoặc số Serial thiết bị..."
+                            className="flex-1 px-4 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] text-[#0B1B34] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 transition-colors"
                         />
                         <button
                             type="submit"
                             disabled={loading || !input.trim()}
-                            className="px-4 py-2.5 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] active:bg-indigo-800 text-white font-bold text-xs sm:text-sm transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-40"
+                            className="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[14px] transition-colors inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-40"
                         >
                             <span>Gửi</span>
                             <Send size={14} />
                         </button>
                     </form>
                 </div>
-            </div>
             </div>
         </div>
     );

@@ -467,17 +467,17 @@ public class PortalService {
         String evidenceUrl = sanitizeHttpUrlOrEmpty(req.get("evidenceUrl") != null ? req.get("evidenceUrl").toString() : "");
 
         // Tự động phân công nhân viên Kế toán / Tài chính có tải hiện tại thấp nhất (Luồng L09)
-        Department refundDept = departments.findByCode("ACCOUNTING")
-                .or(() -> departments.findByCode("KE_TOAN"))
-                .or(() -> departments.findByCode("FINANCE"))
-                .or(() -> departments.findByCode("SUPPORT"))
+        Department refundDept = departments.findFirstByCodeOrderByIdAsc("ACCOUNTING")
+                .or(() -> departments.findFirstByCodeOrderByIdAsc("KE_TOAN"))
+                .or(() -> departments.findFirstByCodeOrderByIdAsc("FINANCE"))
+                .or(() -> departments.findFirstByCodeOrderByIdAsc("SUPPORT"))
                 .orElse(null);
         Staff assignedStaff = null;
         if (refundDept != null) {
             assignedStaff = staffRepo.findFirstByDepartmentIdAndActiveTrueOrderByCurrentLoadAsc(refundDept.getId()).orElse(null);
         }
         if (assignedStaff == null) {
-            Department supportDept = departments.findByCode("SUPPORT").orElse(null);
+            Department supportDept = departments.findFirstByCodeOrderByIdAsc("SUPPORT").orElse(null);
             if (supportDept != null) {
                 assignedStaff = staffRepo.findFirstByDepartmentIdAndActiveTrueOrderByCurrentLoadAsc(supportDept.getId()).orElse(null);
             }
@@ -627,10 +627,10 @@ public class PortalService {
         }
 
         // Tự động phân công kỹ thuật viên phòng TECH có tải thấp nhất (Luồng L10)
-        Department techDept = departments.findByCode("TECH")
-                .or(() -> departments.findByCode("TECHNICAL"))
-                .or(() -> departments.findByCode("KY_THUAT"))
-                .or(() -> departments.findByCode("SUPPORT"))
+        Department techDept = departments.findFirstByCodeOrderByIdAsc("TECH")
+                .or(() -> departments.findFirstByCodeOrderByIdAsc("TECHNICAL"))
+                .or(() -> departments.findFirstByCodeOrderByIdAsc("KY_THUAT"))
+                .or(() -> departments.findFirstByCodeOrderByIdAsc("SUPPORT"))
                 .orElse(null);
 
         Staff assignedTech = null;
@@ -638,7 +638,7 @@ public class PortalService {
             assignedTech = staffRepo.findFirstByDepartmentIdAndActiveTrueOrderByCurrentLoadAsc(techDept.getId()).orElse(null);
         }
         if (assignedTech == null) {
-            Department supportDept = departments.findByCode("SUPPORT").orElse(null);
+            Department supportDept = departments.findFirstByCodeOrderByIdAsc("SUPPORT").orElse(null);
             if (supportDept != null) {
                 assignedTech = staffRepo.findFirstByDepartmentIdAndActiveTrueOrderByCurrentLoadAsc(supportDept.getId()).orElse(null);
             }
@@ -791,9 +791,9 @@ public class PortalService {
         Priority priority = (severity == Severity.CRITICAL) ? Priority.P1 :
                             (severity == Severity.MINOR) ? Priority.P3 : Priority.P2;
 
-        Department targetDept = departments.findByCode(deptCode).orElse(null);
+        Department targetDept = departments.findFirstByCodeOrderByIdAsc(deptCode).orElse(null);
         if (targetDept == null) {
-            targetDept = departments.findByCode("SUPPORT").orElse(null);
+            targetDept = departments.findFirstByCodeOrderByIdAsc("SUPPORT").orElse(null);
         }
 
         // ==============================================================
@@ -805,7 +805,7 @@ public class PortalService {
             assignedStaff = staffRepo.findFirstByDepartmentIdAndActiveTrueOrderByCurrentLoadAsc(targetDept.getId()).orElse(null);
         }
         if (assignedStaff == null) {
-            Department supportDept = departments.findByCode("SUPPORT").orElse(null);
+            Department supportDept = departments.findFirstByCodeOrderByIdAsc("SUPPORT").orElse(null);
             if (supportDept != null) {
                 assignedStaff = staffRepo.findFirstByDepartmentIdAndActiveTrueOrderByCurrentLoadAsc(supportDept.getId()).orElse(null);
             }

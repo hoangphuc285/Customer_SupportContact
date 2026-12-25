@@ -88,7 +88,7 @@ public class AuthService {
         s.setTelegramChatId(req.telegramChatId());
         s.setRole(StaffRole.valueOf(req.role().name()));
         if (req.departmentCode() != null) {
-            s.setDepartment(departments.findByCode(req.departmentCode())
+            s.setDepartment(departments.findFirstByCodeOrderByIdAsc(req.departmentCode())
                     .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Phong ban khong ton tai")));
         }
         s = staffRepo.save(s);

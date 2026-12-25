@@ -15,7 +15,7 @@ type Tone = 'emerald' | 'violet' | 'sky' | 'amber' | 'rose' | 'slate';
 
 const TONE_CLASSES: Record<Tone, string> = {
     emerald: 'bg-[#ECFDF5] text-[#047857] border-[#D1FAE5]',
-    violet: 'bg-[#F4F3FF] text-[#4C30DC] border-[#DDD6FE]',
+    violet: 'bg-[#EEF4FE] text-[#2563EB] border-[#D2E1FC]',
     sky: 'bg-[#F0F9FF] text-[#0369A1] border-[#BAE6FD]',
     amber: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
     rose: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',

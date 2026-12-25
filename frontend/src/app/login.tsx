@@ -120,17 +120,17 @@ export default function LoginPage() {
             } else {
                 let fallback = 'Email hoặc mật khẩu không chính xác!';
                 if (res.status === 403) {
-                    fallback = 'Máy chủ từ chối yêu cầu (HTTP 403 — kiểm tra cấu hình CORS_ALLOWED_ORIGINS).';
+                    fallback = 'Không thể xác thực yêu cầu đăng nhập lúc này. Vui lòng thử lại sau.';
                 } else if (res.status >= 500) {
-                    fallback = `Máy chủ Backend đang khởi động hoặc lỗi (HTTP ${res.status}). Vui lòng thử lại sau giây lát.`;
+                    fallback = 'Hệ thống đang tạm bận. Vui lòng thử lại sau giây lát.';
                 } else if (res.status === 404) {
-                    fallback = `Không tìm thấy API đăng nhập tại ${API_BASE || window.location.origin}/api/auth/login (HTTP 404).`;
+                    fallback = 'Dịch vụ đăng nhập tạm thời gián đoạn. Vui lòng thử lại sau.';
                 }
                 const message = (data && (data.error || data.message)) || fallback;
                 setError(message);
             }
         } catch (err) {
-            setError(`Không thể kết nối đến máy chủ API (${API_BASE}). Hãy đảm bảo backend đang chạy.`);
+            setError('Không thể kết nối tới hệ thống. Vui lòng kiểm tra kết nối mạng và thử lại sau.');
         } finally {
             setLoading(false);
         }
@@ -176,7 +176,7 @@ export default function LoginPage() {
                                         activeTab === 'STAFF' ? 'bg-[#5cb334] text-white shadow-sm' : 'text-white/60 hover:text-white'
                                     }`}
                                 >
-                                    CSKH
+                                    Nhân viên
                                 </button>
                             </div>
                         </div>
@@ -270,7 +270,7 @@ export default function LoginPage() {
                                     href="/user/faq" 
                                     className="text-xs text-white/70 hover:text-white transition cursor-pointer"
                                 >
-                                    Cần hỗ trợ đăng nhập? Liên hệ CSKH
+                                    Cần hỗ trợ đăng nhập? Liên hệ chăm sóc khách hàng
                                 </Link>
                             </div>
                         </form>
@@ -287,7 +287,7 @@ export default function LoginPage() {
                     {/* BOTTOM INFO BAR */}
                     <div className="relative z-10 text-center text-[11px] text-white/60 pt-2 flex items-center justify-center gap-2">
                         <ShieldCheck size={13} className="text-lime-400/80" />
-                        <span>LotusCare • Xác thực JWT an toàn</span>
+                        <span>LotusCare • Bảo mật thông tin đăng nhập</span>
                     </div>
                 </div>
             </div>

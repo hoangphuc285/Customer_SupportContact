@@ -250,7 +250,7 @@ export default function FloatingContactDock() {
     };
 
     return (
-        <aside aria-label="Support Contact Dock" className="fixed bottom-5 right-5 z-50 flex flex-col items-end select-none">
+        <aside aria-label="Hộp hỗ trợ trực tuyến LotusCare" className="fixed bottom-5 right-5 z-50 flex flex-col items-end select-none">
             {/* SPEECH BUBBLE GỢI Ý */}
             {!isOpen && !dismissedTooltip && (
                 <div className="mb-3 mr-1 bg-white border border-[#EAECEF] text-[#0F1115] text-xs px-3.5 py-2 rounded-xl shadow-[0_12px_30px_-10px_rgba(15,17,21,0.16)] relative flex items-center gap-2 max-w-xs">
@@ -274,7 +274,7 @@ export default function FloatingContactDock() {
             {isOpen && (
                 <div className="mb-3 w-[92vw] sm:w-[400px] h-[560px] max-h-[84vh] bg-white rounded-[18px] border border-[#EAECEF] shadow-[0_24px_60px_-20px_rgba(15,17,21,0.25)] flex flex-col overflow-hidden">
                     {/* HEADER WIDGET */}
-                    <div className="p-3.5 bg-[#0B0A10] text-white flex items-center justify-between" style={{ backgroundImage: 'radial-gradient(ellipse 80% 100% at 50% 0%, rgba(110, 74, 245, 0.55) 0%, rgba(11, 10, 16, 0) 80%)' }}>
+                    <div className="p-3.5 bg-[#0B1C34] text-white flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
                             <div className="w-9 h-9 rounded-2xl bg-white/20 p-0.5 flex items-center justify-center backdrop-blur-md">
                                 <SupportMascot size="sm" showHalo={false} />
@@ -325,16 +325,16 @@ export default function FloatingContactDock() {
                                 type="button"
                                 onClick={() => setActiveTab('CHAT')}
                                 className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition cursor-pointer ${
-                                    activeTab === 'CHAT' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                    activeTab === 'CHAT' ? 'bg-white text-[#2563EB] shadow-xs' : 'text-slate-600 hover:text-slate-900'
                                 }`}
                             >
-                                Chat AI
+                                Trò chuyện
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('CHANNELS')}
                                 className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition cursor-pointer ${
-                                    activeTab === 'CHANNELS' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                                    activeTab === 'CHANNELS' ? 'bg-white text-[#2563EB] shadow-xs' : 'text-slate-600 hover:text-slate-900'
                                 }`}
                             >
                                 Kênh khác
@@ -453,12 +453,12 @@ export default function FloatingContactDock() {
                             {/* ATTACHMENT URL INPUT */}
                             {showAttachInput && (
                                 <div className="px-3 py-1.5 bg-slate-100 border-t border-slate-200 flex items-center gap-2 text-[11px]">
-                                    <span className="text-slate-600 font-semibold shrink-0">URL ảnh:</span>
+                                    <span className="text-slate-600 font-semibold shrink-0">Link ảnh:</span>
                                     <input
                                         type="text"
                                         value={attachmentUrl}
                                         onChange={(e) => setAttachmentUrl(e.target.value)}
-                                        placeholder="Dán link ảnh lỗi sản phẩm..."
+                                        placeholder="Dán đường dẫn ảnh lỗi sản phẩm..."
                                         className="flex-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs text-slate-800"
                                     />
                                     <button
@@ -477,9 +477,9 @@ export default function FloatingContactDock() {
                                     type="button"
                                     onClick={() => setShowAttachInput(!showAttachInput)}
                                     className={`p-2 rounded-xl border transition cursor-pointer ${
-                                        showAttachInput || attachmentUrl ? 'bg-indigo-50 border-indigo-300 text-indigo-600' : 'bg-slate-50 border-slate-200 text-slate-400 hover:text-slate-600'
+                                        showAttachInput || attachmentUrl ? 'bg-[#EEF4FE] border-blue-300 text-[#2563EB]' : 'bg-slate-50 border-slate-200 text-slate-400 hover:text-slate-600'
                                     }`}
-                                    title="Đính kèm ảnh bằng chứng"
+                                    title="Đính kèm ảnh minh chứng"
                                 >
                                     <ImageIcon size={15} />
                                 </button>
@@ -488,14 +488,14 @@ export default function FloatingContactDock() {
                                     type="text"
                                     value={input}
                                     onChange={(e) => setInput(e.target.value)}
-                                    placeholder="Nhập mã đơn hàng, số serial hoặc câu hỏi..."
-                                    className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-600 transition"
+                                    placeholder="Nhập mã đơn hàng, số Serial hoặc câu hỏi..."
+                                    className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] transition"
                                 />
 
                                 <button
                                     type="submit"
                                     disabled={loading || !input.trim()}
-                                    className="p-2 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white transition flex items-center justify-center cursor-pointer disabled:opacity-40"
+                                    className="p-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition flex items-center justify-center cursor-pointer disabled:opacity-40"
                                 >
                                     <Send size={15} />
                                 </button>
@@ -506,12 +506,12 @@ export default function FloatingContactDock() {
                                 <Link 
                                     href="/user/chat" 
                                     onClick={() => setIsOpen(false)}
-                                    className="text-indigo-600 font-bold hover:underline flex items-center gap-1"
+                                    className="text-[#2563EB] font-bold hover:underline flex items-center gap-1"
                                 >
-                                    <span>Mở toàn màn hình & Đàm thoại</span>
+                                    <span>Mở trang chat đầy đủ</span>
                                     <ExternalLink size={10} />
                                 </Link>
-                                <span className="text-slate-400 font-medium">LotusCare Support</span>
+                                <span className="text-slate-400 font-medium">Hỗ trợ LotusCare</span>
                             </div>
                         </div>
                     )}
@@ -529,28 +529,28 @@ export default function FloatingContactDock() {
                                         <Clock size={17} />
                                     </div>
                                     <div>
-                                        <h5 className="font-bold text-xs text-slate-900 group-hover:text-blue-600">Lịch sử & Vé hỗ trợ</h5>
-                                        <p className="text-[10px] text-slate-500">Xem tiến trình các ticket của bạn</p>
+                                        <h5 className="font-bold text-xs text-slate-900 group-hover:text-blue-600">Phiếu hỗ trợ của tôi</h5>
+                                        <p className="text-[10px] text-slate-500">Theo dõi tiến trình xử lý từng phiếu</p>
                                     </div>
                                 </div>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">Ticket</span>
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">Phiếu</span>
                             </Link>
 
                             <Link
                                 href="/user/new"
                                 onClick={() => setIsOpen(false)}
-                                className="p-3 rounded-2xl bg-white border border-slate-200 hover:border-indigo-400 hover:shadow-xs transition flex items-center justify-between group"
+                                className="p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-xs transition flex items-center justify-between group"
                             >
                                 <div className="flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                    <div className="w-9 h-9 rounded-xl bg-[#EEF4FE] text-[#2563EB] flex items-center justify-center group-hover:scale-110 transition-transform">
                                         <Sparkles size={17} />
                                     </div>
                                     <div>
-                                        <h5 className="font-bold text-xs text-slate-900 group-hover:text-indigo-600">Gửi phiếu yêu cầu mới</h5>
+                                        <h5 className="font-bold text-xs text-slate-900 group-hover:text-[#2563EB]">Gửi phiếu yêu cầu mới</h5>
                                         <p className="text-[10px] text-slate-500">Biểu mẫu gửi hỗ trợ nhanh chóng</p>
                                     </div>
                                 </div>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">Mới</span>
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EEF4FE] text-[#2563EB]">Mới</span>
                             </Link>
 
                             <Link
@@ -563,11 +563,11 @@ export default function FloatingContactDock() {
                                         <HelpCircle size={17} />
                                     </div>
                                     <div>
-                                        <h5 className="font-bold text-xs text-slate-900 group-hover:text-emerald-600">Trung tâm trợ giúp (FAQ)</h5>
-                                        <p className="text-[10px] text-slate-500">Tra cứu bài viết tri thức</p>
+                                        <h5 className="font-bold text-xs text-slate-900 group-hover:text-emerald-600">Trung tâm trợ giúp</h5>
+                                        <p className="text-[10px] text-slate-500">Xem câu hỏi thường gặp và chính sách</p>
                                     </div>
                                 </div>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">FAQ</span>
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Hỏi đáp</span>
                             </Link>
 
                             <a
@@ -594,7 +594,7 @@ export default function FloatingContactDock() {
             <button
                 type="button"
                 onClick={() => setIsOpen(!isOpen)}
-                className="group relative flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-semibold text-xs shadow-[0_14px_32px_-10px_rgba(91,61,245,0.65)] transition-colors cursor-pointer"
+                className="group relative flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-xs shadow-[0_14px_32px_-10px_rgba(37,99,235,0.55)] transition-colors cursor-pointer"
             >
                 <MessageSquare size={16} className="shrink-0" />
                 <span className="text-[13px] font-semibold tracking-tight">Hỗ trợ 24/7</span>
