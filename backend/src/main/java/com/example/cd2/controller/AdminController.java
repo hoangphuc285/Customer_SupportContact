@@ -67,6 +67,13 @@ public class AdminController {
         return ResponseEntity.ok(adminService.toggleStaffStatus(id));
     }
 
+    @PatchMapping("/staff/{id}/capacity")
+    public ResponseEntity<Map<String, Object>> updateCapacity(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(adminService.updateStaffCapacity(id, body));
+    }
+
     // ==========================================
     // 3. SLA RULES CRUD
     // ==========================================

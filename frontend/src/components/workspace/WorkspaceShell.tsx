@@ -55,6 +55,8 @@ export function WorkspaceShell({
     userName,
     userRole,
     onLogout,
+    sidebarStatusSlot,
+    mobileHeaderSlot,
     storageKey = 'lotuscare_sidebar_collapsed',
     children,
 }: {
@@ -66,6 +68,8 @@ export function WorkspaceShell({
     userName: string;
     userRole: string;
     onLogout: () => void;
+    sidebarStatusSlot?: (isMini: boolean) => React.ReactNode;
+    mobileHeaderSlot?: React.ReactNode;
     storageKey?: string;
     children: React.ReactNode;
 }) {
@@ -249,6 +253,13 @@ export function WorkspaceShell({
                     </button>
                 </div>
 
+                {/* Optional Status Slot (e.g. Staff On-Duty Switch) */}
+                {sidebarStatusSlot && (
+                    <div className={cn('px-3 pb-3', isMini && 'px-2 flex justify-center')}>
+                        {sidebarStatusSlot(isMini)}
+                    </div>
+                )}
+
                 {/* Grouped Navigation */}
                 <nav aria-label="Điều hướng chính" className="flex-1 overflow-y-auto px-2.5 pb-4 space-y-5">
                     {groups.map((grp, gIdx) => (
@@ -423,18 +434,21 @@ export function WorkspaceShell({
                             </span>
                         )}
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setPaletteOpen(true);
-                            setPaletteQuery('');
-                            setPaletteIdx(0);
-                        }}
-                        className="p-1.5 rounded-lg text-[#6B7280] hover:bg-[#F3F4F6] cursor-pointer"
-                        aria-label="Tìm nhanh"
-                    >
-                        <Search size={17} />
-                    </button>
+                    <div className="flex items-center gap-2">
+                        {mobileHeaderSlot}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setPaletteOpen(true);
+                                setPaletteQuery('');
+                                setPaletteIdx(0);
+                            }}
+                            className="p-1.5 rounded-lg text-[#6B7280] hover:bg-[#F3F4F6] cursor-pointer"
+                            aria-label="Tìm nhanh"
+                        >
+                            <Search size={17} />
+                        </button>
+                    </div>
                 </header>
 
                 <main className="flex-1 min-w-0">{children}</main>

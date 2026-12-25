@@ -37,7 +37,9 @@ interface StaffItem {
     email: string;
     role: string;
     active: boolean;
+    onDuty?: boolean;
     currentLoad: number;
+    maxLoad?: number;
     telegramChatId?: string | null;
     createdAt?: string;
     departmentId?: number;
@@ -126,8 +128,15 @@ export default function AdminStaffPage() {
     const [roleUpdating, setRoleUpdating] = useState(false);
 
     const [editModalStaff, setEditModalStaff] = useState<StaffItem | null>(null);
-    const [editForm, setEditForm] = useState({ fullName: '', departmentCode: 'SUPPORT', telegramChatId: '' });
+    const [editForm, setEditForm] = useState({
+        fullName: '',
+        departmentCode: 'SUPPORT',
+        telegramChatId: '',
+        maxLoad: '20',
+        onDuty: true,
+    });
     const [editUpdating, setEditUpdating] = useState(false);
+    const [togglingDutyId, setTogglingDutyId] = useState<number | null>(null);
 
     const [actionMsg, setActionMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
     const [authError, setAuthError] = useState<string | null>(null);
@@ -265,14 +274,51 @@ export default function AdminStaffPage() {
         }
     };
 
+    const handleToggleDuty = async (staff: StaffItem) => {
+        const nextDuty = !(staff.onDuty ?? true);
+        setTogglingDutyId(staff.id);
+        try {
+            const res = await fetch(`${API_BASE}/api/admin/staff/${staff.id}/capacity`, {
+                method: 'PATCH',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({ onDuty: nextDuty }),
+            });
+            if (res.ok) {
+                setActionMsg({
+                    tone: 'success',
+                    text: `Đã chuyển "${staff.fullName}" sang trạng thái ${nextDuty ? 'Đang trực' : 'Tạm bận'}.`,
+                });
+                fetchStaffList();
+            } else {
+                const errData = await res.json().catch(() => null);
+                setActionMsg({ tone: 'error', text: errData?.error || 'Không thể cập nhật ca trực.' });
+            }
+        } catch {
+            setActionMsg({ tone: 'error', text: 'Lỗi kết nối máy chủ.' });
+        } finally {
+            setTogglingDutyId(null);
+        }
+    };
+
     const handleSaveEdit = async () => {
         if (!editModalStaff) return;
+        const parsedMaxLoad = Number(editForm.maxLoad);
+        if (!Number.isInteger(parsedMaxLoad) || parsedMaxLoad < 1 || parsedMaxLoad > 100) {
+            setActionMsg({ tone: 'error', text: 'Tải tối đa (maxLoad) phải là số nguyên từ 1 đến 100.' });
+            return;
+        }
         setEditUpdating(true);
         try {
             const res = await fetch(`${API_BASE}/api/admin/staff/${editModalStaff.id}`, {
                 method: 'PUT',
                 headers: getAuthHeaders(true),
-                body: JSON.stringify(editForm),
+                body: JSON.stringify({
+                    fullName: editForm.fullName,
+                    departmentCode: editForm.departmentCode,
+                    telegramChatId: editForm.telegramChatId,
+                    maxLoad: String(parsedMaxLoad),
+                    onDuty: String(editForm.onDuty),
+                }),
             });
             if (res.ok) {
                 setActionMsg({ tone: 'success', text: `Đã cập nhật thông tin nhân sự "${editModalStaff.fullName}".` });
@@ -328,7 +374,7 @@ export default function AdminStaffPage() {
     const handleExportCsv = () => {
         exportRowsToCsv(
             'lotuscare-staff.csv',
-            ['ID', 'Họ tên', 'Email', 'Vai trò', 'Mã phòng ban', 'Phòng ban', 'Tải hiện tại', 'Trạng thái'],
+            ['ID', 'Họ tên', 'Email', 'Vai trò', 'Mã phòng ban', 'Phòng ban', 'Tải hiện tại', 'Tải tối đa', 'Ca trực', 'Trạng thái'],
             filteredStaff.map((s) => [
                 s.id,
                 s.fullName,
@@ -337,6 +383,8 @@ export default function AdminStaffPage() {
                 s.departmentCode || 'SUPPORT',
                 s.departmentName || 'Chăm sóc khách hàng',
                 s.currentLoad,
+                s.maxLoad ?? 10,
+                (s.onDuty ?? true) ? 'Đang trực' : 'Tạm bận',
                 s.active ? 'Hoạt động' : 'Đã khóa',
             ])
         );
@@ -446,8 +494,9 @@ export default function AdminStaffPage() {
                             <th className={wsTable.th}>Email</th>
                             <th className={wsTable.th}>Phòng ban</th>
                             <th className={wsTable.th}>Vai trò</th>
-                            <th className={wsTable.thRight}>Tải ticket</th>
-                            <th className={wsTable.th}>Trạng thái</th>
+                            <th className={wsTable.thRight}>Tải / Giới hạn</th>
+                            <th className={wsTable.th}>Ca trực</th>
+                            <th className={wsTable.th}>Tài khoản</th>
                             <th className={wsTable.thRight}>Thao tác</th>
                         </tr>
                     </thead>
@@ -485,8 +534,37 @@ export default function AdminStaffPage() {
                                     <td className={wsTable.td}>
                                         <StatusBadge tone={roleCfg.tone}>{staff.role}</StatusBadge>
                                     </td>
-                                    <td className={`${wsTable.tdRight} font-semibold text-[#111827]`}>
-                                        {staff.currentLoad}
+                                    <td className={`${wsTable.tdRight} font-mono font-semibold`}>
+                                        <span
+                                            className={
+                                                staff.currentLoad >= (staff.maxLoad ?? 10)
+                                                    ? 'text-[#DC2626]'
+                                                    : 'text-[#111827]'
+                                            }
+                                        >
+                                            {staff.currentLoad}
+                                        </span>
+                                        <span className="text-[#9CA3AF] font-normal">/{staff.maxLoad ?? 10}</span>
+                                    </td>
+                                    <td className={wsTable.td}>
+                                        <button
+                                            type="button"
+                                            disabled={togglingDutyId === staff.id}
+                                            onClick={() => handleToggleDuty(staff)}
+                                            title="Nhấn để đổi trạng thái ca trực (Đang trực / Tạm bận)"
+                                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11.5px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+                                                (staff.onDuty ?? true)
+                                                    ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857] hover:bg-[#D1FAE5]'
+                                                    : 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309] hover:bg-[#FEF3C7]'
+                                            }`}
+                                        >
+                                            <span
+                                                className={`w-1.5 h-1.5 rounded-full ${
+                                                    (staff.onDuty ?? true) ? 'bg-emerald-500' : 'bg-amber-500'
+                                                }`}
+                                            />
+                                            <span>{(staff.onDuty ?? true) ? 'Đang trực' : 'Tạm bận'}</span>
+                                        </button>
                                     </td>
                                     <td className={wsTable.td}>
                                         <StatusBadge dot tone={staff.active ? 'success' : 'danger'}>
@@ -514,6 +592,8 @@ export default function AdminStaffPage() {
                                                         fullName: staff.fullName,
                                                         departmentCode: staff.departmentCode || 'SUPPORT',
                                                         telegramChatId: staff.telegramChatId || '',
+                                                        maxLoad: String(staff.maxLoad ?? 10),
+                                                        onDuty: staff.onDuty ?? true,
                                                     });
                                                 }}
                                                 className="p-1.5 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-[#4B5563] cursor-pointer transition-colors"
@@ -793,6 +873,32 @@ export default function AdminStaffPage() {
                                     placeholder="Telegram Chat ID"
                                     className={wsInputClass}
                                 />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3.5 items-end">
+                                <div>
+                                    <label className="text-[12px] font-medium text-[#374151] block mb-1">
+                                        Tải tối đa (maxLoad)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={100}
+                                        value={editForm.maxLoad}
+                                        onChange={(e) => setEditForm({ ...editForm, maxLoad: e.target.value })}
+                                        className={`${wsInputClass} font-mono`}
+                                    />
+                                </div>
+                                <label className="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-[#E5E7EB] bg-[#FCFCFD] cursor-pointer select-none h-[38px]">
+                                    <input
+                                        type="checkbox"
+                                        checked={editForm.onDuty}
+                                        onChange={(e) => setEditForm({ ...editForm, onDuty: e.target.checked })}
+                                        className="w-4 h-4 rounded border-[#D1D5DB] accent-[#10B981] cursor-pointer"
+                                    />
+                                    <span className="text-[12.5px] font-medium text-[#111827]">
+                                        {editForm.onDuty ? 'Đang trực' : 'Tạm bận'}
+                                    </span>
+                                </label>
                             </div>
                         </div>
                         <div className="px-5 py-3.5 bg-[#FCFCFD] border-t border-[#E5E7EB] flex justify-end gap-2">

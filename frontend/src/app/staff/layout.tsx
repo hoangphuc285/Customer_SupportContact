@@ -104,6 +104,13 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     const [deptCode, setDeptCode] = useState('SUPPORT');
     const [deptName, setDeptName] = useState('');
     const [ready, setReady] = useState(false);
+    const [dutyInfo, setDutyInfo] = useState<{
+        hasStaffProfile: boolean;
+        onDuty: boolean;
+        currentLoad: number;
+        maxLoad: number;
+    } | null>(null);
+    const [dutySaving, setDutySaving] = useState(false);
 
     useEffect(() => {
         if (pathname === '/staff/login') {
@@ -162,8 +169,48 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
                     applyUser(merged);
                 })
                 .catch(() => {});
+
+            fetch(`${API_BASE}/api/staff/me/duty`, { headers: getAuthHeaders() })
+                .then((res) => (res.ok ? res.json() : null))
+                .then((duty) => {
+                    if (duty && duty.hasStaffProfile) {
+                        setDutyInfo({
+                            hasStaffProfile: true,
+                            onDuty: Boolean(duty.onDuty),
+                            currentLoad: Number(duty.currentLoad ?? 0),
+                            maxLoad: Number(duty.maxLoad ?? 10),
+                        });
+                    }
+                })
+                .catch(() => {});
         }
     }, [pathname, router]);
+
+    const handleToggleDuty = async () => {
+        if (!dutyInfo || dutySaving) return;
+        const nextDuty = !dutyInfo.onDuty;
+        setDutySaving(true);
+        try {
+            const res = await fetch(`${API_BASE}/api/staff/me/duty`, {
+                method: 'PATCH',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({ onDuty: nextDuty }),
+            });
+            if (res.ok) {
+                const updated = await res.json().catch(() => null);
+                setDutyInfo({
+                    hasStaffProfile: true,
+                    onDuty: updated ? Boolean(updated.onDuty) : nextDuty,
+                    currentLoad: Number(updated?.currentLoad ?? dutyInfo.currentLoad),
+                    maxLoad: Number(updated?.maxLoad ?? dutyInfo.maxLoad),
+                });
+            }
+        } catch {
+            // Keep existing state on network failure
+        } finally {
+            setDutySaving(false);
+        }
+    };
 
     const handleLogout = () => {
         if (confirm('Bạn có chắc chắn muốn đăng xuất khỏi Cổng CSKH?')) {
@@ -251,6 +298,103 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
             userRole={agentRoleTitle}
             onLogout={handleLogout}
             storageKey="lotuscare_staff_sidebar_collapsed"
+            sidebarStatusSlot={
+                dutyInfo?.hasStaffProfile
+                    ? (isMini) => {
+                          const on = dutyInfo.onDuty;
+                          const label = on ? 'Đang trực' : 'Tạm bận';
+                          const loadText = `${dutyInfo.currentLoad}/${dutyInfo.maxLoad}`;
+                          if (isMini) {
+                              return (
+                                  <button
+                                      type="button"
+                                      disabled={dutySaving}
+                                      onClick={handleToggleDuty}
+                                      title={`${label} (Tải ${loadText}) — Nhấn để đổi ca trực`}
+                                      aria-label={`Trạng thái ${label}, nhấn để chuyển`}
+                                      className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer disabled:opacity-60 ${
+                                          on
+                                              ? 'bg-[#ECFDF5] border-[#A7F3D0] hover:bg-[#D1FAE5]'
+                                              : 'bg-[#FFFBEB] border-[#FDE68A] hover:bg-[#FEF3C7]'
+                                      }`}
+                                  >
+                                      <span
+                                          className={`w-2.5 h-2.5 rounded-full ${
+                                              on ? 'bg-emerald-500 ring-2 ring-emerald-200' : 'bg-amber-500 ring-2 ring-amber-200'
+                                          }`}
+                                      />
+                                  </button>
+                              );
+                          }
+                          return (
+                              <button
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={on}
+                                  disabled={dutySaving}
+                                  onClick={handleToggleDuty}
+                                  className={`w-full px-2.5 py-2 rounded-lg border flex items-center justify-between gap-2 text-left transition-colors cursor-pointer disabled:opacity-60 ${
+                                      on
+                                          ? 'bg-[#ECFDF5]/80 border-[#A7F3D0] hover:bg-[#ECFDF5]'
+                                          : 'bg-[#FFFBEB]/80 border-[#FDE68A] hover:bg-[#FFFBEB]'
+                                  }`}
+                              >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                      <span
+                                          className={`w-2 h-2 rounded-full shrink-0 ${
+                                              on ? 'bg-emerald-500' : 'bg-amber-500'
+                                          }`}
+                                      />
+                                      <div className="min-w-0">
+                                          <div
+                                              className={`text-[12px] font-semibold leading-tight truncate ${
+                                                  on ? 'text-[#047857]' : 'text-[#B45309]'
+                                              }`}
+                                          >
+                                              {dutySaving ? 'Đang cập nhật...' : label}
+                                          </div>
+                                          <div className="text-[10.5px] text-[#6B7280] leading-tight">
+                                              Tải: <span className="font-mono font-semibold">{loadText}</span>
+                                          </div>
+                                      </div>
+                                  </div>
+                                  <span
+                                      className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                                          on ? 'bg-emerald-500' : 'bg-amber-400/70'
+                                      }`}
+                                  >
+                                      <span
+                                          className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${
+                                              on ? 'translate-x-3.5' : 'translate-x-0.5'
+                                          }`}
+                                      />
+                                  </span>
+                              </button>
+                          );
+                      }
+                    : undefined
+            }
+            mobileHeaderSlot={
+                dutyInfo?.hasStaffProfile ? (
+                    <button
+                        type="button"
+                        disabled={dutySaving}
+                        onClick={handleToggleDuty}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11.5px] font-semibold cursor-pointer ${
+                            dutyInfo.onDuty
+                                ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]'
+                                : 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]'
+                        }`}
+                    >
+                        <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                                dutyInfo.onDuty ? 'bg-emerald-500' : 'bg-amber-500'
+                            }`}
+                        />
+                        <span>{dutyInfo.onDuty ? 'Đang trực' : 'Tạm bận'}</span>
+                    </button>
+                ) : undefined
+            }
         >
             <div className="page-enter">
                 {isPathForbidden ? (
