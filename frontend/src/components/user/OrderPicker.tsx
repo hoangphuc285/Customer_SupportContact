@@ -20,6 +20,7 @@ import StatusBadge from './StatusBadge';
 import {
     PortalOrder,
     PortalWarranty,
+    PortalWarrantyCase,
     PortalTicket,
     PortalRefund,
     ORDER_STATUS_LABEL,
@@ -78,8 +79,10 @@ export default function OrderPicker({
 }: OrderPickerProps) {
     const [orders, setOrders] = useState<PortalOrder[]>([]);
     const [warranties, setWarranties] = useState<PortalWarranty[]>([]);
+    const [warrantyCases, setWarrantyCases] = useState<PortalWarrantyCase[]>([]);
     const [tickets, setTickets] = useState<PortalTicket[]>([]);
     const [refunds, setRefunds] = useState<PortalRefund[]>([]);
+    const [returnWindowDays, setReturnWindowDays] = useState<number>(7);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [needsLogin, setNeedsLogin] = useState(false);
@@ -108,10 +111,12 @@ export default function OrderPicker({
                 const reqs: Promise<Response>[] = [fetch(`${API_BASE}/api/portal/orders`, { headers })];
                 if (mode === 'refund') {
                     reqs.push(fetch(`${API_BASE}/api/portal/refunds`, { headers }));
+                    reqs.push(fetch(`${API_BASE}/api/portal/policies`, { headers }));
                 }
                 if (mode === 'warranty') {
                     reqs.push(fetch(`${API_BASE}/api/portal/warranties`, { headers }));
                     reqs.push(fetch(`${API_BASE}/api/portal/refunds`, { headers }));
+                    reqs.push(fetch(`${API_BASE}/api/portal/warranties/claims`, { headers }));
                 }
                 if (mode === 'complaint') {
                     reqs.push(fetch(`${API_BASE}/api/portal/tickets`, { headers }));
@@ -130,9 +135,17 @@ export default function OrderPicker({
                 const oData = await responses[0].json();
                 if (!cancelled) setOrders(Array.isArray(oData) ? oData : []);
 
-                if (mode === 'refund' && responses[1]?.ok) {
-                    const rData = await responses[1].json();
-                    if (!cancelled) setRefunds(Array.isArray(rData) ? rData : []);
+                if (mode === 'refund') {
+                    if (responses[1]?.ok) {
+                        const rData = await responses[1].json();
+                        if (!cancelled) setRefunds(Array.isArray(rData) ? rData : []);
+                    }
+                    if (responses[2]?.ok) {
+                        const pData = await responses[2].json();
+                        if (!cancelled && pData?.returnWindowDays) {
+                            setReturnWindowDays(Number(pData.returnWindowDays) || 7);
+                        }
+                    }
                 }
                 if (mode === 'warranty') {
                     if (responses[1]?.ok) {
@@ -142,6 +155,10 @@ export default function OrderPicker({
                     if (responses[2]?.ok) {
                         const rData = await responses[2].json();
                         if (!cancelled) setRefunds(Array.isArray(rData) ? rData : []);
+                    }
+                    if (responses[3]?.ok) {
+                        const wcData = await responses[3].json();
+                        if (!cancelled) setWarrantyCases(Array.isArray(wcData) ? wcData : []);
                     }
                 }
                 if (mode === 'complaint' && responses[1]?.ok) {
@@ -163,13 +180,28 @@ export default function OrderPicker({
     const q = search.trim().toLowerCase();
 
     const blockingRefundByOrderCode = new Map<string, PortalRefund>();
+    const activeWarrantyCaseBySerial = new Map<string, PortalWarrantyCase>();
     if (mode === 'refund' || mode === 'warranty') {
         for (const r of refunds) {
             const st = (r.status || '').toUpperCase();
-            if (['PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID'].includes(st) && r.orderCode) {
+            if (
+                ['PENDING_INFO', 'PENDING_APPROVAL', 'RETURN_APPROVED', 'ITEM_SHIPPED', 'ITEM_RECEIVED', 'APPROVED', 'PAID'].includes(st) &&
+                r.orderCode
+            ) {
                 const key = r.orderCode.trim().toUpperCase();
                 if (!blockingRefundByOrderCode.has(key)) {
                     blockingRefundByOrderCode.set(key, r);
+                }
+            }
+        }
+    }
+    if (mode === 'warranty') {
+        for (const wc of warrantyCases) {
+            const st = (wc.status || '').toUpperCase();
+            if (['CREATED', 'RECEIVED', 'REPAIRING'].includes(st) && wc.serialNumber) {
+                const key = wc.serialNumber.trim().toUpperCase();
+                if (!activeWarrantyCaseBySerial.has(key)) {
+                    activeWarrantyCaseBySerial.set(key, wc);
                 }
             }
         }
@@ -188,6 +220,12 @@ export default function OrderPicker({
             const label =
                 existing.status === 'APPROVED'
                     ? 'Đã duyệt hoàn tiền'
+                    : existing.status === 'RETURN_APPROVED'
+                    ? 'Đã duyệt trả hàng (chờ gửi hàng)'
+                    : existing.status === 'ITEM_SHIPPED'
+                    ? 'Đang vận chuyển hàng hoàn'
+                    : existing.status === 'ITEM_RECEIVED'
+                    ? 'Kho đã nhận hàng hoàn'
                     : existing.status === 'PENDING_INFO'
                     ? 'Đang chờ bổ sung thông tin'
                     : 'Đang chờ duyệt hoàn tiền';
@@ -198,6 +236,15 @@ export default function OrderPicker({
         }
         if (st !== 'DELIVERED') {
             return 'Chỉ áp dụng cho đơn đã giao thành công';
+        }
+        if (o.deliveredAt) {
+            const deliveredMs = new Date(o.deliveredAt).getTime();
+            if (!Number.isNaN(deliveredMs)) {
+                const daysSince = Math.floor((Date.now() - deliveredMs) / (1000 * 60 * 60 * 24));
+                if (daysSince > returnWindowDays) {
+                    return `Đã quá hạn đổi trả ${returnWindowDays} ngày (đã giao ${daysSince} ngày trước)`;
+                }
+            }
         }
         return null;
     };
@@ -249,6 +296,12 @@ export default function OrderPicker({
         const daysLeft = getDaysRemaining(w.endDate);
         if (w.status === 'EXPIRED' || (daysLeft !== null && daysLeft < 0)) {
             return 'Thiết bị đã hết hạn bảo hành';
+        }
+        const activeClaim = w.serialNumber
+            ? activeWarrantyCaseBySerial.get(w.serialNumber.trim().toUpperCase())
+            : undefined;
+        if (activeClaim) {
+            return `Đang có phiếu bảo hành #${activeClaim.caseCode} chưa hoàn tất`;
         }
         return null;
     };

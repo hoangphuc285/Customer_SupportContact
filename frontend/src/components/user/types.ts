@@ -62,6 +62,26 @@ export interface PortalRefund {
     paymentRef?: string | null;
     approvedAt?: string | null;
     paidAt?: string | null;
+    returnRequired?: boolean;
+    returnTrackingCode?: string | null;
+    returnCarrier?: string | null;
+    returnShippedAt?: string | null;
+    returnReceivedAt?: string | null;
+    inspectionStatus?: string | null;
+    inspectionNote?: string | null;
+    inspectedBy?: string | null;
+}
+
+export interface PortalSystemPolicy {
+    policyKey?: string;
+    returnWindowDays: number;
+    refundAutoMaxAmount: number;
+    refundTeamLeadMaxAmount: number;
+    rmaEnabled: boolean;
+    complaintCriticalHours: number;
+    complaintMajorHours: number;
+    complaintMinorHours: number;
+    updatedAt?: string | null;
 }
 
 export interface PortalComplaint {
@@ -145,6 +165,9 @@ export const ORDER_STATUS_LABEL: Record<string, string> = {
 export const REFUND_STATUS_LABEL: Record<string, string> = {
     PENDING_INFO: 'Cần bổ sung thông tin',
     PENDING_APPROVAL: 'Chờ phê duyệt',
+    RETURN_APPROVED: 'Đã duyệt trả hàng (chờ gửi hàng)',
+    ITEM_SHIPPED: 'Khách đã gửi hàng hoàn',
+    ITEM_RECEIVED: 'Kho đã nhận & kiểm tra đạt',
     APPROVED: 'Đã duyệt hoàn tiền',
     PAID: 'Đã chuyển tiền',
     REJECTED: 'Từ chối',
@@ -162,6 +185,7 @@ export const WARRANTY_STATUS_LABEL: Record<string, string> = {
     COMPLETED: 'Hoàn tất bảo hành',
     CLOSED: 'Đã đóng hồ sơ',
     REJECTED: 'Từ chối bảo hành',
+    CANCELLED: 'Đã hủy',
 };
 
 export const COMPLAINT_TYPE_LABEL: Record<string, string> = {
@@ -179,6 +203,7 @@ export const COMPLAINT_STATUS_LABEL: Record<string, string> = {
     IN_PROGRESS: 'Đang xử lý',
     RESOLVED: 'Đã giải quyết',
     CLOSED: 'Đã đóng',
+    CANCELLED: 'Đã hủy',
     ESCALATED: 'Ưu tiên cao',
 };
 

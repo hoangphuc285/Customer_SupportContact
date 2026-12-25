@@ -9,15 +9,23 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -34,13 +42,18 @@ import java.util.regex.Pattern;
 public class FileUploadController {
 
     private static final long MAX_FILE_SIZE_BYTES = 5L * 1024 * 1024; // 5 MB
+    private static final long SIGNED_URL_TTL_SECONDS = 7L * 24 * 3600; // 7 ngày
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "gif", "pdf");
     private static final Pattern SAFE_FILENAME = Pattern.compile("^[a-zA-Z0-9._-]+$");
 
     private final Path uploadRoot;
+    private final String uploadTokenSecret;
 
-    public FileUploadController(@Value("${app.upload.dir:./uploads}") String uploadDir) throws IOException {
+    public FileUploadController(
+            @Value("${app.upload.dir:./uploads}") String uploadDir,
+            @Value("${app.upload.token-secret:${app.jwt.secret}}") String uploadTokenSecret) throws IOException {
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
+        this.uploadTokenSecret = uploadTokenSecret != null ? uploadTokenSecret : "fallback-upload-secret";
         Files.createDirectories(this.uploadRoot);
     }
 
@@ -92,19 +105,35 @@ public class FileUploadController {
         }
 
         String contentType = contentTypeForExtension(ext);
+        long exp = Instant.now().getEpochSecond() + SIGNED_URL_TTL_SECONDS;
+        String sig = signFilename(storedName, exp);
         Map<String, Object> res = new LinkedHashMap<>();
-        res.put("url", "/api/uploads/" + storedName);
+        res.put("url", "/api/uploads/" + storedName + "?exp=" + exp + "&sig=" + sig);
         res.put("filename", storedName);
         res.put("originalName", originalName.isEmpty() ? storedName : originalName);
         res.put("contentType", contentType);
         res.put("size", file.getSize());
+        res.put("expiresAt", exp);
         return ResponseEntity.ok(res);
     }
 
     @GetMapping("/uploads/{filename:.+}")
-    public ResponseEntity<Resource> serveUpload(@PathVariable String filename) {
+    public ResponseEntity<Resource> serveUpload(
+            @PathVariable String filename,
+            @RequestParam(value = "exp", required = false) Long exp,
+            @RequestParam(value = "sig", required = false) String sig,
+            Authentication authentication) {
         if (filename == null || !SAFE_FILENAME.matcher(filename).matches() || filename.contains("..")) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Tên tệp không hợp lệ");
+        }
+
+        boolean authenticated = authentication != null
+                && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken);
+        boolean validSignature = isValidSignature(filename, exp, sig);
+        if (!authenticated && !validSignature) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED,
+                    "Yêu cầu đăng nhập hoặc liên kết bằng chứng có chữ ký hợp lệ để xem tệp này");
         }
 
         Path filePath = uploadRoot.resolve(filename).normalize();
@@ -122,13 +151,33 @@ public class FileUploadController {
             MediaType mediaType = MediaType.parseMediaType(contentTypeForExtension(ext));
             return ResponseEntity.ok()
                     .contentType(mediaType)
-                    .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS).cachePublic())
+                    .cacheControl(CacheControl.maxAge(10, TimeUnit.MINUTES).cachePrivate())
                     .header("X-Content-Type-Options", "nosniff")
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
                     .body(resource);
         } catch (Exception e) {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể đọc tệp bằng chứng");
         }
+    }
+
+    public String signFilename(String filename, long exp) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(uploadTokenSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] raw = mac.doFinal((filename + ":" + exp).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(raw);
+        } catch (Exception e) {
+            throw new IllegalStateException("Không thể ký URL tệp bằng chứng", e);
+        }
+    }
+
+    private boolean isValidSignature(String filename, Long exp, String sig) {
+        if (exp == null || sig == null || sig.isBlank()) return false;
+        if (exp < Instant.now().getEpochSecond()) return false;
+        String expected = signFilename(filename, exp);
+        return MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                sig.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
     }
 
     private String extractExtension(String filename) {

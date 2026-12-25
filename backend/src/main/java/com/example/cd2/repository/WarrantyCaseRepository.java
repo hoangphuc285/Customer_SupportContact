@@ -20,6 +20,8 @@ public interface WarrantyCaseRepository extends JpaRepository<WarrantyCase, Long
 
     Optional<WarrantyCase> findByCaseCode(String caseCode);
 
+    Optional<WarrantyCase> findFirstByWarrantyIdAndStatusInOrderByIdDesc(Long warrantyId, Collection<WarrantyCaseStatus> statuses);
+
     List<WarrantyCase> findByWarrantyCustomerIdOrderByCreatedAtDesc(Long customerId);
 
     @Query("SELECT wc FROM WarrantyCase wc WHERE (wc.ticket IS NOT NULL AND wc.ticket.customer.id = :customerId) OR (wc.warranty IS NOT NULL AND wc.warranty.customer.id = :customerId) ORDER BY wc.createdAt DESC")

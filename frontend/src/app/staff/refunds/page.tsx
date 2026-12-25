@@ -21,7 +21,9 @@ import {
     X,
     Bot,
     User,
-    XCircle
+    XCircle,
+    Truck,
+    PackageCheck,
 } from 'lucide-react';
 
 interface RefundItem {
@@ -37,6 +39,14 @@ interface RefundItem {
     approvalLevel: string;
     evidenceUrl?: string;
     createdAt: string;
+    returnRequired?: boolean;
+    returnTrackingCode?: string | null;
+    returnCarrier?: string | null;
+    returnShippedAt?: string | null;
+    returnReceivedAt?: string | null;
+    inspectionStatus?: string | null;
+    inspectionNote?: string | null;
+    inspectedBy?: string | null;
 }
 
 export default function StaffRefundsPage() {
@@ -47,6 +57,13 @@ export default function StaffRefundsPage() {
     const [selectedRefund, setSelectedRefund] = useState<RefundItem | null>(null);
     const [actionMsg, setActionMsg] = useState<string | null>(null);
     const [confirmApprove, setConfirmApprove] = useState<RefundItem | null>(null);
+    const [returnTarget, setReturnTarget] = useState<RefundItem | null>(null);
+    const [returnAddress, setReturnAddress] = useState('Kho hoàn trả LotusCare — Tầng 1, Khu Công nghệ Cao, TP. Đà Nẵng (SĐT: 1900 6868)');
+    const [returnNote, setReturnNote] = useState('Vui lòng đóng gói nguyên kiện kèm phụ kiện và nhập mã vận đơn trả hàng trên cổng khách hàng.');
+    const [inspectTarget, setInspectTarget] = useState<RefundItem | null>(null);
+    const [inspectPassed, setInspectPassed] = useState(true);
+    const [inspectNote, setInspectNote] = useState('');
+    const [inspectAutoPayout, setInspectAutoPayout] = useState(false);
     const [rejectTarget, setRejectTarget] = useState<RefundItem | null>(null);
     const [rejectReason, setRejectReason] = useState('');
     const [processingAction, setProcessingAction] = useState(false);
@@ -164,6 +181,62 @@ export default function StaffRefundsPage() {
             setTimeout(() => setActionMsg(null), 5000);
         } catch {
             setActionMsg(`Lỗi kết nối khi từ chối #${rejectTarget.refundCode}`);
+        } finally {
+            setProcessingAction(false);
+        }
+    };
+
+    const handleApproveReturn = async () => {
+        if (!returnTarget) return;
+        setProcessingAction(true);
+        try {
+            const res = await fetch(`${API_BASE}/api/staff/refunds/${returnTarget.id}/approve-return`, {
+                method: 'POST',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({ returnAddress: returnAddress.trim(), note: returnNote.trim() })
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok) {
+                setActionMsg(data?.message || `Đã duyệt trả hàng (RMA) cho #${returnTarget.refundCode}.`);
+                setReturnTarget(null);
+                await fetchRefunds();
+            } else {
+                setActionMsg(`Không thể duyệt trả hàng #${returnTarget.refundCode}: ${data?.error || data?.message || `HTTP ${res.status}`}`);
+            }
+            setTimeout(() => setActionMsg(null), 5000);
+        } catch {
+            setActionMsg(`Lỗi kết nối khi duyệt trả hàng #${returnTarget.refundCode}`);
+        } finally {
+            setProcessingAction(false);
+        }
+    };
+
+    const handleWarehouseInspect = async () => {
+        if (!inspectTarget) return;
+        setProcessingAction(true);
+        try {
+            const res = await fetch(`${API_BASE}/api/staff/refunds/${inspectTarget.id}/warehouse-inspect`, {
+                method: 'POST',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({
+                    passed: inspectPassed,
+                    inspectionNote: inspectNote.trim(),
+                    autoApprovePayout: inspectPassed && inspectAutoPayout,
+                })
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok) {
+                setActionMsg(data?.message || `Đã ghi nhận kết quả kiểm tra kho cho #${inspectTarget.refundCode}.`);
+                setInspectTarget(null);
+                setInspectNote('');
+                setInspectAutoPayout(false);
+                await fetchRefunds();
+            } else {
+                setActionMsg(`Không thể ghi nhận kiểm tra kho #${inspectTarget.refundCode}: ${data?.error || data?.message || `HTTP ${res.status}`}`);
+            }
+            setTimeout(() => setActionMsg(null), 5000);
+        } catch {
+            setActionMsg(`Lỗi kết nối khi kiểm tra kho #${inspectTarget.refundCode}`);
         } finally {
             setProcessingAction(false);
         }
@@ -396,9 +469,13 @@ export default function StaffRefundsPage() {
                     <option value="ALL">Tất cả trạng thái</option>
                     <option value="PENDING_INFO">Chờ bổ sung thông tin</option>
                     <option value="PENDING_APPROVAL">Chờ phê duyệt</option>
+                    <option value="RETURN_APPROVED">RMA: Đã duyệt trả hàng</option>
+                    <option value="ITEM_SHIPPED">RMA: Khách đã gửi hàng</option>
+                    <option value="ITEM_RECEIVED">RMA: Kho đã kiểm tra đạt</option>
                     <option value="APPROVED">Đã duyệt (chờ chi trả)</option>
                     <option value="PAID">Đã chi trả</option>
                     <option value="REJECTED">Đã từ chối</option>
+                    <option value="CANCELLED">Khách đã hủy</option>
                     <option value="FAILED">Lỗi chi trả</option>
                 </select>
             </div>
@@ -450,8 +527,18 @@ export default function StaffRefundsPage() {
                                                 {item.approvalLevel}
                                             </span>
                                         </td>
-                                        <td className="py-3.5 px-4 text-slate-700 max-w-xs truncate" title={item.reason}>
-                                            {item.reason}
+                                        <td className="py-3.5 px-4 text-slate-700 max-w-xs" title={item.reason}>
+                                            <div className="truncate">{item.reason}</div>
+                                            {item.returnTrackingCode && (
+                                                <div className="text-[11px] text-indigo-700 font-medium mt-0.5">
+                                                    RMA ({item.returnCarrier || 'Vận chuyển'}): <span className="font-mono font-bold">{item.returnTrackingCode}</span>
+                                                </div>
+                                            )}
+                                            {item.inspectionStatus && (
+                                                <div className={`text-[11px] font-semibold mt-0.5 ${item.inspectionStatus === 'PASSED' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                                    Kho: {item.inspectionStatus === 'PASSED' ? 'Đạt' : 'Không đạt'}{item.inspectionNote ? ` — ${item.inspectionNote}` : ''}
+                                                </div>
+                                            )}
                                             {item.evidenceUrl && (
                                                 <a 
                                                     href={item.evidenceUrl} 
@@ -464,17 +551,22 @@ export default function StaffRefundsPage() {
                                             )}
                                         </td>
                                         <td className="py-3.5 px-4">
-                                            <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] border ${
-                                                item.status === 'PAID' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                                                item.status === 'APPROVED' ? 'bg-blue-50 text-blue-700 border-blue-200' :
-                                                item.status === 'REJECTED' || item.status === 'FAILED' ? 'bg-rose-50 text-rose-700 border-rose-200' :
+                                            <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] border whitespace-nowrap ${
+                                                item.status === 'PAID' || item.status === 'ITEM_RECEIVED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                                                item.status === 'APPROVED' || item.status === 'ITEM_SHIPPED' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                                                item.status === 'RETURN_APPROVED' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' :
+                                                item.status === 'REJECTED' || item.status === 'FAILED' || item.status === 'CANCELLED' ? 'bg-rose-50 text-rose-700 border-rose-200' :
                                                 'bg-amber-50 text-amber-700 border-amber-200'
                                             }`}>
                                                 {item.status === 'PENDING_INFO' ? 'Chờ bổ sung' :
                                                  item.status === 'PENDING_APPROVAL' ? 'Chờ duyệt' :
-                                                 item.status === 'APPROVED' ? 'Đã duyệt' :
+                                                 item.status === 'RETURN_APPROVED' ? 'RMA: Chờ gửi hàng' :
+                                                 item.status === 'ITEM_SHIPPED' ? 'RMA: Đang hoàn về kho' :
+                                                 item.status === 'ITEM_RECEIVED' ? 'RMA: Kho đã nhận đạt' :
+                                                 item.status === 'APPROVED' ? 'Đã duyệt chi' :
                                                  item.status === 'PAID' ? 'Đã chi trả' :
                                                  item.status === 'REJECTED' ? 'Đã từ chối' :
+                                                 item.status === 'CANCELLED' ? 'Khách đã hủy' :
                                                  item.status === 'FAILED' ? 'Lỗi chi trả' : item.status}
                                             </span>
                                         </td>
@@ -493,15 +585,62 @@ export default function StaffRefundsPage() {
                                                     <span>Chat với khách</span>
                                                 </button>
 
-                                                {/* NÚT DUYỆT / TỪ CHỐI */}
+                                                {/* NÚT RMA / DUYỆT / KIỂM TRA KHO / TỪ CHỐI */}
                                                 {item.status === 'PENDING_APPROVAL' || item.status === 'PENDING_INFO' ? (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setReturnTarget(item)}
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs border border-indigo-200 transition cursor-pointer"
+                                                            title="Yêu cầu khách gửi trả hàng về kho trước khi chi tiền (RMA 4 bước)"
+                                                        >
+                                                            <Truck size={13} /> Duyệt trả (RMA)
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setConfirmApprove(item)}
+                                                            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
+                                                        >
+                                                            Duyệt chi
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => { setRejectTarget(item); setRejectReason(''); }}
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200 transition cursor-pointer"
+                                                        >
+                                                            <XCircle size={13} /> Từ chối
+                                                        </button>
+                                                    </>
+                                                ) : item.status === 'RETURN_APPROVED' || item.status === 'ITEM_SHIPPED' ? (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setInspectTarget(item);
+                                                                setInspectPassed(true);
+                                                                setInspectNote('');
+                                                                setInspectAutoPayout(false);
+                                                            }}
+                                                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer"
+                                                        >
+                                                            <PackageCheck size={13} /> Kho nhận &amp; kiểm tra
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => { setRejectTarget(item); setRejectReason(''); }}
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200 transition cursor-pointer"
+                                                        >
+                                                            <XCircle size={13} /> Từ chối
+                                                        </button>
+                                                    </>
+                                                ) : item.status === 'ITEM_RECEIVED' ? (
                                                     <>
                                                         <button
                                                             type="button"
                                                             onClick={() => setConfirmApprove(item)}
                                                             className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
                                                         >
-                                                            Duyệt
+                                                            Duyệt chi tiền hoàn
                                                         </button>
                                                         <button
                                                             type="button"
@@ -521,7 +660,7 @@ export default function StaffRefundsPage() {
                                                     </span>
                                                 ) : (
                                                     <span className="text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg font-bold text-[11px] inline-flex items-center gap-1">
-                                                        <XCircle size={12} className="text-rose-600" /> {item.status === 'REJECTED' ? 'Đã từ chối' : item.status}
+                                                        <XCircle size={12} className="text-rose-600" /> {item.status === 'REJECTED' ? 'Đã từ chối' : item.status === 'CANCELLED' ? 'Khách đã hủy' : item.status}
                                                     </span>
                                                 )}
                                             </div>
@@ -533,6 +672,136 @@ export default function StaffRefundsPage() {
                     </table>
                 </div>
             </div>
+
+            {/* RMA APPROVE RETURN MODAL */}
+            {returnTarget && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+                    onClick={() => setReturnTarget(null)}
+                >
+                    <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl space-y-4" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <Truck size={18} className="text-indigo-600" />
+                            <span>Duyệt trả hàng (RMA) — {returnTarget.refundCode}</span>
+                        </h3>
+                        <p className="text-xs text-slate-600">
+                            Bước 1/4: Yêu cầu khách gửi trả hàng đơn <strong className="font-mono">{returnTarget.orderCode}</strong> về kho trước khi chi tiền hoàn ({formatCurrency(returnTarget.amount)}).
+                        </p>
+                        <div className="space-y-3">
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Địa chỉ kho nhận hoàn</label>
+                                <input
+                                    type="text"
+                                    value={returnAddress}
+                                    onChange={(e) => setReturnAddress(e.target.value)}
+                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-500"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Hướng dẫn đóng gói gửi khách</label>
+                                <textarea
+                                    rows={2}
+                                    value={returnNote}
+                                    onChange={(e) => setReturnNote(e.target.value)}
+                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-500"
+                                />
+                            </div>
+                        </div>
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button type="button" onClick={() => setReturnTarget(null)} className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                                Hủy
+                            </button>
+                            <button type="button" disabled={processingAction} onClick={handleApproveReturn} className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer">
+                                {processingAction ? 'Đang xử lý...' : 'Xác nhận duyệt trả hàng'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* WAREHOUSE INSPECT MODAL */}
+            {inspectTarget && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+                    onClick={() => setInspectTarget(null)}
+                >
+                    <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl space-y-4" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <PackageCheck size={18} className="text-emerald-600" />
+                            <span>Kho nhận &amp; kiểm tra — {inspectTarget.refundCode}</span>
+                        </h3>
+                        {inspectTarget.returnTrackingCode && (
+                            <p className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700">
+                                Mã vận đơn hoàn ({inspectTarget.returnCarrier || 'Vận chuyển'}): <strong className="font-mono text-slate-900">{inspectTarget.returnTrackingCode}</strong>
+                            </p>
+                        )}
+                        <div className="flex gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setInspectPassed(true)}
+                                className={`flex-1 py-2 px-3 rounded-lg border text-xs font-bold cursor-pointer ${
+                                    inspectPassed
+                                        ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
+                                        : 'bg-white border-slate-200 text-slate-600'
+                                }`}
+                            >
+                                Đạt điều kiện hoàn
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setInspectPassed(false)}
+                                className={`flex-1 py-2 px-3 rounded-lg border text-xs font-bold cursor-pointer ${
+                                    !inspectPassed
+                                        ? 'bg-rose-50 border-rose-500 text-rose-800'
+                                        : 'bg-white border-slate-200 text-slate-600'
+                                }`}
+                            >
+                                Không đạt (Từ chối)
+                            </button>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Biên bản kiểm định kho</label>
+                            <textarea
+                                rows={3}
+                                value={inspectNote}
+                                onChange={(e) => setInspectNote(e.target.value)}
+                                placeholder={inspectPassed ? 'VD: Đủ phụ kiện, đúng lỗi khai báo...' : 'VD: Thiếu phụ kiện / sản phẩm hư hại do rơi vỡ...'}
+                                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-emerald-500"
+                            />
+                        </div>
+                        {inspectPassed && (
+                            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={inspectAutoPayout}
+                                    onChange={(e) => setInspectAutoPayout(e.target.checked)}
+                                    className="rounded border-slate-300"
+                                />
+                                <span>Duyệt chi tiền hoàn ngay (nếu tài khoản có quyền phê duyệt)</span>
+                            </label>
+                        )}
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button type="button" onClick={() => setInspectTarget(null)} className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                                Hủy
+                            </button>
+                            <button
+                                type="button"
+                                disabled={processingAction}
+                                onClick={handleWarehouseInspect}
+                                className={`px-4 py-2 rounded-lg text-white text-xs font-bold disabled:opacity-50 cursor-pointer ${
+                                    inspectPassed ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'
+                                }`}
+                            >
+                                {processingAction ? 'Đang lưu...' : inspectPassed ? 'Xác nhận ĐẠT' : 'Xác nhận KHÔNG ĐẠT'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* CONFIRM APPROVE MODAL */}
             {confirmApprove && (
@@ -696,12 +965,12 @@ export default function StaffRefundsPage() {
                                         <ExternalLink size={12} />
                                     </Link>
                                 )}
-                                {selectedRefund.status !== 'PAID' && selectedRefund.status !== 'APPROVED' && (
+                                {['PENDING_APPROVAL', 'PENDING_INFO', 'ITEM_RECEIVED'].includes(selectedRefund.status) && (
                                     <button
                                         onClick={() => handleApprove(selectedRefund.id, selectedRefund.refundCode)}
                                         className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-[11px] transition cursor-pointer "
                                     >
-                                        Duyệt Hoàn Tiền Ngay
+                                        Duyệt Chi Tiền Hoàn
                                     </button>
                                 )}
                             </div>

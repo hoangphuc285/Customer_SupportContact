@@ -57,6 +57,17 @@ export default function AdminDashboardPage() {
     const [ruleModalOpen, setRuleModalOpen] = useState(false);
     const [savingRule, setSavingRule] = useState(false);
 
+    const [policyForm, setPolicyForm] = useState({
+        returnWindowDays: '7',
+        refundAutoMaxAmount: '500000',
+        refundTeamLeadMaxAmount: '5000000',
+        rmaEnabled: true,
+        complaintCriticalHours: '2',
+        complaintMajorHours: '12',
+        complaintMinorHours: '24',
+    });
+    const [savingPolicy, setSavingPolicy] = useState(false);
+
     const getAuthHeaders = (withJson = false): Record<string, string> => {
         const headers: Record<string, string> = {};
         if (withJson) headers['Content-Type'] = 'application/json';
@@ -76,12 +87,13 @@ export default function AdminDashboardPage() {
         setLoading(true);
         try {
             const headers = getAuthHeaders();
-            const [resStats, resDepts, resSla, resRules, resTickets] = await Promise.all([
+            const [resStats, resDepts, resSla, resRules, resTickets, resPolicy] = await Promise.all([
                 fetch(`${API_BASE}/api/admin/stats`, { headers }),
                 fetch(`${API_BASE}/api/admin/departments`, { headers }),
                 fetch(`${API_BASE}/api/sla/overview`, { headers }),
                 fetch(`${API_BASE}/api/admin/sla-rules`, { headers }),
                 fetch(`${API_BASE}/api/staff/tickets`, { headers }).catch(() => null),
+                fetch(`${API_BASE}/api/admin/policies`, { headers }).catch(() => null),
             ]);
 
             if (resStats.ok) setStats(await resStats.json());
@@ -97,6 +109,20 @@ export default function AdminDashboardPage() {
             if (resTickets && resTickets.ok) {
                 const tks = await resTickets.json();
                 setTickets(Array.isArray(tks) ? tks : []);
+            }
+            if (resPolicy && resPolicy.ok) {
+                const pol = await resPolicy.json();
+                if (pol) {
+                    setPolicyForm({
+                        returnWindowDays: String(pol.returnWindowDays ?? 7),
+                        refundAutoMaxAmount: String(pol.refundAutoMaxAmount ?? 500000),
+                        refundTeamLeadMaxAmount: String(pol.refundTeamLeadMaxAmount ?? 5000000),
+                        rmaEnabled: pol.rmaEnabled !== false,
+                        complaintCriticalHours: String(pol.complaintCriticalHours ?? 2),
+                        complaintMajorHours: String(pol.complaintMajorHours ?? 12),
+                        complaintMinorHours: String(pol.complaintMinorHours ?? 24),
+                    });
+                }
             }
         } catch (err) {
             console.error('Lỗi tải dữ liệu admin:', err);
@@ -164,6 +190,37 @@ export default function AdminDashboardPage() {
             showNotice('error', 'Lỗi kết nối khi lưu quy tắc SLA.');
         } finally {
             setSavingRule(false);
+        }
+    };
+
+    const handleSavePolicy = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setSavingPolicy(true);
+        try {
+            const res = await fetch(`${API_BASE}/api/admin/policies`, {
+                method: 'PUT',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({
+                    returnWindowDays: Number(policyForm.returnWindowDays),
+                    refundAutoMaxAmount: Number(policyForm.refundAutoMaxAmount),
+                    refundTeamLeadMaxAmount: Number(policyForm.refundTeamLeadMaxAmount),
+                    rmaEnabled: policyForm.rmaEnabled,
+                    complaintCriticalHours: Number(policyForm.complaintCriticalHours),
+                    complaintMajorHours: Number(policyForm.complaintMajorHours),
+                    complaintMinorHours: Number(policyForm.complaintMinorHours),
+                }),
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok) {
+                showNotice('success', 'Đã lưu cấu hình chính sách Đổi trả, Hoàn tiền & SLA Khiếu nại.');
+                await fetchAdminData();
+            } else {
+                showNotice('error', `Lỗi lưu chính sách: ${data?.error || data?.message || `HTTP ${res.status}`}`);
+            }
+        } catch {
+            showNotice('error', 'Lỗi kết nối khi lưu chính sách hệ thống.');
+        } finally {
+            setSavingPolicy(false);
         }
     };
 
@@ -309,7 +366,7 @@ export default function AdminDashboardPage() {
                     { id: 'overview', label: 'Tổng quan' },
                     { id: 'sla', label: 'Giám sát SLA', badge: breachedTotal > 0 ? breachedTotal : undefined, badgeTone: breachedTotal > 0 ? 'blue' : 'neutral' },
                     { id: 'rbac', label: 'Phân quyền RBAC', badge: 6 },
-                    { id: 'config', label: 'Quy tắc SLA & Phòng ban', badge: slaRules.length },
+                    { id: 'config', label: 'Chính sách, SLA & Phòng ban', badge: slaRules.length },
                 ]}
                 activeTab={activeTab}
                 onChange={setActiveTab}
@@ -659,9 +716,130 @@ export default function AdminDashboardPage() {
                 </div>
             )}
 
-            {/* TAB 4: SLA RULES & DEPARTMENTS */}
+            {/* TAB 4: SYSTEM POLICIES, SLA RULES & DEPARTMENTS */}
             {activeTab === 'config' && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className="space-y-6">
+                    {/* Chính sách Hoàn tiền, Đổi trả (RMA) & SLA Khiếu nại */}
+                    <form onSubmit={handleSavePolicy} className="space-y-3">
+                        <SectionHeading
+                            title="Chính sách Đổi trả (RMA), Ngưỡng duyệt Hoàn tiền & SLA Khiếu nại"
+                            subtitle="Thay thế toàn bộ tham số cứng trong code — áp dụng ngay cho Cổng khách hàng, Backend và luồng n8n L09."
+                            action={
+                                <button type="submit" disabled={savingPolicy} className={wsBtn.primary}>
+                                    <Check size={14} />
+                                    <span>{savingPolicy ? 'Đang lưu...' : 'Lưu chính sách'}</span>
+                                </button>
+                            }
+                        />
+                        <div className="bg-white border border-[#E5E7EB] rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label htmlFor="pol-return-days" className="block text-[12px] font-medium text-[#374151] mb-1">
+                                    Hạn đổi trả sau giao (ngày)
+                                </label>
+                                <input
+                                    id="pol-return-days"
+                                    type="number"
+                                    min={1}
+                                    max={365}
+                                    required
+                                    value={policyForm.returnWindowDays}
+                                    onChange={(e) => setPolicyForm((p) => ({ ...p, returnWindowDays: e.target.value }))}
+                                    className={`${wsInputClass} tabular-nums`}
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="pol-auto-max" className="block text-[12px] font-medium text-[#374151] mb-1">
+                                    Ngưỡng tự duyệt AUTO (VNĐ)
+                                </label>
+                                <input
+                                    id="pol-auto-max"
+                                    type="number"
+                                    min={0}
+                                    step={50000}
+                                    required
+                                    value={policyForm.refundAutoMaxAmount}
+                                    onChange={(e) => setPolicyForm((p) => ({ ...p, refundAutoMaxAmount: e.target.value }))}
+                                    className={`${wsInputClass} tabular-nums`}
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="pol-tl-max" className="block text-[12px] font-medium text-[#374151] mb-1">
+                                    Ngưỡng duyệt TEAM_LEAD (VNĐ)
+                                </label>
+                                <input
+                                    id="pol-tl-max"
+                                    type="number"
+                                    min={0}
+                                    step={100000}
+                                    required
+                                    value={policyForm.refundTeamLeadMaxAmount}
+                                    onChange={(e) => setPolicyForm((p) => ({ ...p, refundTeamLeadMaxAmount: e.target.value }))}
+                                    className={`${wsInputClass} tabular-nums`}
+                                />
+                            </div>
+                            <div className="flex items-end pb-2">
+                                <label className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#111827] cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={policyForm.rmaEnabled}
+                                        onChange={(e) => setPolicyForm((p) => ({ ...p, rmaEnabled: e.target.checked }))}
+                                        className="rounded border-slate-300"
+                                    />
+                                    <span>Bật quy trình trả hàng RMA 4 bước</span>
+                                </label>
+                            </div>
+                            <div>
+                                <label htmlFor="pol-cmp-crit" className="block text-[12px] font-medium text-[#374151] mb-1">
+                                    Hạn khiếu nại CRITICAL / P1 (giờ)
+                                </label>
+                                <input
+                                    id="pol-cmp-crit"
+                                    type="number"
+                                    min={1}
+                                    max={720}
+                                    required
+                                    value={policyForm.complaintCriticalHours}
+                                    onChange={(e) => setPolicyForm((p) => ({ ...p, complaintCriticalHours: e.target.value }))}
+                                    className={`${wsInputClass} tabular-nums`}
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="pol-cmp-major" className="block text-[12px] font-medium text-[#374151] mb-1">
+                                    Hạn khiếu nại MAJOR / P2 (giờ)
+                                </label>
+                                <input
+                                    id="pol-cmp-major"
+                                    type="number"
+                                    min={1}
+                                    max={720}
+                                    required
+                                    value={policyForm.complaintMajorHours}
+                                    onChange={(e) => setPolicyForm((p) => ({ ...p, complaintMajorHours: e.target.value }))}
+                                    className={`${wsInputClass} tabular-nums`}
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="pol-cmp-minor" className="block text-[12px] font-medium text-[#374151] mb-1">
+                                    Hạn khiếu nại MINOR / P3 (giờ)
+                                </label>
+                                <input
+                                    id="pol-cmp-minor"
+                                    type="number"
+                                    min={1}
+                                    max={720}
+                                    required
+                                    value={policyForm.complaintMinorHours}
+                                    onChange={(e) => setPolicyForm((p) => ({ ...p, complaintMinorHours: e.target.value }))}
+                                    className={`${wsInputClass} tabular-nums`}
+                                />
+                            </div>
+                            <div className="flex items-end pb-1.5 text-[11.5px] text-[#6B7280]">
+                                Lưu sẽ tự động đồng bộ 3 dòng <code className="mx-1 font-mono text-[#111827]">COMPLAINT</code> trong bảng SLA bên dưới.
+                            </div>
+                        </div>
+                    </form>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                     <div className="lg:col-span-7 space-y-3">
                         <SectionHeading
                             title="Quy tắc cam kết SLA"
@@ -772,6 +950,7 @@ export default function AdminDashboardPage() {
                             ))}
                         </div>
                     </div>
+                </div>
                 </div>
             )}
 

@@ -24,6 +24,9 @@ import {
     Send,
     Plus,
     X,
+    Truck,
+    XCircle,
+    CheckCircle2,
 } from 'lucide-react';
 import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
 import StatusBadge from '@/components/user/StatusBadge';
@@ -76,6 +79,15 @@ function UserOrdersHubContent() {
     const [supplementTarget, setSupplementTarget] = useState<{ code: string; kind: 'order' | 'evidence' } | null>(null);
     const [supplementValue, setSupplementValue] = useState('');
     const [supplementSubmitting, setSupplementSubmitting] = useState(false);
+
+    // Inline RMA ship-return state
+    const [shipReturnCode, setShipReturnCode] = useState<string | null>(null);
+    const [shipCarrier, setShipCarrier] = useState('GHN');
+    const [shipTracking, setShipTracking] = useState('');
+    const [shipSubmitting, setShipSubmitting] = useState(false);
+
+    // Customer self-cancel state
+    const [cancellingKey, setCancellingKey] = useState<string | null>(null);
     const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
     const showToast = (type: 'ok' | 'err', msg: string) => {
@@ -187,6 +199,69 @@ function UserOrdersHubContent() {
             showToast('err', 'Lỗi kết nối máy chủ.');
         } finally {
             setSupplementSubmitting(false);
+        }
+    };
+
+    const handleShipReturnSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!shipReturnCode || !shipTracking.trim()) return;
+        setShipSubmitting(true);
+        try {
+            const res = await fetch(
+                `${API_BASE}/api/portal/refunds/${encodeURIComponent(shipReturnCode)}/ship-return`,
+                {
+                    method: 'POST',
+                    headers: getAuthHeaders(true),
+                    body: JSON.stringify({
+                        returnCarrier: shipCarrier.trim() || 'GHN',
+                        returnTrackingCode: shipTracking.trim(),
+                    }),
+                }
+            );
+            const data = await res.json().catch(() => null);
+            if (res.ok) {
+                showToast('ok', data?.message || 'Đã cập nhật mã vận đơn trả hàng thành công.');
+                setShipReturnCode(null);
+                setShipTracking('');
+                await loadAll();
+            } else {
+                showToast('err', data?.error || data?.message || 'Không thể gửi mã vận đơn trả hàng.');
+            }
+        } catch {
+            showToast('err', 'Lỗi kết nối máy chủ.');
+        } finally {
+            setShipSubmitting(false);
+        }
+    };
+
+    const handleCancelRequest = async (kind: 'refund' | 'warranty' | 'complaint', code: string) => {
+        const label = kind === 'refund' ? 'yêu cầu hoàn tiền' : kind === 'warranty' ? 'phiếu bảo hành' : 'khiếu nại';
+        if (!window.confirm(`Bạn chắc chắn muốn hủy ${label} #${code}?`)) return;
+        const key = `${kind}:${code}`;
+        setCancellingKey(key);
+        try {
+            const endpoint =
+                kind === 'refund'
+                    ? `${API_BASE}/api/portal/refunds/${encodeURIComponent(code)}/cancel`
+                    : kind === 'warranty'
+                    ? `${API_BASE}/api/portal/warranties/claims/${encodeURIComponent(code)}/cancel`
+                    : `${API_BASE}/api/portal/complaints/${encodeURIComponent(code)}/cancel`;
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({ reason: 'Khách hàng chủ động hủy trên cổng khách hàng' }),
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok) {
+                showToast('ok', data?.message || `Đã hủy ${label} #${code}.`);
+                await loadAll();
+            } else {
+                showToast('err', data?.error || data?.message || `Không thể hủy ${label} #${code}.`);
+            }
+        } catch {
+            showToast('err', 'Lỗi kết nối máy chủ.');
+        } finally {
+            setCancellingKey(null);
         }
     };
 
@@ -542,7 +617,7 @@ function UserOrdersHubContent() {
                                                                 (r) =>
                                                                     (r.orderCode || '').trim().toUpperCase() ===
                                                                         (o.orderCode || '').trim().toUpperCase() &&
-                                                                    ['PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID'].includes(
+                                                                    ['PENDING_INFO', 'PENDING_APPROVAL', 'RETURN_APPROVED', 'ITEM_SHIPPED', 'ITEM_RECEIVED', 'APPROVED', 'PAID'].includes(
                                                                         (r.status || '').toUpperCase()
                                                                     )
                                                             );
@@ -620,7 +695,7 @@ function UserOrdersHubContent() {
                                                                 (r) =>
                                                                     (r.orderCode || '').trim().toUpperCase() ===
                                                                         (o.orderCode || '').trim().toUpperCase() &&
-                                                                    ['PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID'].includes(
+                                                                    ['PENDING_INFO', 'PENDING_APPROVAL', 'RETURN_APPROVED', 'ITEM_SHIPPED', 'ITEM_RECEIVED', 'APPROVED', 'PAID'].includes(
                                                                         (r.status || '').toUpperCase()
                                                                     )
                                                             );
@@ -750,6 +825,87 @@ function UserOrdersHubContent() {
                                                 </p>
                                             )}
 
+                                            {(r.returnRequired || ['RETURN_APPROVED', 'ITEM_SHIPPED', 'ITEM_RECEIVED'].includes(r.status)) && (
+                                                <div className="p-3.5 rounded-xl bg-[#F4F7FB] border border-slate-200/80 space-y-2.5">
+                                                    <div className="flex items-center justify-between gap-2 text-[12px] font-bold text-[#0B1B34]">
+                                                        <span className="inline-flex items-center gap-1.5">
+                                                            <Truck size={14} className="text-[#2563EB]" />
+                                                            <span>Tiến trình trả hàng (RMA 4 bước)</span>
+                                                        </span>
+                                                        {r.inspectionStatus && (
+                                                            <span
+                                                                className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                                                                    r.inspectionStatus === 'PASSED'
+                                                                        ? 'bg-emerald-100 text-emerald-800'
+                                                                        : 'bg-rose-100 text-rose-800'
+                                                                }`}
+                                                            >
+                                                                Kiểm tra kho: {r.inspectionStatus === 'PASSED' ? 'Đạt' : 'Không đạt'}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    {(() => {
+                                                        const stepIdx =
+                                                            r.status === 'PAID' || r.status === 'APPROVED'
+                                                                ? 4
+                                                                : r.status === 'ITEM_RECEIVED'
+                                                                ? 3
+                                                                : r.status === 'ITEM_SHIPPED'
+                                                                ? 2
+                                                                : r.status === 'RETURN_APPROVED'
+                                                                ? 1
+                                                                : 0;
+                                                        const steps = [
+                                                            '1. Duyệt trả hàng',
+                                                            '2. Khách gửi hàng',
+                                                            '3. Kho kiểm tra',
+                                                            '4. Chi tiền hoàn',
+                                                        ];
+                                                        return (
+                                                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                                                {steps.map((lbl, idx) => {
+                                                                    const done = idx < stepIdx;
+                                                                    const current = idx === stepIdx && r.status !== 'REJECTED' && r.status !== 'CANCELLED';
+                                                                    return (
+                                                                        <div
+                                                                            key={lbl}
+                                                                            className={`px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold border flex items-center gap-1.5 ${
+                                                                                done
+                                                                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                                                                    : current
+                                                                                    ? 'bg-[#EEF4FE] border-[#93C5FD] text-[#1D4ED8]'
+                                                                                    : 'bg-white border-slate-200 text-slate-400'
+                                                                            }`}
+                                                                        >
+                                                                            <CheckCircle2 size={12} className={done ? 'text-emerald-600 shrink-0' : 'opacity-40 shrink-0'} />
+                                                                            <span className="truncate">{lbl}</span>
+                                                                        </div>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        );
+                                                    })()}
+                                                    {(r.returnTrackingCode || r.inspectionNote) && (
+                                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#475569] pt-1">
+                                                            {r.returnTrackingCode && (
+                                                                <span>
+                                                                    Vận đơn hoàn ({r.returnCarrier || 'Vận chuyển'}):{' '}
+                                                                    <strong className="font-mono text-[#0B1B34]">{r.returnTrackingCode}</strong>
+                                                                </span>
+                                                            )}
+                                                            {r.returnShippedAt && (
+                                                                <span>· Gửi lúc: {formatDateVi(r.returnShippedAt, true)}</span>
+                                                            )}
+                                                            {r.inspectionNote && (
+                                                                <span>
+                                                                    · Ghi chú kho: <strong className="text-[#0B1B34]">{r.inspectionNote}</strong>
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+
                                             {(r.paymentRef || r.approvedAt || r.paidAt) && (
                                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/70 text-[12.5px] text-[#065F46]">
                                                     {r.paymentRef && (
@@ -811,6 +967,31 @@ function UserOrdersHubContent() {
                                                             </button>
                                                         </>
                                                     )}
+                                                    {r.status === 'RETURN_APPROVED' && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setShipReturnCode(shipReturnCode === r.refundCode ? null : r.refundCode);
+                                                                setShipCarrier(r.returnCarrier || 'GHN');
+                                                                setShipTracking(r.returnTrackingCode || '');
+                                                            }}
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12.5px] font-semibold cursor-pointer"
+                                                        >
+                                                            <Truck size={13} />
+                                                            <span>Gửi mã vận đơn trả hàng</span>
+                                                        </button>
+                                                    )}
+                                                    {['PENDING_INFO', 'PENDING_APPROVAL', 'RETURN_APPROVED'].includes(r.status) && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={cancellingKey === `refund:${r.refundCode}`}
+                                                            onClick={() => handleCancelRequest('refund', r.refundCode)}
+                                                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                                                        >
+                                                            <XCircle size={13} />
+                                                            <span>{cancellingKey === `refund:${r.refundCode}` ? 'Đang hủy...' : 'Hủy yêu cầu'}</span>
+                                                        </button>
+                                                    )}
                                                     {(r.status === 'APPROVED' || r.status === 'PAID') && (
                                                         <Link
                                                             href={`/user/complaint?type=PAYMENT&departmentCode=ACCOUNTING&relatedCode=${encodeURIComponent(r.refundCode)}&orderCode=${encodeURIComponent(r.orderCode || '')}&reason=refund_not_received`}
@@ -832,6 +1013,56 @@ function UserOrdersHubContent() {
                                                     )}
                                                 </div>
                                             </div>
+
+                                            {shipReturnCode === r.refundCode && (
+                                                <form
+                                                    onSubmit={handleShipReturnSubmit}
+                                                    className="p-4 rounded-xl bg-white border border-blue-200 space-y-3"
+                                                >
+                                                    <p className="text-[12.5px] font-semibold text-[#0B1B34]">
+                                                        Cập nhật thông tin gửi hàng hoàn về kho LotusCare
+                                                    </p>
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                        <select
+                                                            value={shipCarrier}
+                                                            onChange={(e) => setShipCarrier(e.target.value)}
+                                                            className="px-3 py-2 bg-[#F4F7FB] border border-slate-200 rounded-lg text-[13px] text-[#0B1B34] focus:outline-none focus:bg-white focus:border-[#2563EB]"
+                                                        >
+                                                            <option value="GHN">Giao Hàng Nhanh (GHN)</option>
+                                                            <option value="GHTK">Giao Hàng Tiết Kiệm (GHTK)</option>
+                                                            <option value="VNPost">VNPost</option>
+                                                            <option value="Viettel Post">Viettel Post</option>
+                                                            <option value="J&T Express">J&amp;T Express</option>
+                                                            <option value="Khác">Đơn vị vận chuyển khác</option>
+                                                        </select>
+                                                        <input
+                                                            type="text"
+                                                            required
+                                                            value={shipTracking}
+                                                            onChange={(e) => setShipTracking(e.target.value)}
+                                                            placeholder="Nhập mã vận đơn trả hàng (VD: GHN-RMA-8821)..."
+                                                            className="px-3.5 py-2 bg-[#F4F7FB] border border-slate-200 rounded-lg text-[13px] font-mono text-[#0B1B34] focus:outline-none focus:bg-white focus:border-[#2563EB]"
+                                                        />
+                                                    </div>
+                                                    <div className="flex items-center justify-end gap-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setShipReturnCode(null)}
+                                                            className="px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-[#475569] text-[13px] font-semibold cursor-pointer"
+                                                        >
+                                                            Hủy
+                                                        </button>
+                                                        <button
+                                                            type="submit"
+                                                            disabled={shipSubmitting || !shipTracking.trim()}
+                                                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+                                                        >
+                                                            <Truck size={13} />
+                                                            <span>{shipSubmitting ? 'Đang gửi...' : 'Xác nhận đã gửi hàng'}</span>
+                                                        </button>
+                                                    </div>
+                                                </form>
+                                            )}
 
                                             {supplementTarget?.code === r.refundCode && (
                                                 <form
@@ -1022,15 +1253,28 @@ function UserOrdersHubContent() {
                                                             </strong>
                                                         </span>
                                                     </div>
-                                                    {wc.ticketCode && (
-                                                        <Link
-                                                            href={`/user/tickets?q=${encodeURIComponent(wc.ticketCode)}`}
-                                                            className="inline-flex items-center gap-1 font-semibold text-[#2563EB] hover:text-[#1D4ED8]"
-                                                        >
-                                                            <span>Xem phiếu {wc.ticketCode}</span>
-                                                            <ArrowRight size={13} />
-                                                        </Link>
-                                                    )}
+                                                    <div className="flex flex-wrap items-center gap-3">
+                                                        {wc.status === 'CREATED' && (
+                                                            <button
+                                                                type="button"
+                                                                disabled={cancellingKey === `warranty:${wc.caseCode}`}
+                                                                onClick={() => handleCancelRequest('warranty', wc.caseCode)}
+                                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                                                            >
+                                                                <XCircle size={13} />
+                                                                <span>{cancellingKey === `warranty:${wc.caseCode}` ? 'Đang hủy...' : 'Hủy phiếu'}</span>
+                                                            </button>
+                                                        )}
+                                                        {wc.ticketCode && (
+                                                            <Link
+                                                                href={`/user/tickets?q=${encodeURIComponent(wc.ticketCode)}`}
+                                                                className="inline-flex items-center gap-1 font-semibold text-[#2563EB] hover:text-[#1D4ED8]"
+                                                            >
+                                                                <span>Xem phiếu {wc.ticketCode}</span>
+                                                                <ArrowRight size={13} />
+                                                            </Link>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </article>
                                         ))}
@@ -1098,15 +1342,28 @@ function UserOrdersHubContent() {
                                                     </span>
                                                 )}
                                             </div>
-                                            {c.ticketCode && (
-                                                <Link
-                                                    href={`/user/tickets?q=${encodeURIComponent(c.ticketCode)}`}
-                                                    className="inline-flex items-center gap-1 font-semibold text-[#2563EB] hover:text-[#1D4ED8]"
-                                                >
-                                                    <span>Xem phiếu {c.ticketCode}</span>
-                                                    <ArrowRight size={13} />
-                                                </Link>
-                                            )}
+                                            <div className="flex flex-wrap items-center gap-3">
+                                                {['OPEN', 'WAITING_DEPARTMENT'].includes(c.status) && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={cancellingKey === `complaint:${c.complaintCode}`}
+                                                        onClick={() => handleCancelRequest('complaint', c.complaintCode)}
+                                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                                                    >
+                                                        <XCircle size={13} />
+                                                        <span>{cancellingKey === `complaint:${c.complaintCode}` ? 'Đang hủy...' : 'Hủy khiếu nại'}</span>
+                                                    </button>
+                                                )}
+                                                {c.ticketCode && (
+                                                    <Link
+                                                        href={`/user/tickets?q=${encodeURIComponent(c.ticketCode)}`}
+                                                        className="inline-flex items-center gap-1 font-semibold text-[#2563EB] hover:text-[#1D4ED8]"
+                                                    >
+                                                        <span>Xem phiếu {c.ticketCode}</span>
+                                                        <ArrowRight size={13} />
+                                                    </Link>
+                                                )}
+                                            </div>
                                         </div>
                                     </article>
                                 ))}

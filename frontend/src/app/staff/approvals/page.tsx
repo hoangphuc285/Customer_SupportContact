@@ -35,7 +35,7 @@ export default function StaffApprovalsPage() {
             const u = JSON.parse(raw);
             const r = String(u?.role || '').toUpperCase();
             const d = String(u?.departmentCode || '').toUpperCase();
-            if (r.includes('ADMIN') || r.includes('MANAGER') || d === 'ACCOUNTING') {
+            if (r.includes('ADMIN') || r.includes('MANAGER') || d === 'ACCOUNTING' || d === 'WAREHOUSE') {
                 setCanAccessRefundsPage(true);
             }
         } catch {}
@@ -258,6 +258,9 @@ export default function StaffApprovalsPage() {
                                             </span>
                                             <StatusBadge tone="neutral">Đơn: {r.orderCode}</StatusBadge>
                                             <StatusBadge dot tone="warning">Cấp: {r.approvalLevel}</StatusBadge>
+                                            {r.status === 'ITEM_RECEIVED' && (
+                                                <StatusBadge dot tone="success">RMA: Kho đã kiểm tra đạt</StatusBadge>
+                                            )}
                                             {r.staffName && (
                                                 <StatusBadge tone="blue">
                                                     Phụ trách: {r.staffName}{r.staffEmail ? ` (${r.staffEmail})` : ''}

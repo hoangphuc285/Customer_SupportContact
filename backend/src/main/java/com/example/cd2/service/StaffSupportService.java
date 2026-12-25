@@ -558,7 +558,7 @@ public class StaffSupportService {
 
         int closedComplaints = 0;
         for (Complaint c : complaints.findByTicketId(t.getId())) {
-            if (c.getStatus() != ComplaintStatus.CLOSED) {
+            if (c.getStatus() != ComplaintStatus.CLOSED && c.getStatus() != ComplaintStatus.CANCELLED) {
                 c.setStatus(ComplaintStatus.CLOSED);
                 if (c.getResolvedAt() == null) {
                     c.setResolvedAt(Instant.now());

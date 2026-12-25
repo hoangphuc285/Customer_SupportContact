@@ -51,7 +51,7 @@ public class Complaint extends BaseEntity {
     private Severity severity = Severity.MINOR;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 25)
+    @Column(nullable = false, length = 30, columnDefinition = "varchar(30)")
     private ComplaintStatus status = ComplaintStatus.OPEN;
 
     @Column(columnDefinition = "text")

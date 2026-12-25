@@ -48,6 +48,8 @@ public class PortalService {
     private final StaffRepository staffRepo;
     private final N8nWaitSessionService waitSessions;
     private final TicketAiNoteRepository aiNotes;
+    private final SystemPolicyService policyService;
+    private final SlaRuleRepository slaRules;
 
     public PortalService(
             CustomerOrderRepository orders,
@@ -69,7 +71,9 @@ public class PortalService {
             AuditLogRepository auditLogs,
             StaffRepository staffRepo,
             N8nWaitSessionService waitSessions,
-            TicketAiNoteRepository aiNotes) {
+            TicketAiNoteRepository aiNotes,
+            SystemPolicyService policyService,
+            SlaRuleRepository slaRules) {
         this.orders = orders;
         this.orderItems = orderItems;
         this.tickets = tickets;
@@ -90,6 +94,33 @@ public class PortalService {
         this.staffRepo = staffRepo;
         this.waitSessions = waitSessions;
         this.aiNotes = aiNotes;
+        this.policyService = policyService;
+        this.slaRules = slaRules;
+    }
+
+    public Map<String, Object> getPublicPolicies() {
+        return policyService.toMap(policyService.getPolicyReadOnly());
+    }
+
+    private SystemPolicy currentPolicy() {
+        SystemPolicy p = policyService != null ? policyService.getPolicyReadOnly() : null;
+        return p != null ? p : new SystemPolicy();
+    }
+
+    private long resolveComplaintSlaMinutes(Severity severity, Priority priority) {
+        if (slaRules != null && priority != null) {
+            Optional<SlaRule> rule = slaRules.findByPriorityAndCategory(priority, "COMPLAINT");
+            if (rule.isPresent() && rule.get().getResolutionMinutes() > 0) {
+                return rule.get().getResolutionMinutes();
+            }
+        }
+        SystemPolicy policy = currentPolicy();
+        int hours = switch (severity != null ? severity : Severity.MAJOR) {
+            case CRITICAL -> policy.getComplaintCriticalHours();
+            case MINOR -> policy.getComplaintMinorHours();
+            case MAJOR -> policy.getComplaintMajorHours();
+        };
+        return Math.max(1, hours) * 60L;
     }
 
     private boolean isStaff(AccountPrincipal p) {
@@ -99,7 +130,7 @@ public class PortalService {
     private String sanitizeHttpUrlOrEmpty(String raw) {
         if (raw == null || raw.isBlank()) return "";
         String trimmed = raw.trim();
-        if (trimmed.matches("^/api/uploads/[a-zA-Z0-9._-]+$")) {
+        if (trimmed.matches("^/api/uploads/[a-zA-Z0-9._-]+(\\?exp=\\d+&sig=[a-fA-F0-9]{64})?$")) {
             return trimmed;
         }
         try {
@@ -177,6 +208,13 @@ public class PortalService {
     private boolean canStaffSeeRefund(Refund r, AccountPrincipal p) {
         if (p == null) return false;
         if (isUnrestricted(p)) return true;
+        if ("WAREHOUSE".equalsIgnoreCase(p.getDepartmentCode())
+                && (r.isReturnRequired()
+                    || r.getStatus() == RefundStatus.RETURN_APPROVED
+                    || r.getStatus() == RefundStatus.ITEM_SHIPPED
+                    || r.getStatus() == RefundStatus.ITEM_RECEIVED)) {
+            return true;
+        }
         if (p.getRole() == AccountRole.TEAM_LEAD
                 && r.getApprovalLevel() == ApprovalLevel.TEAM_LEAD
                 && !r.isFraudFlag()) {
@@ -224,13 +262,27 @@ public class PortalService {
         throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền cập nhật phiếu bảo hành này");
     }
 
+    private boolean hasRefundApprovalPermission(Refund r, AccountPrincipal p) {
+        if (p == null || !canStaffSeeRefund(r, p)) return false;
+        AccountRole role = p.getRole();
+        if (r.isFraudFlag() || r.getApprovalLevel() == ApprovalLevel.MANAGER) {
+            return role == AccountRole.MANAGER || role == AccountRole.ADMIN;
+        }
+        if (r.getApprovalLevel() == ApprovalLevel.TEAM_LEAD) {
+            return role == AccountRole.TEAM_LEAD || role == AccountRole.MANAGER || role == AccountRole.ADMIN;
+        }
+        return true;
+    }
+
     private void assertRefundApprovalPermission(Refund r, AccountPrincipal p) {
         assertCanAccessRefund(r, p, false);
         AccountRole role = p.getRole();
         if (r.isFraudFlag() || r.getApprovalLevel() == ApprovalLevel.MANAGER) {
             if (role != AccountRole.MANAGER && role != AccountRole.ADMIN) {
+                BigDecimal tlMax = currentPolicy().getRefundTeamLeadMaxAmount();
                 throw new ApiException(HttpStatus.FORBIDDEN,
-                        "Yêu cầu hoàn tiền trên 5.000.000đ hoặc có cờ nghi gian lận cần MANAGER/ADMIN phê duyệt");
+                        "Yêu cầu hoàn tiền trên " + String.format("%,.0f", tlMax.doubleValue()).replace(',', '.')
+                                + "đ hoặc có cờ nghi gian lận cần MANAGER/ADMIN phê duyệt");
             }
         } else if (r.getApprovalLevel() == ApprovalLevel.TEAM_LEAD) {
             if (role != AccountRole.TEAM_LEAD && role != AccountRole.MANAGER && role != AccountRole.ADMIN) {
@@ -300,6 +352,36 @@ public class PortalService {
         );
     }
 
+    private RefundDto toRefundDto(Refund r, Staff s, String fallbackStaffName, String defaultApprovalLevel) {
+        return new RefundDto(
+                r.getId(),
+                r.getRefundCode(),
+                r.getOrder() != null ? r.getOrder().getOrderCode() : "ORD-N/A",
+                r.getAmount(),
+                r.getReason(),
+                r.getStatus().name(),
+                r.getApprovalLevel() != null ? r.getApprovalLevel().name() : defaultApprovalLevel,
+                r.getEvidenceUrl(),
+                r.getTicket() != null ? r.getTicket().getTicketCode() : null,
+                r.getTicket() != null ? r.getTicket().getId() : null,
+                r.getCreatedAt(),
+                s != null ? s.getId() : null,
+                s != null ? s.getFullName() : fallbackStaffName,
+                s != null ? s.getEmail() : "",
+                r.getPaymentRef(),
+                r.getApprovedAt(),
+                r.getPaidAt(),
+                r.isReturnRequired(),
+                r.getReturnTrackingCode(),
+                r.getReturnCarrier(),
+                r.getReturnShippedAt(),
+                r.getReturnReceivedAt(),
+                r.getInspectionStatus(),
+                r.getInspectionNote(),
+                r.getInspectedBy()
+        );
+    }
+
     public List<RefundDto> myRefunds(Long customerId) {
         if (customerId == null) {
             return List.of();
@@ -307,25 +389,7 @@ public class PortalService {
         List<Refund> list = refunds.findByCustomerId(customerId);
         return list.stream().map(r -> {
             Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
-            return new RefundDto(
-                    r.getId(),
-                    r.getRefundCode(),
-                    r.getOrder() != null ? r.getOrder().getOrderCode() : "ORD-N/A",
-                    r.getAmount(),
-                    r.getReason(),
-                    r.getStatus().name(),
-                    r.getApprovalLevel() != null ? r.getApprovalLevel().name() : "AUTO",
-                    r.getEvidenceUrl(),
-                    r.getTicket() != null ? r.getTicket().getTicketCode() : null,
-                    r.getTicket() != null ? r.getTicket().getId() : null,
-                    r.getCreatedAt(),
-                    s != null ? s.getId() : null,
-                    s != null ? s.getFullName() : "Kế toán xử lý",
-                    s != null ? s.getEmail() : "",
-                    r.getPaymentRef(),
-                    r.getApprovedAt(),
-                    r.getPaidAt()
-            );
+            return toRefundDto(r, s, "Kế toán xử lý", "AUTO");
         }).toList();
     }
 
@@ -515,10 +579,13 @@ public class PortalService {
         msg.setApprovedByHuman(false);
         messages.save(msg);
 
+        SystemPolicy policy = currentPolicy();
+        BigDecimal autoMax = policy.getRefundAutoMaxAmount() != null ? policy.getRefundAutoMaxAmount() : BigDecimal.valueOf(500000);
+        BigDecimal teamLeadMax = policy.getRefundTeamLeadMaxAmount() != null ? policy.getRefundTeamLeadMaxAmount() : BigDecimal.valueOf(5000000);
         ApprovalLevel level;
-        if (amount.compareTo(BigDecimal.valueOf(500000)) <= 0) {
+        if (amount.compareTo(autoMax) <= 0) {
             level = ApprovalLevel.AUTO;
-        } else if (amount.compareTo(BigDecimal.valueOf(5000000)) <= 0) {
+        } else if (amount.compareTo(teamLeadMax) <= 0) {
             level = ApprovalLevel.TEAM_LEAD;
         } else {
             level = ApprovalLevel.MANAGER;
@@ -574,25 +641,7 @@ public class PortalService {
         }
         n8nService.triggerRefund(n8nData);
 
-        return new RefundDto(
-                saved.getId(),
-                saved.getRefundCode(),
-                order.getOrderCode(),
-                saved.getAmount(),
-                saved.getReason(),
-                saved.getStatus().name(),
-                saved.getApprovalLevel().name(),
-                saved.getEvidenceUrl(),
-                savedTicket.getTicketCode(),
-                savedTicket.getId(),
-                saved.getCreatedAt(),
-                assignedStaff != null ? assignedStaff.getId() : null,
-                assignedStaff != null ? assignedStaff.getFullName() : "Kế toán xử lý",
-                assignedStaff != null ? assignedStaff.getEmail() : "",
-                saved.getPaymentRef(),
-                saved.getApprovedAt(),
-                saved.getPaidAt()
-        );
+        return toRefundDto(saved, assignedStaff, "Kế toán xử lý", "AUTO");
     }
 
     @Transactional
@@ -651,6 +700,16 @@ public class PortalService {
         }
         if (war.getEndDate() != null && war.getEndDate().isBefore(LocalDate.now(java.time.ZoneOffset.UTC))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Thiết bị đã hết hạn bảo hành từ ngày " + war.getEndDate());
+        }
+
+        // Lỗi #4: Chặn tạo trùng phiếu bảo hành khi cùng Serial đang có ca mở chưa đóng
+        Optional<WarrantyCase> activeCase = warrantyCases.findFirstByWarrantyIdAndStatusInOrderByIdDesc(
+                war.getId(), ACTIVE_WARRANTY_CASE_STATUSES);
+        if (activeCase.isPresent()) {
+            WarrantyCase ex = activeCase.get();
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Thiết bị Serial " + serialNumber + " đang có phiếu bảo hành #" + ex.getCaseCode()
+                            + " ở trạng thái " + ex.getStatus() + " chưa hoàn tất nên không thể tạo thêm phiếu mới");
         }
 
         Customer customer = war.getCustomer();
@@ -857,9 +916,9 @@ public class PortalService {
         cp.setStatus(ComplaintStatus.OPEN);
         cp.setType(complaintType);
 
-        // Hạn SLA theo mức độ
-        long hours = (severity == Severity.CRITICAL) ? 2 : (severity == Severity.MINOR) ? 24 : 12;
-        cp.setDueAt(Instant.now().plus(hours, ChronoUnit.HOURS));
+        // Hạn SLA đọc từ bảng sla_rules (COMPLAINT) hoặc chính sách hệ thống (SystemPolicy)
+        long slaMinutes = resolveComplaintSlaMinutes(severity, priority);
+        cp.setDueAt(Instant.now().plus(slaMinutes, ChronoUnit.MINUTES));
 
         Ticket t = new Ticket();
         t.setTicketCode("TK-CMP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
@@ -1145,7 +1204,7 @@ public class PortalService {
                     cp.setStaff(handler);
                     cp.setOrder(ref.getOrder());
                     cp.setTicket(t);
-                    cp.setDueAt(Instant.now().plus(12, ChronoUnit.HOURS));
+                    cp.setDueAt(Instant.now().plus(resolveComplaintSlaMinutes(Severity.MAJOR, Priority.P2), ChronoUnit.MINUTES));
                     cp.setDescription(String.format(
                             "[Đối soát hoàn tiền #%s | Đơn %s | %s | Trạng thái: %s | Mã GD: %s] %s",
                             ref.getRefundCode(), orderCodeStr, amountStr, statusVi, payRef, messageText.trim()
@@ -1380,8 +1439,17 @@ public class PortalService {
     private static final List<RefundStatus> BLOCKING_REFUND_STATUSES = List.of(
             RefundStatus.PENDING_INFO,
             RefundStatus.PENDING_APPROVAL,
+            RefundStatus.RETURN_APPROVED,
+            RefundStatus.ITEM_SHIPPED,
+            RefundStatus.ITEM_RECEIVED,
             RefundStatus.APPROVED,
             RefundStatus.PAID
+    );
+
+    private static final List<WarrantyCaseStatus> ACTIVE_WARRANTY_CASE_STATUSES = List.of(
+            WarrantyCaseStatus.CREATED,
+            WarrantyCaseStatus.RECEIVED,
+            WarrantyCaseStatus.REPAIRING
     );
 
     private void assertOrderEligibleForRefund(CustomerOrder order, Long excludeRefundId) {
@@ -1400,6 +1468,16 @@ public class PortalService {
             throw new ApiException(HttpStatus.CONFLICT,
                     "Chỉ đơn hàng đã giao thành công (DELIVERED) mới đủ điều kiện gửi yêu cầu hoàn tiền (hiện tại: " + order.getStatus() + ")");
         }
+        // Lỗi #2: Giới hạn thời gian đổi trả theo chính sách hệ thống (mặc định 7 ngày từ deliveredAt)
+        int returnWindowDays = Math.max(1, currentPolicy().getReturnWindowDays());
+        if (order.getDeliveredAt() != null) {
+            long daysSinceDelivery = ChronoUnit.DAYS.between(order.getDeliveredAt(), Instant.now());
+            if (daysSinceDelivery > returnWindowDays) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Đơn hàng " + order.getOrderCode() + " đã giao được " + daysSinceDelivery
+                                + " ngày, vượt quá thời hạn đổi trả " + returnWindowDays + " ngày theo chính sách");
+            }
+        }
         Optional<Refund> existing = excludeRefundId == null
                 ? refunds.findFirstByOrderIdAndStatusInOrderByIdDesc(order.getId(), BLOCKING_REFUND_STATUSES)
                 : refunds.findFirstByOrderIdAndIdNotAndStatusInOrderByIdDesc(order.getId(), excludeRefundId, BLOCKING_REFUND_STATUSES);
@@ -1410,6 +1488,9 @@ public class PortalService {
                 case APPROVED -> "Đã phê duyệt (đang chi trả)";
                 case PENDING_APPROVAL -> "Đang chờ phê duyệt";
                 case PENDING_INFO -> "Đang chờ bổ sung thông tin";
+                case RETURN_APPROVED -> "Đã duyệt trả hàng (chờ gửi hàng)";
+                case ITEM_SHIPPED -> "Đang vận chuyển hàng hoàn về kho";
+                case ITEM_RECEIVED -> "Kho đã nhận & kiểm tra hàng hoàn";
                 default -> ex.getStatus().name();
             };
             throw new ApiException(HttpStatus.CONFLICT,
@@ -1531,7 +1612,8 @@ public class PortalService {
         }
         Complaint c = compOpt.get();
         assertCanAccessComplaint(c, p);
-        if (c.getStatus() == ComplaintStatus.RESOLVED || c.getStatus() == ComplaintStatus.CLOSED) {
+        if (c.getStatus() == ComplaintStatus.RESOLVED || c.getStatus() == ComplaintStatus.CLOSED
+                || c.getStatus() == ComplaintStatus.CANCELLED) {
             throw new ApiException(HttpStatus.CONFLICT, "Khiếu nại đã ở trạng thái " + c.getStatus());
         }
 
@@ -1550,7 +1632,8 @@ public class PortalService {
             for (Complaint sibling : complaints.findByTicketId(c.getTicket().getId())) {
                 if (!sibling.getId().equals(c.getId())
                         && sibling.getStatus() != ComplaintStatus.RESOLVED
-                        && sibling.getStatus() != ComplaintStatus.CLOSED) {
+                        && sibling.getStatus() != ComplaintStatus.CLOSED
+                        && sibling.getStatus() != ComplaintStatus.CANCELLED) {
                     sibling.setStatus(ComplaintStatus.RESOLVED);
                     sibling.setResolution(resolution);
                     sibling.setRootCause(rootCause);
@@ -1624,7 +1707,9 @@ public class PortalService {
     public Map<String, Object> approveRefund(Long id, Map<String, Object> body, AccountPrincipal p) {
         Refund r = refunds.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hoàn tiền #" + id));
         assertRefundApprovalPermission(r, p);
-        if (r.getStatus() != RefundStatus.PENDING_APPROVAL && r.getStatus() != RefundStatus.PENDING_INFO) {
+        if (r.getStatus() != RefundStatus.PENDING_APPROVAL
+                && r.getStatus() != RefundStatus.PENDING_INFO
+                && r.getStatus() != RefundStatus.ITEM_RECEIVED) {
             throw new ApiException(HttpStatus.CONFLICT, "Không thể duyệt yêu cầu hoàn tiền đang ở trạng thái " + r.getStatus());
         }
 
@@ -1701,11 +1786,498 @@ public class PortalService {
         return Map.of("status", "APPROVED", "refundCode", r.getRefundCode(), "paymentRef", r.getPaymentRef());
     }
 
+    // =========================================================================
+    // QUY TRÌNH TRẢ HÀNG RMA 4 BƯỚC:
+    //   1. approveReturn (Nhân viên duyệt trả -> RETURN_APPROVED)
+    //   2. submitReturnShipment (Khách gửi mã vận đơn -> ITEM_SHIPPED)
+    //   3. warehouseInspectReturn (Kho nhận & kiểm tra -> ITEM_RECEIVED / REJECTED)
+    //   4. approveRefund (Duyệt chi tiền hoàn -> APPROVED -> /api/payments/refund -> PAID)
+    // =========================================================================
+    @Transactional
+    public Map<String, Object> approveReturn(Long id, Map<String, Object> body, AccountPrincipal p) {
+        Refund r = refunds.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hoàn tiền #" + id));
+        assertRefundApprovalPermission(r, p);
+        if (r.getStatus() != RefundStatus.PENDING_APPROVAL && r.getStatus() != RefundStatus.PENDING_INFO) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Chỉ có thể duyệt trả hàng khi yêu cầu đang ở trạng thái PENDING_APPROVAL/PENDING_INFO (hiện tại: " + r.getStatus() + ")");
+        }
+
+        r.setReturnRequired(true);
+        r.setStatus(RefundStatus.RETURN_APPROVED);
+        refunds.save(r);
+
+        String address = body != null && body.get("returnAddress") != null && !body.get("returnAddress").toString().isBlank()
+                ? body.get("returnAddress").toString().trim()
+                : "Kho hoàn trả LotusCare — Tầng 1, Khu Công nghệ Cao, TP. Đà Nẵng (SĐT: 1900 6868)";
+        String note = body != null && body.get("note") != null && !body.get("note").toString().isBlank()
+                ? body.get("note").toString().trim()
+                : "Vui lòng đóng gói nguyên kiện kèm phụ kiện và cập nhật mã vận đơn hoàn trả trên cổng khách hàng.";
+
+        Staff actor = (p != null && p.getStaffId() != null)
+                ? staffRepo.findById(p.getStaffId()).orElse(r.getStaff())
+                : r.getStaff();
+        if (r.getTicket() != null) {
+            Ticket t = r.getTicket();
+            t.setStatus(TicketStatus.PENDING_CUSTOMER);
+            tickets.save(t);
+
+            Message msg = new Message();
+            msg.setTicket(t);
+            msg.setSenderType(SenderType.STAFF);
+            msg.setStaff(actor);
+            msg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+            msg.setDeliveryStatus(DeliveryStatus.PENDING);
+            msg.setContentOriginal("Yêu cầu trả hàng / hoàn tiền #" + r.getRefundCode()
+                    + " đã được DUYỆT TRẢ HÀNG (RMA).\n• Địa chỉ nhận hoàn: " + address
+                    + "\n• Hướng dẫn: " + note
+                    + "\nSau khi gửi hàng, Quý khách vui lòng nhập Mã vận đơn tại mục Đơn hàng → Hoàn tiền để Kho tiếp nhận & hoàn tất chi tiền.");
+            msg.setContentTranslated(msg.getContentOriginal());
+            msg.setLanguage("vi");
+            msg.setApprovedByHuman(true);
+            messages.save(msg);
+        }
+
+        AuditLog al = new AuditLog();
+        al.setWorkflow("RMA_Return_Flow");
+        al.setEntityType("refund");
+        al.setEntityId(r.getId());
+        al.setAction("RMA_APPROVE_RETURN");
+        al.setActor(p != null && p.getUsername() != null ? p.getUsername() : "STAFF");
+        al.setDetail(Map.of("refundCode", r.getRefundCode(), "returnAddress", address));
+        auditLogs.save(al);
+
+        return Map.of(
+                "status", RefundStatus.RETURN_APPROVED.name(),
+                "refundCode", r.getRefundCode(),
+                "returnRequired", true,
+                "message", "Đã duyệt trả hàng (RMA). Đang chờ khách gửi hàng hoàn về kho."
+        );
+    }
+
+    @Transactional
+    public Map<String, Object> submitReturnShipment(String refundCode, Map<String, Object> body, AccountPrincipal p) {
+        Refund r = refunds.findByRefundCode(refundCode.trim())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu hoàn tiền: " + refundCode));
+        assertCanAccessRefund(r, p, true);
+        if (r.getStatus() != RefundStatus.RETURN_APPROVED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Chỉ có thể gửi mã vận đơn trả hàng khi yêu cầu đang ở trạng thái RETURN_APPROVED (hiện tại: " + r.getStatus() + ")");
+        }
+
+        String trackingCode = body != null && body.get("returnTrackingCode") != null
+                ? body.get("returnTrackingCode").toString().trim()
+                : (body != null && body.get("trackingCode") != null ? body.get("trackingCode").toString().trim() : "");
+        if (trackingCode.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập mã vận đơn trả hàng");
+        }
+        String carrier = body != null && body.get("returnCarrier") != null && !body.get("returnCarrier").toString().isBlank()
+                ? body.get("returnCarrier").toString().trim()
+                : (body != null && body.get("carrier") != null && !body.get("carrier").toString().isBlank()
+                    ? body.get("carrier").toString().trim()
+                    : "Đơn vị vận chuyển");
+
+        r.setReturnRequired(true);
+        r.setReturnTrackingCode(trackingCode);
+        r.setReturnCarrier(carrier);
+        r.setReturnShippedAt(Instant.now());
+        r.setStatus(RefundStatus.ITEM_SHIPPED);
+        refunds.save(r);
+
+        if (r.getTicket() != null) {
+            Ticket t = r.getTicket();
+            t.setStatus(TicketStatus.OPEN);
+            t.setNeedHumanReview(true);
+            tickets.save(t);
+
+            Message msg = new Message();
+            msg.setTicket(t);
+            msg.setSenderType(SenderType.CUSTOMER);
+            msg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+            msg.setContentOriginal("Khách hàng đã gửi hàng hoàn trả cho yêu cầu #" + r.getRefundCode()
+                    + " qua " + carrier + " — Mã vận đơn: " + trackingCode);
+            msg.setContentTranslated(msg.getContentOriginal());
+            msg.setLanguage("vi");
+            msg.setApprovedByHuman(false);
+            messages.save(msg);
+        }
+
+        AuditLog al = new AuditLog();
+        al.setWorkflow("RMA_Return_Flow");
+        al.setEntityType("refund");
+        al.setEntityId(r.getId());
+        al.setAction("RMA_CUSTOMER_SHIPPED");
+        al.setActor(p != null && p.getUsername() != null ? p.getUsername() : "CUSTOMER");
+        al.setDetail(Map.of("refundCode", r.getRefundCode(), "carrier", carrier, "trackingCode", trackingCode));
+        auditLogs.save(al);
+
+        return Map.of(
+                "status", RefundStatus.ITEM_SHIPPED.name(),
+                "refundCode", r.getRefundCode(),
+                "returnCarrier", carrier,
+                "returnTrackingCode", trackingCode,
+                "returnShippedAt", r.getReturnShippedAt().toString(),
+                "message", "Đã ghi nhận mã vận đơn trả hàng. Kho LotusCare sẽ kiểm tra ngay khi nhận được kiện hàng."
+        );
+    }
+
+    @Transactional
+    public Map<String, Object> warehouseInspectReturn(Long id, Map<String, Object> body, AccountPrincipal p) {
+        if (p == null || !isStaff(p)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Chỉ nhân viên Kho / CSKH / Quản lý mới được kiểm tra hàng hoàn");
+        }
+        Refund r = refunds.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hoàn tiền #" + id));
+        boolean isWarehouse = "WAREHOUSE".equalsIgnoreCase(p.getDepartmentCode());
+        if (!isUnrestricted(p) && !isWarehouse && !canStaffSeeRefund(r, p)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền kiểm tra hàng hoàn cho yêu cầu này");
+        }
+        if (r.getStatus() != RefundStatus.ITEM_SHIPPED && r.getStatus() != RefundStatus.RETURN_APPROVED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Chỉ kiểm tra hàng hoàn khi yêu cầu ở trạng thái ITEM_SHIPPED hoặc RETURN_APPROVED (hiện tại: " + r.getStatus() + ")");
+        }
+
+        boolean passed;
+        if (body != null && body.get("passed") != null) {
+            passed = Boolean.parseBoolean(body.get("passed").toString());
+        } else if (body != null && body.get("inspectionStatus") != null) {
+            passed = "PASSED".equalsIgnoreCase(body.get("inspectionStatus").toString().trim());
+        } else {
+            passed = true;
+        }
+        String note = body != null && body.get("inspectionNote") != null && !body.get("inspectionNote").toString().isBlank()
+                ? body.get("inspectionNote").toString().trim()
+                : (body != null && body.get("note") != null && !body.get("note").toString().isBlank()
+                    ? body.get("note").toString().trim()
+                    : (passed ? "Hàng hoàn đầy đủ phụ kiện, đúng tình trạng khai báo." : "Hàng hoàn không đạt điều kiện kiểm tra tại kho."));
+        boolean autoApprovePayout = body != null && Boolean.parseBoolean(String.valueOf(body.getOrDefault("autoApprovePayout", "false")));
+
+        Staff inspector = p.getStaffId() != null ? staffRepo.findById(p.getStaffId()).orElse(null) : null;
+        String inspectorName = inspector != null ? inspector.getFullName() : (p.getUsername() != null ? p.getUsername() : "Nhân viên Kho");
+
+        r.setReturnRequired(true);
+        r.setReturnReceivedAt(Instant.now());
+        r.setInspectionStatus(passed ? "PASSED" : "FAILED");
+        r.setInspectionNote(note);
+        r.setInspectedBy(inspectorName);
+
+        if (!passed) {
+            r.setStatus(RefundStatus.REJECTED);
+            refunds.save(r);
+
+            Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
+            boolean wasUnresolved = r.getTicket() != null
+                    && r.getTicket().getStatus() != TicketStatus.RESOLVED
+                    && r.getTicket().getStatus() != TicketStatus.CLOSED;
+            if (s != null && (r.getTicket() == null || wasUnresolved)) {
+                staffRepo.decrementLoad(s.getId());
+            }
+            if (r.getTicket() != null) {
+                Ticket t = r.getTicket();
+                t.setStatus(TicketStatus.RESOLVED);
+                t.setResolvedAt(Instant.now());
+                tickets.save(t);
+
+                Message msg = new Message();
+                msg.setTicket(t);
+                msg.setSenderType(SenderType.STAFF);
+                msg.setStaff(inspector != null ? inspector : s);
+                msg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+                msg.setDeliveryStatus(DeliveryStatus.PENDING);
+                msg.setContentOriginal("KHO KIỂM TRA HÀNG HOÀN KHÔNG ĐẠT [#" + r.getRefundCode() + "]: Yêu cầu hoàn tiền bị TỪ CHỐI. Ghi chú kiểm định (" + inspectorName + "): " + note);
+                msg.setContentTranslated(msg.getContentOriginal());
+                msg.setLanguage("vi");
+                msg.setApprovedByHuman(true);
+                messages.save(msg);
+            }
+            try {
+                Map<String, Object> resumePayload = new HashMap<>();
+                resumePayload.put("refund_code", r.getRefundCode());
+                resumePayload.put("status", "REJECTED");
+                resumePayload.put("refund_id", id);
+                Long tId = r.getTicket() != null ? r.getTicket().getId() : null;
+                waitSessions.resumeByStep("REFUND_APPROVAL", r.getRefundCode(), tId, resumePayload);
+            } catch (Exception ex) {
+                log.warn("Lỗi đánh thức n8n sau khi kho từ chối hàng hoàn L09: {}", ex.getMessage());
+            }
+
+            AuditLog al = new AuditLog();
+            al.setWorkflow("RMA_Return_Flow");
+            al.setEntityType("refund");
+            al.setEntityId(r.getId());
+            al.setAction("RMA_INSPECTION_FAILED");
+            al.setActor(inspectorName);
+            al.setDetail(Map.of("refundCode", r.getRefundCode(), "note", note));
+            auditLogs.save(al);
+
+            return Map.of(
+                    "status", RefundStatus.REJECTED.name(),
+                    "refundCode", r.getRefundCode(),
+                    "inspectionStatus", "FAILED",
+                    "inspectionNote", note,
+                    "inspectedBy", inspectorName,
+                    "message", "Đã ghi nhận kiểm tra KHÔNG ĐẠT và từ chối yêu cầu hoàn tiền."
+            );
+        }
+
+        r.setStatus(RefundStatus.ITEM_RECEIVED);
+        refunds.save(r);
+
+        if (r.getTicket() != null) {
+            Ticket t = r.getTicket();
+            t.setStatus(TicketStatus.PENDING_APPROVAL);
+            tickets.save(t);
+
+            Message msg = new Message();
+            msg.setTicket(t);
+            msg.setSenderType(SenderType.STAFF);
+            msg.setStaff(inspector);
+            msg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+            msg.setDeliveryStatus(DeliveryStatus.PENDING);
+            msg.setContentOriginal("KHO ĐÃ NHẬN & KIỂM TRA ĐẠT [#" + r.getRefundCode() + "] (" + inspectorName + "): " + note
+                    + " — Hồ sơ đã sẵn sàng duyệt chi tiền hoàn.");
+            msg.setContentTranslated(msg.getContentOriginal());
+            msg.setLanguage("vi");
+            msg.setApprovedByHuman(true);
+            messages.save(msg);
+        }
+
+        AuditLog al = new AuditLog();
+        al.setWorkflow("RMA_Return_Flow");
+        al.setEntityType("refund");
+        al.setEntityId(r.getId());
+        al.setAction("RMA_INSPECTION_PASSED");
+        al.setActor(inspectorName);
+        al.setDetail(Map.of("refundCode", r.getRefundCode(), "note", note, "autoApprovePayout", autoApprovePayout));
+        auditLogs.save(al);
+
+        if (autoApprovePayout && hasRefundApprovalPermission(r, p)) {
+            Map<String, Object> approved = new HashMap<>(approveRefund(id, body, p));
+            approved.put("inspectionStatus", "PASSED");
+            approved.put("inspectedBy", inspectorName);
+            approved.put("message", "Kho kiểm tra ĐẠT và đã phê duyệt chi tiền hoàn thành công.");
+            return approved;
+        }
+
+        return Map.of(
+                "status", RefundStatus.ITEM_RECEIVED.name(),
+                "refundCode", r.getRefundCode(),
+                "inspectionStatus", "PASSED",
+                "inspectionNote", note,
+                "inspectedBy", inspectorName,
+                "message", "Kho đã nhận & kiểm tra ĐẠT. Chuyển Kế toán / Quản lý duyệt chi tiền hoàn."
+        );
+    }
+
+    // =========================================================================
+    // KHÁCH HÀNG TỰ HỦY YÊU CẦU (Refund / Warranty / Complaint)
+    // =========================================================================
+    @Transactional
+    public Map<String, Object> cancelMyRefund(String refundCode, Map<String, Object> body, AccountPrincipal p) {
+        Refund r = refunds.findByRefundCode(refundCode.trim())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu hoàn tiền: " + refundCode));
+        assertCanAccessRefund(r, p, true);
+
+        if (r.getStatus() != RefundStatus.PENDING_INFO
+                && r.getStatus() != RefundStatus.PENDING_APPROVAL
+                && r.getStatus() != RefundStatus.RETURN_APPROVED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Chỉ có thể hủy yêu cầu hoàn tiền khi đang ở trạng thái PENDING_INFO, PENDING_APPROVAL hoặc RETURN_APPROVED (hiện tại: " + r.getStatus() + ")");
+        }
+
+        String reason = body != null && body.get("reason") != null && !body.get("reason").toString().isBlank()
+                ? body.get("reason").toString().trim()
+                : "Khách hàng chủ động hủy yêu cầu";
+
+        r.setStatus(RefundStatus.CANCELLED);
+        refunds.save(r);
+
+        Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
+        boolean wasUnresolved = r.getTicket() != null
+                && r.getTicket().getStatus() != TicketStatus.RESOLVED
+                && r.getTicket().getStatus() != TicketStatus.CLOSED;
+        if (s != null && (r.getTicket() == null || wasUnresolved)) {
+            staffRepo.decrementLoad(s.getId());
+        }
+
+        if (r.getTicket() != null) {
+            Ticket t = r.getTicket();
+            t.setStatus(TicketStatus.CLOSED);
+            t.setResolvedAt(Instant.now());
+            t.setNeedHumanReview(false);
+            tickets.save(t);
+
+            Message msg = new Message();
+            msg.setTicket(t);
+            msg.setSenderType(SenderType.CUSTOMER);
+            msg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+            msg.setContentOriginal("Khách hàng đã hủy yêu cầu hoàn tiền #" + r.getRefundCode() + ". Lý do: " + reason);
+            msg.setContentTranslated(msg.getContentOriginal());
+            msg.setLanguage("vi");
+            msg.setApprovedByHuman(false);
+            messages.save(msg);
+        }
+
+        AuditLog al = new AuditLog();
+        al.setWorkflow("PORTAL_SELF_CANCEL");
+        al.setEntityType("refund");
+        al.setEntityId(r.getId());
+        al.setAction("CUSTOMER_CANCEL_REFUND");
+        al.setActor(p != null && p.getUsername() != null ? p.getUsername() : "CUSTOMER");
+        al.setDetail(Map.of("refundCode", r.getRefundCode(), "reason", reason));
+        auditLogs.save(al);
+
+        try {
+            Map<String, Object> resumePayload = new HashMap<>();
+            resumePayload.put("refund_code", r.getRefundCode());
+            resumePayload.put("status", "REJECTED");
+            resumePayload.put("cancelled_by_customer", true);
+            Long tId = r.getTicket() != null ? r.getTicket().getId() : null;
+            waitSessions.resumeByStep("REFUND_APPROVAL", r.getRefundCode(), tId, resumePayload);
+        } catch (Exception ex) {
+            log.warn("Lỗi đóng phiên Wait khi khách hủy hoàn tiền: {}", ex.getMessage());
+        }
+
+        return Map.of("status", RefundStatus.CANCELLED.name(), "refundCode", r.getRefundCode(), "message", "Đã hủy yêu cầu hoàn tiền thành công");
+    }
+
+    @Transactional
+    public Map<String, Object> cancelMyWarrantyClaim(String caseCode, Map<String, Object> body, AccountPrincipal p) {
+        if (p == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        WarrantyCase wc = warrantyCases.findByCaseCode(caseCode.trim())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu bảo hành: " + caseCode));
+        if (!isStaff(p)) {
+            Long ownerId = wc.getWarranty() != null && wc.getWarranty().getCustomer() != null
+                    ? wc.getWarranty().getCustomer().getId()
+                    : (wc.getTicket() != null && wc.getTicket().getCustomer() != null ? wc.getTicket().getCustomer().getId() : null);
+            if (p.getCustomerId() == null || ownerId == null || !p.getCustomerId().equals(ownerId)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền hủy phiếu bảo hành này");
+            }
+        }
+        if (wc.getStatus() != WarrantyCaseStatus.CREATED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Chỉ có thể hủy phiếu bảo hành khi đang ở trạng thái CREATED (hiện tại: " + wc.getStatus() + ")");
+        }
+
+        String reason = body != null && body.get("reason") != null && !body.get("reason").toString().isBlank()
+                ? body.get("reason").toString().trim()
+                : "Khách hàng chủ động hủy phiếu bảo hành";
+
+        wc.setStatus(WarrantyCaseStatus.CANCELLED);
+        warrantyCases.save(wc);
+
+        Staff s = wc.getStaff() != null ? wc.getStaff() : (wc.getTicket() != null ? wc.getTicket().getAssignee() : null);
+        boolean wasUnresolved = wc.getTicket() != null
+                && wc.getTicket().getStatus() != TicketStatus.RESOLVED
+                && wc.getTicket().getStatus() != TicketStatus.CLOSED;
+        if (s != null && (wc.getTicket() == null || wasUnresolved)) {
+            staffRepo.decrementLoad(s.getId());
+        }
+
+        if (wc.getTicket() != null) {
+            Ticket t = wc.getTicket();
+            t.setStatus(TicketStatus.CLOSED);
+            t.setResolvedAt(Instant.now());
+            t.setNeedHumanReview(false);
+            tickets.save(t);
+
+            Message msg = new Message();
+            msg.setTicket(t);
+            msg.setSenderType(SenderType.CUSTOMER);
+            msg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+            msg.setContentOriginal("Khách hàng đã hủy phiếu bảo hành #" + wc.getCaseCode() + ". Lý do: " + reason);
+            msg.setContentTranslated(msg.getContentOriginal());
+            msg.setLanguage("vi");
+            msg.setApprovedByHuman(false);
+            messages.save(msg);
+        }
+
+        AuditLog al = new AuditLog();
+        al.setWorkflow("PORTAL_SELF_CANCEL");
+        al.setEntityType("warranty_case");
+        al.setEntityId(wc.getId());
+        al.setAction("CUSTOMER_CANCEL_WARRANTY");
+        al.setActor(p.getUsername() != null ? p.getUsername() : "CUSTOMER");
+        al.setDetail(Map.of("caseCode", wc.getCaseCode(), "reason", reason));
+        auditLogs.save(al);
+
+        return Map.of("status", WarrantyCaseStatus.CANCELLED.name(), "caseCode", wc.getCaseCode(), "message", "Đã hủy phiếu bảo hành thành công");
+    }
+
+    @Transactional
+    public Map<String, Object> cancelMyComplaint(String code, Map<String, Object> body, AccountPrincipal p) {
+        if (p == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        Complaint c = complaints.findByComplaintCode(code.trim())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy khiếu nại: " + code));
+        if (!isStaff(p)) {
+            Long ownerId = c.getTicket() != null && c.getTicket().getCustomer() != null
+                    ? c.getTicket().getCustomer().getId()
+                    : (c.getOrder() != null && c.getOrder().getCustomer() != null ? c.getOrder().getCustomer().getId() : null);
+            if (p.getCustomerId() == null || ownerId == null || !p.getCustomerId().equals(ownerId)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền hủy khiếu nại này");
+            }
+        }
+        if (c.getStatus() != ComplaintStatus.OPEN && c.getStatus() != ComplaintStatus.WAITING_DEPARTMENT) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Chỉ có thể hủy khiếu nại khi đang ở trạng thái OPEN hoặc WAITING_DEPARTMENT (hiện tại: " + c.getStatus() + ")");
+        }
+
+        String reason = body != null && body.get("reason") != null && !body.get("reason").toString().isBlank()
+                ? body.get("reason").toString().trim()
+                : "Khách hàng chủ động rút lại khiếu nại";
+
+        c.setStatus(ComplaintStatus.CANCELLED);
+        c.setResolution("Khách hàng tự hủy: " + reason);
+        c.setResolvedAt(Instant.now());
+        complaints.save(c);
+
+        Staff s = c.getStaff() != null ? c.getStaff() : (c.getTicket() != null ? c.getTicket().getAssignee() : null);
+        boolean wasUnresolved = c.getTicket() != null
+                && c.getTicket().getStatus() != TicketStatus.RESOLVED
+                && c.getTicket().getStatus() != TicketStatus.CLOSED;
+        if (s != null && (c.getTicket() == null || wasUnresolved)) {
+            staffRepo.decrementLoad(s.getId());
+        }
+
+        if (c.getTicket() != null) {
+            Ticket t = c.getTicket();
+            t.setStatus(TicketStatus.CLOSED);
+            t.setResolvedAt(Instant.now());
+            t.setNeedHumanReview(false);
+            tickets.save(t);
+
+            Message msg = new Message();
+            msg.setTicket(t);
+            msg.setSenderType(SenderType.CUSTOMER);
+            msg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+            msg.setContentOriginal("Khách hàng đã hủy khiếu nại #" + c.getComplaintCode() + ". Lý do: " + reason);
+            msg.setContentTranslated(msg.getContentOriginal());
+            msg.setLanguage("vi");
+            msg.setApprovedByHuman(false);
+            messages.save(msg);
+        }
+
+        AuditLog al = new AuditLog();
+        al.setWorkflow("PORTAL_SELF_CANCEL");
+        al.setEntityType("complaint");
+        al.setEntityId(c.getId());
+        al.setAction("CUSTOMER_CANCEL_COMPLAINT");
+        al.setActor(p.getUsername() != null ? p.getUsername() : "CUSTOMER");
+        al.setDetail(Map.of("complaintCode", c.getComplaintCode(), "reason", reason));
+        auditLogs.save(al);
+
+        return Map.of("status", ComplaintStatus.CANCELLED.name(), "complaintCode", c.getComplaintCode(), "message", "Đã hủy khiếu nại thành công");
+    }
+
     @Transactional
     public Map<String, Object> rejectRefund(Long id, Map<String, Object> body, AccountPrincipal p) {
         Refund r = refunds.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hoàn tiền #" + id));
         assertRefundApprovalPermission(r, p);
-        if (r.getStatus() != RefundStatus.PENDING_APPROVAL && r.getStatus() != RefundStatus.PENDING_INFO) {
+        if (r.getStatus() != RefundStatus.PENDING_APPROVAL
+                && r.getStatus() != RefundStatus.PENDING_INFO
+                && r.getStatus() != RefundStatus.RETURN_APPROVED
+                && r.getStatus() != RefundStatus.ITEM_SHIPPED
+                && r.getStatus() != RefundStatus.ITEM_RECEIVED) {
             throw new ApiException(HttpStatus.CONFLICT, "Không thể từ chối yêu cầu hoàn tiền đang ở trạng thái " + r.getStatus());
         }
 
@@ -1845,6 +2417,14 @@ public class PortalService {
         res.put("ticketId", r.getTicket() != null ? r.getTicket().getId() : null);
         res.put("ticketStatus", r.getTicket() != null ? r.getTicket().getStatus().name() : null);
         res.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().toString() : "");
+        res.put("returnRequired", r.isReturnRequired());
+        res.put("returnTrackingCode", r.getReturnTrackingCode());
+        res.put("returnCarrier", r.getReturnCarrier());
+        res.put("returnShippedAt", r.getReturnShippedAt() != null ? r.getReturnShippedAt().toString() : null);
+        res.put("returnReceivedAt", r.getReturnReceivedAt() != null ? r.getReturnReceivedAt().toString() : null);
+        res.put("inspectionStatus", r.getInspectionStatus());
+        res.put("inspectionNote", r.getInspectionNote());
+        res.put("inspectedBy", r.getInspectedBy());
         return res;
     }
 
@@ -1855,7 +2435,7 @@ public class PortalService {
 
     public Map<String, Object> getPendingApprovals(AccountPrincipal principal) {
         List<Refund> pendingRefunds = refunds.findByStatusInOrderByIdDesc(
-                List.of(RefundStatus.PENDING_APPROVAL, RefundStatus.PENDING_INFO)
+                List.of(RefundStatus.PENDING_APPROVAL, RefundStatus.PENDING_INFO, RefundStatus.ITEM_RECEIVED)
         ).stream().filter(r -> canStaffSeeRefund(r, principal)).toList();
         List<Ticket> pendingTickets = tickets.findByNeedHumanReviewTrueOrderByIdDesc().stream()
                 .filter(t -> {
@@ -1867,25 +2447,7 @@ public class PortalService {
 
         List<RefundDto> refundDtos = pendingRefunds.stream().map(r -> {
             Staff handler = resolveRefundHandler(r);
-            return new RefundDto(
-                    r.getId(),
-                    r.getRefundCode(),
-                    r.getOrder() != null ? r.getOrder().getOrderCode() : "N/A",
-                    r.getAmount(),
-                    r.getReason(),
-                    r.getStatus().name(),
-                    r.getApprovalLevel() != null ? r.getApprovalLevel().name() : "TEAM_LEAD",
-                    r.getEvidenceUrl(),
-                    r.getTicket() != null ? r.getTicket().getTicketCode() : null,
-                    r.getTicket() != null ? r.getTicket().getId() : null,
-                    r.getCreatedAt(),
-                    handler != null ? handler.getId() : null,
-                    handler != null ? handler.getFullName() : "Chờ Kế toán / Quản lý duyệt",
-                    handler != null ? handler.getEmail() : "",
-                    r.getPaymentRef(),
-                    r.getApprovedAt(),
-                    r.getPaidAt()
-            );
+            return toRefundDto(r, handler, "Chờ Kế toán / Quản lý duyệt", "TEAM_LEAD");
         }).toList();
 
         List<Map<String, Object>> draftItems = pendingTickets.stream().map(t -> {
@@ -2058,28 +2620,8 @@ public class PortalService {
     public List<RefundDto> getAllStaffRefunds(AccountPrincipal principal) {
         return refunds.findAllByOrderByIdDesc().stream()
                 .filter(r -> canStaffSeeRefund(r, principal))
-                .map(r -> {
-            Staff s = resolveRefundHandler(r);
-            return new RefundDto(
-                    r.getId(),
-                    r.getRefundCode(),
-                    r.getOrder() != null ? r.getOrder().getOrderCode() : "N/A",
-                    r.getAmount(),
-                    r.getReason(),
-                    r.getStatus().name(),
-                    r.getApprovalLevel() != null ? r.getApprovalLevel().name() : "TEAM_LEAD",
-                    r.getEvidenceUrl(),
-                    r.getTicket() != null ? r.getTicket().getTicketCode() : null,
-                    r.getTicket() != null ? r.getTicket().getId() : null,
-                    r.getCreatedAt(),
-                    s != null ? s.getId() : null,
-                    s != null ? s.getFullName() : "Kế toán xử lý",
-                    s != null ? s.getEmail() : "",
-                    r.getPaymentRef(),
-                    r.getApprovedAt(),
-                    r.getPaidAt()
-            );
-        }).toList();
+                .map(r -> toRefundDto(r, resolveRefundHandler(r), "Kế toán xử lý", "TEAM_LEAD"))
+                .toList();
     }
 
     // Quản lý bảo hành (L10)
@@ -2175,7 +2717,8 @@ public class PortalService {
         String newStatusStr = body.getOrDefault("status", "COMPLETED").toString();
         WarrantyCaseStatus newStatus = WarrantyCaseStatus.valueOf(newStatusStr.toUpperCase());
         WarrantyCaseStatus oldStatus = wc.getStatus();
-        if (oldStatus == WarrantyCaseStatus.CLOSED || oldStatus == WarrantyCaseStatus.REJECTED) {
+        if (oldStatus == WarrantyCaseStatus.CLOSED || oldStatus == WarrantyCaseStatus.REJECTED
+                || oldStatus == WarrantyCaseStatus.CANCELLED) {
             throw new ApiException(HttpStatus.CONFLICT, "Phiếu bảo hành đã ở trạng thái kết thúc (" + oldStatus + ")");
         }
         wc.setStatus(newStatus);
