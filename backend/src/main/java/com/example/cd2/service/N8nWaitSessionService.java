@@ -139,27 +139,40 @@ public class N8nWaitSessionService {
 
     private String normalizeResumeUrl(String rawUrl) {
         String base = n8nBaseUrl.replaceAll("/+$", "");
-        String candidate = rawUrl.trim()
-                .replaceFirst("^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?", base);
         java.net.URI baseUri;
-        java.net.URI targetUri;
+        java.net.URI rawUri;
         try {
             baseUri = java.net.URI.create(base);
-            targetUri = java.net.URI.create(candidate);
+            rawUri = java.net.URI.create(rawUrl.trim());
         } catch (IllegalArgumentException ex) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "resume_url không hợp lệ");
         }
-        String scheme = targetUri.getScheme();
+        String scheme = rawUri.getScheme();
         if (scheme == null || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "resume_url chỉ hỗ trợ http/https");
         }
-        if (baseUri.getHost() == null || targetUri.getHost() == null
-                || !baseUri.getScheme().equalsIgnoreCase(scheme)
-                || !baseUri.getHost().equalsIgnoreCase(targetUri.getHost())
-                || effectivePort(baseUri) != effectivePort(targetUri)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "resume_url phải cùng origin với n8n.base-url đã cấu hình");
+        String rawPath = rawUri.getRawPath();
+        if (rawPath == null || rawPath.isBlank() || rawPath.contains("..") || rawPath.contains("//")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Đường dẫn resume_url không hợp lệ");
         }
-        return targetUri.toString();
+
+        // Cho phép mọi public origin (VPS IP, domain HTTPS, localhost) miễn path là n8n webhook-waiting,
+        // và luôn chuẩn hóa host đích về n8n.base-url nội bộ để chống SSRF tuyệt đối.
+        boolean isN8nWaitPath = rawPath.startsWith("/webhook-waiting/")
+                || rawPath.startsWith("/webhook-test-waiting/");
+        boolean sameOrigin = baseUri.getHost() != null && rawUri.getHost() != null
+                && baseUri.getScheme().equalsIgnoreCase(scheme)
+                && baseUri.getHost().equalsIgnoreCase(rawUri.getHost())
+                && effectivePort(baseUri) == effectivePort(rawUri);
+
+        if (!isN8nWaitPath && !sameOrigin) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "resume_url phải thuộc đường dẫn /webhook-waiting/ của n8n hoặc cùng origin với n8n.base-url");
+        }
+
+        String rawQuery = rawUri.getRawQuery();
+        String rebuilt = base + rawPath + (rawQuery != null && !rawQuery.isBlank() ? "?" + rawQuery : "");
+        return java.net.URI.create(rebuilt).toString();
     }
 
     private static int effectivePort(java.net.URI uri) {
