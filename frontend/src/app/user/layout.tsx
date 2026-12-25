@@ -140,7 +140,7 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
     }
 
     const isServiceRoute = SERVICE_MENU_ITEMS.some((item) => pathname.startsWith(item.href));
-    const isFullBleedPage = pathname === '/user/notifications';
+    const isFullBleedPage = pathname === '/user/notifications' || pathname.startsWith('/user/tickets');
 
     return (
         <div className="min-h-screen bg-[#F4F7FB] text-[#0B1B34] font-sans flex flex-col antialiased">
