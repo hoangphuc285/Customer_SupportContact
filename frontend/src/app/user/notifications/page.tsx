@@ -1,26 +1,16 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { EditorialPageHeader } from '@/components/user/EditorialHeader';
-import { API_BASE, getAuthHeaders } from '@/utils/api';
-import { 
-    Bell, 
-    PackageCheck, 
-    AlertTriangle, 
-    ShieldCheck, 
-    RotateCcw, 
-    CheckCircle2, 
-    Clock, 
-    Settings, 
-    Check, 
-    Filter,
-    ArrowRight,
+import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
+import {
+    Bell,
+    Check,
     RefreshCw,
-    Sparkles,
-    SlidersHorizontal,
-    VolumeX,
-    Volume2
+    AlertCircle,
+    LogIn,
+    ArrowRight,
+    CheckCircle2,
 } from 'lucide-react';
 
 interface NotificationItem {
@@ -30,412 +20,724 @@ interface NotificationItem {
     customerEmail: string;
     ticketId: number | null;
     ticketCode: string | null;
-    eventType: 'ORDER_DELIVERED' | 'ORDER_LATE' | 'WARRANTY_STATUS' | 'REFUND_RESULT';
+    eventType: 'ORDER_DELIVERED' | 'ORDER_LATE' | 'WARRANTY_STATUS' | 'REFUND_RESULT' | string;
     refId: string;
     channel: string;
     status: string;
     dedupeKey: string;
     title: string;
     content: string;
-    metadata: any;
+    metadata: Record<string, any> | null;
     sentAt: string | null;
     isRead: boolean;
     createdAt: string;
+}
+
+type FilterKey = 'ALL' | 'UNREAD' | 'ORDERS' | 'WARRANTY' | 'REFUND';
+
+interface ChannelPrefs {
+    email: boolean;
+    zalo: boolean;
+    sms: boolean;
+}
+
+const DEFAULT_CHANNEL_PREFS: ChannelPrefs = {
+    email: true,
+    zalo: false,
+    sms: false,
+};
+
+function getDateKeyInVn(date: Date): string {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(date);
+}
+
+function getRelativeGroup(isoStr: string | null | undefined): 'TODAY' | 'EARLIER' {
+    if (!isoStr) return 'EARLIER';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return 'EARLIER';
+    const todayKey = getDateKeyInVn(new Date());
+    const itemKey = getDateKeyInVn(d);
+    return itemKey === todayKey ? 'TODAY' : 'EARLIER';
+}
+
+function formatCompactTime(isoStr: string | null | undefined): string {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return '';
+
+    const now = new Date();
+    const todayKey = getDateKeyInVn(now);
+    const yesterdayKey = getDateKeyInVn(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+    const itemKey = getDateKeyInVn(d);
+
+    if (itemKey === todayKey) {
+        return new Intl.DateTimeFormat('vi-VN', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+        }).format(d);
+    }
+    if (itemKey === yesterdayKey) {
+        return 'Hôm qua';
+    }
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        day: '2-digit',
+        month: '2-digit',
+    }).formatToParts(d);
+    const day = parts.find((p) => p.type === 'day')?.value || '';
+    const month = parts.find((p) => p.type === 'month')?.value || '';
+    return day && month ? `${day}/${month}` : '';
+}
+
+function getEventTag(eventType: string): string {
+    switch (eventType) {
+        case 'ORDER_DELIVERED':
+            return 'ĐƠN HÀNG';
+        case 'ORDER_LATE':
+            return 'GIAO CHẬM';
+        case 'WARRANTY_STATUS':
+            return 'BẢO HÀNH';
+        case 'REFUND_RESULT':
+            return 'HOÀN TIỀN';
+        default:
+            return 'HỆ THỐNG';
+    }
+}
+
+function getNotificationLink(item: NotificationItem): { href: string; label: string } | null {
+    if (item.ticketCode) {
+        return {
+            href: `/user/tickets?q=${encodeURIComponent(item.ticketCode)}`,
+            label: `Xem phiếu ${item.ticketCode}`,
+        };
+    }
+    if (item.ticketId) {
+        return { href: '/user/tickets', label: 'Xem phiếu hỗ trợ' };
+    }
+    if (item.eventType === 'ORDER_DELIVERED' || item.eventType === 'ORDER_LATE') {
+        const orderCode = item.metadata?.orderCode;
+        return {
+            href: orderCode ? `/user/orders?q=${encodeURIComponent(String(orderCode))}` : '/user/orders',
+            label: orderCode ? `Xem đơn #${orderCode}` : 'Xem đơn hàng',
+        };
+    }
+    if (item.eventType === 'WARRANTY_STATUS') {
+        return { href: '/user/orders?tab=warranties', label: 'Xem bảo hành' };
+    }
+    if (item.eventType === 'REFUND_RESULT') {
+        return { href: '/user/orders?tab=refunds', label: 'Xem hoàn tiền' };
+    }
+    return null;
+}
+
+function notifyHeaderUnreadCount(count: number) {
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('lotuscare:notifications-updated', { detail: { unreadCount: count } }));
+    }
 }
 
 export default function UserNotificationsPage() {
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [needsLogin, setNeedsLogin] = useState(false);
+    const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+    const [user, setUser] = useState<any>(null);
     const [optOut, setOptOut] = useState(false);
     const [updatingOptOut, setUpdatingOptOut] = useState(false);
-    const [user, setUser] = useState<any>(null);
-    const [filterType, setFilterType] = useState<string>('ALL');
-    const [filterUnread, setFilterUnread] = useState(false);
+    const [channelPrefs, setChannelPrefs] = useState<ChannelPrefs>(DEFAULT_CHANNEL_PREFS);
+
+    const [activeFilter, setActiveFilter] = useState<FilterKey>('ALL');
+    const [markingAll, setMarkingAll] = useState(false);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-    const showToast = (msg: string) => {
+    const showToast = useCallback((msg: string) => {
         setToastMessage(msg);
-        setTimeout(() => setToastMessage(null), 4000);
-    };
+        setTimeout(() => setToastMessage((curr) => (curr === msg ? null : curr)), 3500);
+    }, []);
 
-    const fetchNotifications = async () => {
+    const getPrefsStorageKey = (u: any) =>
+        `lotuscare_notify_channels_${u?.customerId || u?.id || 'guest'}`;
+
+    const fetchNotifications = useCallback(async () => {
+        setErrorMsg(null);
         const saved = localStorage.getItem('user_account') || localStorage.getItem('user_info');
-        let customerId: number | null = null;
-        let email: string | null = null;
+        let parsedUser: any = null;
 
         if (saved) {
             try {
-                const u = JSON.parse(saved);
-                setUser(u);
-                customerId = u.customerId || u.id || null;
-                email = u.email || null;
-                if (typeof u.notifyOptOut === 'boolean') {
-                    setOptOut(u.notifyOptOut);
+                parsedUser = JSON.parse(saved);
+                setUser(parsedUser);
+                if (typeof parsedUser.notifyOptOut === 'boolean') {
+                    setOptOut(parsedUser.notifyOptOut);
+                }
+                const savedChannels = localStorage.getItem(getPrefsStorageKey(parsedUser));
+                if (savedChannels) {
+                    try {
+                        setChannelPrefs({ ...DEFAULT_CHANNEL_PREFS, ...JSON.parse(savedChannels) });
+                    } catch {
+                        // ignore
+                    }
                 }
             } catch {
-                // Ignore parse error
+                parsedUser = null;
             }
+        }
+
+        const token = getAuthToken();
+        if (!token) {
+            setNeedsLogin(true);
+            setNotifications([]);
+            setLoading(false);
+            setRefreshing(false);
+            notifyHeaderUnreadCount(0);
+            return;
         }
 
         try {
             const params = new URLSearchParams();
+            const customerId = parsedUser?.customerId || parsedUser?.id;
+            const email = parsedUser?.email;
             if (customerId) params.set('customerId', String(customerId));
             if (email) params.set('email', email);
 
-            const token = localStorage.getItem('jwt_token') || localStorage.getItem('agent_token');
-            const headers: Record<string, string> = {};
-            if (token) headers['Authorization'] = `Bearer ${token}`;
+            const res = await fetch(`${API_BASE}/api/portal/notifications?${params.toString()}`, {
+                headers: getAuthHeaders(),
+            });
 
-            const res = await fetch(`${API_BASE}/api/portal/notifications?${params.toString()}`, { headers });
-            if (res.ok) {
-                const data = await res.json();
-                setNotifications(Array.isArray(data) ? data : []);
+            if (res.status === 401) {
+                setNeedsLogin(true);
+                setNotifications([]);
+                notifyHeaderUnreadCount(0);
+                return;
             }
-        } catch (err) {
-            console.error('Lỗi khi tải thông báo:', err);
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => null);
+                throw new Error(err?.message || err?.error || `Máy chủ phản hồi mã lỗi ${res.status}`);
+            }
+
+            const data = await res.json();
+            const list: NotificationItem[] = Array.isArray(data) ? data : [];
+            setNeedsLogin(false);
+            setNotifications(list);
+            notifyHeaderUnreadCount(list.filter((n) => !n.isRead).length);
+        } catch (err: any) {
+            setErrorMsg(err?.message || 'Không thể tải danh sách thông báo từ máy chủ.');
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
         fetchNotifications();
-    }, []);
+    }, [fetchNotifications]);
 
-    const handleToggleOptOut = async () => {
-        const nextState = !optOut;
+    const updateBackendOptOut = async (nextOptOut: boolean, customToast?: string) => {
+        const token = getAuthToken();
+        if (!token) {
+            setNeedsLogin(true);
+            showToast('Vui lòng đăng nhập để thay đổi cài đặt nhận thông báo.');
+            return false;
+        }
+
         setUpdatingOptOut(true);
         try {
-            const customerId = user?.customerId || user?.id || 1;
-            const res = await fetch(`${API_BASE}/api/portal/notifications/preferences?customerId=${customerId}`, {
+            const customerId = user?.customerId || user?.id;
+            const query = customerId ? `?customerId=${customerId}` : '';
+            const res = await fetch(`${API_BASE}/api/portal/notifications/preferences${query}`, {
                 method: 'PATCH',
                 headers: getAuthHeaders(true),
-                body: JSON.stringify({ notifyOptOut: nextState, customerId })
+                body: JSON.stringify({
+                    notifyOptOut: nextOptOut,
+                    ...(customerId ? { customerId } : {}),
+                }),
             });
 
-            if (res.ok) {
-                setOptOut(nextState);
-                if (user) {
-                    const updated = { ...user, notifyOptOut: nextState };
-                    localStorage.setItem('user_account', JSON.stringify(updated));
-                    setUser(updated);
-                }
-                showToast(nextState 
-                    ? 'Đã tắt nhận thông báo chủ động. Bạn sẽ không nhận tin nhắn tự động nữa.' 
-                    : 'Đã bật nhận thông báo chủ động về đơn hàng, bảo hành & hoàn tiền.');
-            } else {
-                showToast('Không thể cập nhật tùy chọn thông báo. Vui lòng thử lại!');
+            if (res.status === 401) {
+                setNeedsLogin(true);
+                showToast('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+                return false;
             }
-        } catch (e) {
-            console.error(e);
-            showToast('Lỗi kết nối máy chủ.');
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => null);
+                showToast(err?.error || err?.message || 'Không thể cập nhật cài đặt thông báo.');
+                return false;
+            }
+
+            setOptOut(nextOptOut);
+            if (user) {
+                const updated = { ...user, notifyOptOut: nextOptOut };
+                localStorage.setItem('user_account', JSON.stringify(updated));
+                setUser(updated);
+            }
+            showToast(
+                customToast ||
+                    (nextOptOut
+                        ? 'Đã tắt nhận thông báo chủ động.'
+                        : 'Đã bật nhận thông báo chủ động từ LotusCare.')
+            );
+            return true;
+        } catch {
+            showToast('Lỗi kết nối máy chủ khi lưu cài đặt.');
+            return false;
         } finally {
             setUpdatingOptOut(false);
         }
     };
 
+    const handleToggleInApp = () => {
+        updateBackendOptOut(!optOut);
+    };
+
+    const handleToggleChannel = async (key: keyof ChannelPrefs, label: string) => {
+        const currentlyEnabled = !optOut && channelPrefs[key];
+        const nextVal = !currentlyEnabled;
+
+        // If user turns a channel ON while globally opted-out, also re-enable backend notifications
+        if (nextVal && optOut) {
+            const ok = await updateBackendOptOut(false, `Đã bật nhận thông báo qua ${label}.`);
+            if (!ok) return;
+        }
+
+        const nextPrefs = { ...channelPrefs, [key]: nextVal };
+        setChannelPrefs(nextPrefs);
+        localStorage.setItem(getPrefsStorageKey(user), JSON.stringify(nextPrefs));
+        if (!(nextVal && optOut)) {
+            showToast(nextVal ? `Đã bật nhận thông báo qua ${label}.` : `Đã tắt nhận thông báo qua ${label}.`);
+        }
+    };
+
     const handleMarkAsRead = async (id: number) => {
+        const target = notifications.find((n) => n.id === id);
+        if (!target || target.isRead) return;
+
         try {
-            const customerId = user?.customerId || user?.id || 1;
-            const res = await fetch(`${API_BASE}/api/portal/notifications/${id}/read?customerId=${customerId}`, {
+            const customerId = user?.customerId || user?.id;
+            const query = customerId ? `?customerId=${customerId}` : '';
+            const res = await fetch(`${API_BASE}/api/portal/notifications/${id}/read${query}`, {
                 method: 'PATCH',
-                headers: getAuthHeaders()
+                headers: getAuthHeaders(),
             });
+
             if (res.ok) {
-                setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
-                showToast('Đã đánh dấu thông báo là đã đọc');
+                setNotifications((prev) => {
+                    const next = prev.map((n) => (n.id === id ? { ...n, isRead: true } : n));
+                    notifyHeaderUnreadCount(next.filter((n) => !n.isRead).length);
+                    return next;
+                });
             }
-        } catch (e) {
-            console.error(e);
+        } catch {
+            showToast('Không thể cập nhật trạng thái đã đọc.');
         }
     };
 
     const handleMarkAllAsRead = async () => {
-        const unreadItems = notifications.filter(n => !n.isRead);
-        for (const item of unreadItems) {
-            handleMarkAsRead(item.id);
+        const unreadItems = notifications.filter((n) => !n.isRead);
+        if (unreadItems.length === 0 || markingAll) return;
+
+        setMarkingAll(true);
+        try {
+            const customerId = user?.customerId || user?.id;
+            const query = customerId ? `?customerId=${customerId}` : '';
+            const results = await Promise.all(
+                unreadItems.map((item) =>
+                    fetch(`${API_BASE}/api/portal/notifications/${item.id}/read${query}`, {
+                        method: 'PATCH',
+                        headers: getAuthHeaders(),
+                    })
+                        .then((res) => (res.ok ? item.id : null))
+                        .catch(() => null)
+                )
+            );
+            const succeededIds = new Set(results.filter((id): id is number => id !== null));
+            if (succeededIds.size > 0) {
+                setNotifications((prev) => {
+                    const next = prev.map((n) => (succeededIds.has(n.id) ? { ...n, isRead: true } : n));
+                    notifyHeaderUnreadCount(next.filter((n) => !n.isRead).length);
+                    return next;
+                });
+                showToast(`Đã đánh dấu ${succeededIds.size} thông báo là đã đọc.`);
+            }
+        } finally {
+            setMarkingAll(false);
         }
     };
 
-    const getEventBadge = (type: string) => {
-        switch (type) {
-            case 'ORDER_DELIVERED':
-                return {
-                    label: 'Giao hàng thành công',
-                    color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                    icon: PackageCheck,
-                    iconBg: 'bg-emerald-500/10 text-emerald-600'
-                };
-            case 'ORDER_LATE':
-                return {
-                    label: 'Cập nhật trễ đơn',
-                    color: 'bg-amber-50 text-amber-700 border-amber-200',
-                    icon: AlertTriangle,
-                    iconBg: 'bg-amber-500/10 text-amber-600'
-                };
-            case 'WARRANTY_STATUS':
-                return {
-                    label: 'Tiến độ bảo hành',
-                    color: 'bg-[#F4F3FF] text-[#4C30DC] border-[#DDD6FE]',
-                    icon: ShieldCheck,
-                    iconBg: 'bg-[#F4F3FF]0/10 text-[#5B3DF5]'
-                };
-            case 'REFUND_RESULT':
-                return {
-                    label: 'Kết quả hoàn tiền',
-                    color: 'bg-purple-50 text-purple-700 border-purple-200',
-                    icon: RotateCcw,
-                    iconBg: 'bg-purple-500/10 text-purple-600'
-                };
+    const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+    const filteredNotifications = notifications.filter((item) => {
+        switch (activeFilter) {
+            case 'UNREAD':
+                return !item.isRead;
+            case 'ORDERS':
+                return item.eventType === 'ORDER_DELIVERED' || item.eventType === 'ORDER_LATE';
+            case 'WARRANTY':
+                return item.eventType === 'WARRANTY_STATUS';
+            case 'REFUND':
+                return item.eventType === 'REFUND_RESULT';
             default:
-                return {
-                    label: 'Thông báo',
-                    color: 'bg-[#FCFCFD] text-slate-700 border-[#EAECEF]',
-                    icon: Bell,
-                    iconBg: 'bg-[#FCFCFD]0/10 text-[#5C606C]'
-                };
+                return true;
         }
-    };
-
-    const filtered = notifications.filter(n => {
-        if (filterType !== 'ALL' && n.eventType !== filterType) return false;
-        if (filterUnread && n.isRead) return false;
-        return true;
     });
 
-    const unreadCount = notifications.filter(n => !n.isRead).length;
+    const todayItems = filteredNotifications.filter(
+        (n) => getRelativeGroup(n.sentAt || n.createdAt) === 'TODAY'
+    );
+    const earlierItems = filteredNotifications.filter(
+        (n) => getRelativeGroup(n.sentAt || n.createdAt) === 'EARLIER'
+    );
+
+    const filterTabs: { key: FilterKey; label: string }[] = [
+        { key: 'ALL', label: 'Tất cả' },
+        { key: 'UNREAD', label: unreadCount > 0 ? `Chưa đọc (${unreadCount})` : 'Chưa đọc' },
+        { key: 'ORDERS', label: 'Đơn hàng' },
+        { key: 'WARRANTY', label: 'Bảo hành' },
+        { key: 'REFUND', label: 'Hoàn tiền' },
+    ];
+
+    const renderNotificationCard = (item: NotificationItem) => {
+        const unread = !item.isRead;
+        const timestamp = item.sentAt || item.createdAt;
+        const compactTime = formatCompactTime(timestamp);
+        const fullTime = timestamp ? new Date(timestamp).toLocaleString('vi-VN') : '';
+        const actionLink = getNotificationLink(item);
+
+        return (
+            <div
+                key={item.id}
+                onClick={() => {
+                    if (unread) handleMarkAsRead(item.id);
+                }}
+                role={unread ? 'button' : undefined}
+                tabIndex={unread ? 0 : undefined}
+                onKeyDown={(e) => {
+                    if (unread && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        handleMarkAsRead(item.id);
+                    }
+                }}
+                className={`rounded-2xl px-4 sm:px-5 py-4 border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 ${
+                    unread
+                        ? 'bg-[#E3ECFD] border-[#D2E1FC] hover:border-[#B8D1FA] cursor-pointer'
+                        : 'bg-white border-slate-200/80 hover:border-slate-300/90'
+                }`}
+            >
+                <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+                    {/* Left Category Pill Tag */}
+                    <span
+                        className={`w-[86px] shrink-0 text-center py-2 px-2 rounded-lg text-[11px] font-bold uppercase tracking-[0.04em] ${
+                            unread
+                                ? 'bg-white text-[#2563EB] shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
+                                : 'bg-[#EEF4FE] text-[#2563EB]'
+                        }`}
+                    >
+                        {getEventTag(item.eventType)}
+                    </span>
+
+                    {/* Middle Content */}
+                    <div className="min-w-0 flex-1">
+                        <h3 className="text-[15px] font-bold text-[#0B1B34] leading-snug">
+                            {item.title}
+                        </h3>
+                        <p className="text-[13.5px] text-[#526077] leading-relaxed mt-0.5">
+                            {item.content}
+                        </p>
+                        {actionLink && (
+                            <Link
+                                href={actionLink.href}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (unread) handleMarkAsRead(item.id);
+                                }}
+                                className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] mt-1.5"
+                            >
+                                <span>{actionLink.label}</span>
+                                <ArrowRight size={12.5} />
+                            </Link>
+                        )}
+                    </div>
+                </div>
+
+                {/* Right Timestamp & Unread Dot */}
+                <div className="flex items-center justify-end gap-2.5 shrink-0 pl-[100px] sm:pl-0">
+                    <span title={fullTime} className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">
+                        {compactTime}
+                    </span>
+                    {unread && (
+                        <span
+                            title="Chưa đọc — nhấn để đánh dấu đã đọc"
+                            className="w-2.5 h-2.5 rounded-full bg-[#10B981] shrink-0"
+                        />
+                    )}
+                </div>
+            </div>
+        );
+    };
+
+    const settingRows = [
+        {
+            key: 'inapp',
+            label: 'Trong ứng dụng',
+            enabled: !optOut,
+            disabled: updatingOptOut || needsLogin,
+            onToggle: handleToggleInApp,
+        },
+        {
+            key: 'email',
+            label: 'Email',
+            enabled: !optOut && channelPrefs.email,
+            disabled: updatingOptOut || needsLogin,
+            onToggle: () => handleToggleChannel('email', 'Email'),
+        },
+        {
+            key: 'zalo',
+            label: 'Zalo',
+            enabled: !optOut && channelPrefs.zalo,
+            disabled: updatingOptOut || needsLogin,
+            onToggle: () => handleToggleChannel('zalo', 'Zalo'),
+        },
+        {
+            key: 'sms',
+            label: 'SMS',
+            enabled: !optOut && channelPrefs.sms,
+            disabled: updatingOptOut || needsLogin,
+            onToggle: () => handleToggleChannel('sms', 'SMS'),
+        },
+    ];
 
     return (
-        <div className="pb-14">
-            {/* TOAST THÔNG BÁO TỨC THÌ */}
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+            {/* Toast Notification */}
             {toastMessage && (
-                <div className="fixed top-20 right-6 z-50 bg-[#0F1115] text-white px-4 py-2.5 rounded-xl shadow-[0_20px_50px_-24px_rgba(15,17,21,0.14)] border border-white/10 text-[13px] font-medium flex items-center gap-2">
-                    <Sparkles size={15} className="text-[#A78BFA] shrink-0" />
+                <div
+                    role="status"
+                    className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#0B1C34] text-white px-4 py-2.5 rounded-xl shadow-lg border border-white/10 text-[13.5px] font-medium flex items-center gap-2"
+                >
+                    <CheckCircle2 size={16} className="text-[#10B981] shrink-0" />
                     <span>{toastMessage}</span>
                 </div>
             )}
 
-            <EditorialPageHeader
-                crumb="Thông báo"
-                badge="Cập nhật chủ động"
-                badgeIcon={Bell}
-                title="Thông báo"
-                accentTitle="của tôi."
-                description="Theo dõi cập nhật tự động về tiến độ đơn hàng, bảo hành và kết quả hoàn tiền."
-                actions={
-                    <>
-                        <button
-                            onClick={() => { setRefreshing(true); fetchNotifications(); }}
-                            disabled={refreshing}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F6F7F9] text-[#0F1115] text-[13px] font-medium transition-colors cursor-pointer"
-                        >
-                            <RefreshCw size={14} className={refreshing ? 'animate-spin text-[#5B3DF5]' : 'text-[#6B707B]'} />
-                            <span>Làm mới</span>
-                        </button>
-
-                        {unreadCount > 0 && (
-                            <button
-                                onClick={handleMarkAllAsRead}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#5B3DF5] hover:bg-[#4C30DC] text-white text-[13px] font-semibold transition-colors cursor-pointer"
-                            >
-                                <Check size={14} />
-                                <span>Đọc tất cả ({unreadCount})</span>
-                            </button>
-                        )}
-                    </>
-                }
-            />
-
-            <div className="px-6 sm:px-10 lg:px-14 pt-8 space-y-6">
-
-            {/* CARD CÀI ĐẶT BẬT/TẮT NHẬN THÔNG BÁO CHỦ ĐỘNG (PROACTIVE PREFERENCES) */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-slate-50 border border-blue-100  flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-start sm:items-center gap-3.5">
-                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-xs transition-colors ${
-                        optOut ? 'bg-amber-100 text-amber-700 border border-amber-200' : 'bg-emerald-100 text-emerald-700 border border-emerald-200'
-                    }`}>
-                        {optOut ? <VolumeX size={22} /> : <Volume2 size={22} />}
-                    </div>
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <span className="font-bold text-[#0F1115] text-sm">
-                                Nhận thông báo chủ động
-                            </span>
-                            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-                                optOut 
-                                    ? 'bg-amber-100/80 text-amber-800 border-amber-300' 
-                                    : 'bg-emerald-100/80 text-emerald-800 border-emerald-300'
-                            }`}>
-                                {optOut ? 'Đã tắt nhận tin' : 'Đang bật nhận tin'}
-                            </span>
-                        </div>
-                        <p className="text-xs text-[#5C606C] mt-0.5 max-w-xl">
-                            Hệ thống sẽ chủ động nhắn tin khi đơn hàng được giao, đơn bị chậm trễ, phiếu bảo hành sửa xong hoặc tiền hoàn đã chuyển.
-                        </p>
-                    </div>
+            {/* TOP HEADER ROW */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-[28px] sm:text-[32px] font-extrabold text-[#0B1B34] tracking-[-0.025em] leading-tight">
+                        Thông báo
+                    </h1>
+                    <p className="text-[14px] text-[#64748B] mt-1">
+                        {needsLogin
+                            ? 'Đăng nhập để theo dõi cập nhật đơn hàng, bảo hành và hoàn tiền'
+                            : unreadCount > 0
+                                ? `Bạn có ${unreadCount} thông báo chưa đọc`
+                                : 'Bạn đã đọc hết tất cả thông báo'}
+                    </p>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
-                    <span className="text-xs font-semibold text-[#5C606C]">
-                        {optOut ? 'Từ chối nhận' : 'Đồng ý nhận'}
-                    </span>
+                <div className="flex items-center gap-2.5 self-start sm:self-center">
                     <button
                         type="button"
-                        role="switch"
-                        aria-checked={!optOut}
-                        disabled={updatingOptOut}
-                        onClick={handleToggleOptOut}
-                        className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-50 ${
-                            !optOut ? 'bg-[#5B3DF5]' : 'bg-slate-300'
-                        }`}
+                        onClick={() => {
+                            setRefreshing(true);
+                            fetchNotifications();
+                        }}
+                        disabled={refreshing || loading}
+                        aria-label="Làm mới thông báo"
+                        title="Làm mới"
+                        className="p-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-[#64748B] hover:text-[#0B1B34] transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)] cursor-pointer disabled:opacity-50"
                     >
-                        <span
-                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                                !optOut ? 'translate-x-6' : 'translate-x-0'
-                            }`}
-                        />
+                        <RefreshCw size={15} className={refreshing ? 'animate-spin text-[#2563EB]' : ''} />
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleMarkAllAsRead}
+                        disabled={unreadCount === 0 || markingAll || needsLogin}
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-[#2563EB] text-[13.5px] font-semibold transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        <Check size={15} />
+                        <span>{markingAll ? 'Đang cập nhật...' : 'Đánh dấu tất cả đã đọc'}</span>
                     </button>
                 </div>
             </div>
 
-            {/* BỘ LỌC THÔNG BÁO */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {[
-                        { key: 'ALL', label: 'Tất cả' },
-                        { key: 'ORDER_DELIVERED', label: 'Đơn giao' },
-                        { key: 'ORDER_LATE', label: 'Đơn trễ' },
-                        { key: 'WARRANTY_STATUS', label: 'Bảo hành' },
-                        { key: 'REFUND_RESULT', label: 'Hoàn tiền' }
-                    ].map(tab => (
+            {/* FILTER PILLS ROW */}
+            <div className="mt-6 flex flex-wrap items-center gap-2.5">
+                {filterTabs.map((tab) => {
+                    const isActive = activeFilter === tab.key;
+                    return (
                         <button
                             key={tab.key}
-                            onClick={() => setFilterType(tab.key)}
-                            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                                filterType === tab.key
-                                    ? 'bg-slate-900 text-white shadow-xs'
-                                    : 'bg-white text-[#5C606C] hover:bg-slate-100 border border-[#EAECEF]'
+                            type="button"
+                            onClick={() => setActiveFilter(tab.key)}
+                            className={`px-4 py-2 rounded-lg text-[13px] transition-colors cursor-pointer ${
+                                isActive
+                                    ? 'bg-[#0B1C34] text-white font-semibold shadow-xs'
+                                    : 'bg-white text-[#475569] hover:text-[#0B1B34] border border-slate-200/80 hover:border-slate-300 font-medium'
                             }`}
                         >
                             {tab.label}
                         </button>
-                    ))}
-                </div>
-
-                <button
-                    onClick={() => setFilterUnread(!filterUnread)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${
-                        filterUnread
-                            ? 'bg-[#F4F3FF] text-[#4C30DC] border-[#C4B5FD] font-bold'
-                            : 'bg-white text-[#5C606C] border-[#EAECEF] hover:bg-[#FCFCFD]'
-                    }`}
-                >
-                    <Filter size={12} />
-                    <span>Chỉ tin chưa đọc</span>
-                </button>
+                    );
+                })}
             </div>
 
-            {/* DANH SÁCH THÔNG BÁO */}
-            {loading ? (
-                <div className="p-12 text-center bg-white rounded-[18px] border border-[#EAECEF] space-y-3">
-                    <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
-                    <p className="text-xs text-slate-500 font-medium">Đang tải thông báo từ máy chủ...</p>
-                </div>
-            ) : filtered.length === 0 ? (
-                <div className="p-12 text-center bg-white rounded-[18px] border border-[#EAECEF]  space-y-3">
-                    <div className="w-14 h-14 rounded-2xl bg-[#FCFCFD] text-slate-400 flex items-center justify-center mx-auto border border-[#F0F1F3]">
-                        <Bell size={26} />
-                    </div>
-                    <h3 className="text-base font-bold text-slate-800">
-                        Không có thông báo nào phù hợp
-                    </h3>
-                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                        Khi có cập nhật mới về đơn hàng, phiếu bảo hành hoặc tiền hoàn, thông báo chủ động sẽ hiển thị tại đây.
-                    </p>
-                </div>
-            ) : (
-                <div className="space-y-3">
-                    {filtered.map(item => {
-                        const badge = getEventBadge(item.eventType);
-                        const Icon = badge.icon;
-
-                        return (
-                            <div
-                                key={item.id}
-                                className={`p-4 sm:p-5 rounded-2xl border transition-all duration-200 flex flex-col sm:flex-row sm:items-start justify-between gap-4 ${
-                                    !item.isRead
-                                        ? 'bg-white border-[#DDD6FE] shadow-sm ring-1 ring-blue-500/10'
-                                        : 'bg-white/70 border-[#EAECEF] hover:bg-white'
-                                }`}
-                            >
-                                <div className="flex items-start gap-3.5 min-w-0">
-                                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${badge.iconBg}`}>
-                                        <Icon size={20} />
+            {/* 2-COLUMN CONTENT GRID */}
+            <div className="mt-7 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+                {/* LEFT COLUMN: NOTIFICATION LIST */}
+                <div className="lg:col-span-8 space-y-6">
+                    {loading ? (
+                        <div className="space-y-3">
+                            {[1, 2, 3].map((idx) => (
+                                <div
+                                    key={idx}
+                                    className="bg-white rounded-2xl border border-slate-200/80 p-5 animate-pulse flex items-center gap-4"
+                                >
+                                    <div className="w-[86px] h-8 rounded-lg bg-slate-200/80 shrink-0" />
+                                    <div className="flex-1 space-y-2">
+                                        <div className="h-4 w-2/3 rounded bg-slate-200/80" />
+                                        <div className="h-3.5 w-5/6 rounded bg-slate-100" />
                                     </div>
-                                    <div className="space-y-1 min-w-0">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border ${badge.color}`}>
-                                                {badge.label}
-                                            </span>
-                                            {!item.isRead && (
-                                                <span className="w-2 h-2 rounded-full bg-[#5B3DF5] animate-pulse" title="Chưa đọc" />
-                                            )}
-                                            <span className="text-[11px] text-slate-400 font-mono">
-                                                #{item.refId}
-                                            </span>
-                                        </div>
-
-                                        <h3 className={`text-sm font-bold text-[#0F1115] leading-snug ${!item.isRead ? 'font-semibold' : ''}`}>
-                                            {item.title}
-                                        </h3>
-
-                                        <p className="text-xs text-[#5C606C] leading-relaxed">
-                                            {item.content}
-                                        </p>
-
-                                        <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-400 font-medium">
-                                            <span className="flex items-center gap-1">
-                                                <Clock size={12} />
-                                                {item.sentAt 
-                                                    ? new Date(item.sentAt).toLocaleString('vi-VN') 
-                                                    : new Date(item.createdAt).toLocaleString('vi-VN')}
-                                            </span>
-                                            <span>•</span>
-                                            <span className="uppercase text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                                                {item.channel}
-                                            </span>
-                                        </div>
-                                    </div>
+                                    <div className="w-12 h-4 rounded bg-slate-100 shrink-0" />
                                 </div>
-
-                                <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#F0F1F3]">
-                                    {!item.isRead && (
-                                        <button
-                                            onClick={() => handleMarkAsRead(item.id)}
-                                            className="px-3 py-1.5 rounded-xl bg-[#F4F3FF] text-[#4C30DC] hover:bg-blue-100 text-xs font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
-                                        >
-                                            <CheckCircle2 size={13} />
-                                            <span>Đã đọc</span>
-                                        </button>
-                                    )}
-
-                                    {item.ticketId && (
-                                        <Link
-                                            href={`/user/tickets`}
-                                            className="text-xs font-semibold text-[#5B3DF5] hover:text-blue-800 flex items-center gap-1 whitespace-nowrap"
-                                        >
-                                            <span>Xem vé hỗ trợ</span>
-                                            <ArrowRight size={12} />
-                                        </Link>
-                                    )}
-                                </div>
+                            ))}
+                        </div>
+                    ) : needsLogin ? (
+                        <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center space-y-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)]">
+                            <div className="w-12 h-12 rounded-xl bg-[#EEF4FE] text-[#2563EB] flex items-center justify-center mx-auto">
+                                <LogIn size={22} />
                             </div>
-                        );
-                    })}
+                            <div className="space-y-1">
+                                <h2 className="text-[17px] font-bold text-[#0B1B34]">
+                                    Đăng nhập để xem thông báo của bạn
+                                </h2>
+                                <p className="text-[13.5px] text-[#64748B] max-w-md mx-auto">
+                                    Cập nhật tự động về trạng thái đơn hàng, tiến độ bảo hành và kết quả hoàn tiền sẽ hiển thị ngay sau khi bạn đăng nhập.
+                                </p>
+                            </div>
+                            <Link
+                                href="/login"
+                                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold transition-colors shadow-sm"
+                            >
+                                <LogIn size={15} />
+                                <span>Đăng nhập ngay</span>
+                            </Link>
+                        </div>
+                    ) : errorMsg ? (
+                        <div className="bg-white rounded-2xl border border-rose-200 p-8 text-center space-y-3">
+                            <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                                <AlertCircle size={22} />
+                            </div>
+                            <h2 className="text-[16px] font-bold text-[#0B1B34]">
+                                Không thể tải thông báo
+                            </h2>
+                            <p className="text-[13.5px] text-[#64748B] max-w-md mx-auto">{errorMsg}</p>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setLoading(true);
+                                    fetchNotifications();
+                                }}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+                            >
+                                <RefreshCw size={14} />
+                                <span>Thử lại</span>
+                            </button>
+                        </div>
+                    ) : filteredNotifications.length === 0 ? (
+                        <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center space-y-3 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)]">
+                            <div className="w-12 h-12 rounded-xl bg-[#F4F7FB] text-[#64748B] flex items-center justify-center mx-auto">
+                                <Bell size={22} />
+                            </div>
+                            <h2 className="text-[16px] font-bold text-[#0B1B34]">
+                                Chưa có thông báo nào phù hợp
+                            </h2>
+                            <p className="text-[13.5px] text-[#64748B] max-w-sm mx-auto">
+                                Khi đơn hàng, phiếu bảo hành hoặc yêu cầu hoàn tiền của bạn có cập nhật mới, hệ thống sẽ thông báo tại đây.
+                            </p>
+                            {activeFilter !== 'ALL' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveFilter('ALL')}
+                                    className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#0B1B34] cursor-pointer"
+                                >
+                                    Xem tất cả thông báo
+                                </button>
+                            )}
+                        </div>
+                    ) : (
+                        <>
+                            {todayItems.length > 0 && (
+                                <section aria-label="Thông báo hôm nay">
+                                    <h2 className="text-[11.5px] font-bold tracking-[0.07em] uppercase text-[#64748B] mb-3">
+                                        Hôm nay
+                                    </h2>
+                                    <div className="space-y-3">
+                                        {todayItems.map(renderNotificationCard)}
+                                    </div>
+                                </section>
+                            )}
+
+                            {earlierItems.length > 0 && (
+                                <section aria-label="Thông báo trước đó">
+                                    <h2 className="text-[11.5px] font-bold tracking-[0.07em] uppercase text-[#64748B] mb-3">
+                                        Trước đó
+                                    </h2>
+                                    <div className="space-y-3">
+                                        {earlierItems.map(renderNotificationCard)}
+                                    </div>
+                                </section>
+                            )}
+                        </>
+                    )}
                 </div>
-            )}
+
+                {/* RIGHT COLUMN: NOTIFICATION PREFERENCES SIDEBAR CARD */}
+                <aside className="lg:col-span-4">
+                    <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
+                        <h2 className="text-[17.5px] font-bold text-[#0B1B34] mb-5">
+                            Cài đặt nhận thông báo
+                        </h2>
+
+                        <div className="space-y-4">
+                            {settingRows.map((row) => (
+                                <div key={row.key} className="flex items-center justify-between gap-4">
+                                    <span className="text-[14.5px] font-medium text-[#334155]">
+                                        {row.label}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={row.enabled}
+                                        disabled={row.disabled}
+                                        onClick={row.onToggle}
+                                        className={`min-w-[62px] px-4 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                            row.enabled
+                                                ? 'bg-[#10B981] hover:bg-[#059669] text-white shadow-xs'
+                                                : 'bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#64748B]'
+                                        }`}
+                                    >
+                                        {row.enabled ? 'Bật' : 'Tắt'}
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+
+                        <p className="mt-5 pt-4 border-t border-slate-100 text-[12px] text-[#64748B] leading-relaxed">
+                            Thông báo tự động cập nhật đơn hàng, bảo hành và hoàn tiền. Khung giờ yên lặng 21:00 – 08:00 sẽ hẹn gửi vào sáng hôm sau.
+                        </p>
+                    </div>
+                </aside>
             </div>
         </div>
     );

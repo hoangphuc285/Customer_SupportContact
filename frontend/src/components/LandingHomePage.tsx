@@ -16,8 +16,10 @@ import {
     Minus,
     CheckCircle2,
     BookOpen,
+    LogOut,
     type LucideIcon,
 } from 'lucide-react';
+import { API_BASE, clearAuthSession, getAuthHeaders, getAuthToken } from '@/utils/api';
 import { getStoredUser } from '@/components/user/types';
 import { LotusLogoMark } from '@/components/BrandLogo';
 
@@ -235,6 +237,7 @@ const POLICY_ITEMS: PolicyItem[] = [
 export default function LandingHomePage() {
     const router = useRouter();
     const [user, setUser] = useState<any>(null);
+    const [unreadCount, setUnreadCount] = useState(0);
     const [servicesOpen, setServicesOpen] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const navRef = useRef<HTMLDivElement>(null);
@@ -249,8 +252,32 @@ export default function LandingHomePage() {
         const stored = getStoredUser();
         if (stored) {
             setUser(stored);
+            const token = getAuthToken();
+            if (token) {
+                const params = new URLSearchParams();
+                const customerId = stored.customerId || stored.id;
+                if (customerId) params.set('customerId', String(customerId));
+                if (stored.email) params.set('email', stored.email);
+                fetch(`${API_BASE}/api/portal/notifications?${params.toString()}`, { headers: getAuthHeaders() })
+                    .then((res) => (res.ok ? res.json() : []))
+                    .then((data) => {
+                        if (Array.isArray(data)) {
+                            setUnreadCount(data.filter((n: any) => !n.isRead).length);
+                        }
+                    })
+                    .catch(() => {});
+            }
         }
     }, []);
+
+    const handleLogout = () => {
+        if (confirm('Bạn có muốn đăng xuất khỏi Cổng Dịch Vụ Khách Hàng?')) {
+            clearAuthSession();
+            setUser(null);
+            setUnreadCount(0);
+            router.push('/login');
+        }
+    };
 
     useEffect(() => {
         const onClickOutside = (e: MouseEvent) => {
@@ -393,7 +420,7 @@ export default function LandingHomePage() {
                             href="/user/notifications"
                             className="text-[14.5px] font-medium text-[#475569] hover:text-[#0B1B34] transition-colors whitespace-nowrap"
                         >
-                            Thông báo
+                            {unreadCount > 0 ? `Thông báo (${unreadCount})` : 'Thông báo'}
                         </Link>
                         <Link
                             href="/user/feedback"
@@ -406,12 +433,24 @@ export default function LandingHomePage() {
                     {/* Right Actions */}
                     <div className="flex items-center gap-3 shrink-0">
                         {user ? (
-                            <Link
-                                href="/user/orders"
-                                className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#0B1B34] transition-colors max-w-[160px] truncate"
-                            >
-                                {user.fullName || user.name || 'Tài khoản'}
-                            </Link>
+                            <div className="hidden sm:flex items-center gap-1.5">
+                                <Link
+                                    href="/user/orders"
+                                    className="inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#0B1B34] transition-colors max-w-[160px] truncate"
+                                    title="Xem đơn hàng & lịch sử"
+                                >
+                                    {user.fullName || user.name || user.email?.split('@')[0] || 'Tài khoản'}
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={handleLogout}
+                                    title="Đăng xuất"
+                                    aria-label="Đăng xuất"
+                                    className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                >
+                                    <LogOut size={16} />
+                                </button>
+                            </div>
                         ) : (
                             <Link
                                 href="/login"
@@ -447,7 +486,10 @@ export default function LandingHomePage() {
                             { href: '/user/complaint', label: 'Khiếu nại dịch vụ' },
                             { href: '/user/tickets', label: 'Phiếu của tôi' },
                             { href: '/user/new', label: 'Gửi phiếu hỗ trợ' },
-                            { href: '/user/notifications', label: 'Thông báo' },
+                            {
+                                href: '/user/notifications',
+                                label: unreadCount > 0 ? `Thông báo (${unreadCount})` : 'Thông báo',
+                            },
                             { href: '/user/faq', label: 'Trung tâm trợ giúp' },
                             { href: '/user/feedback', label: 'Đánh giá dịch vụ' },
                             { href: user ? '/user/orders' : '/login', label: user ? 'Tài khoản của tôi' : 'Đăng nhập' },
