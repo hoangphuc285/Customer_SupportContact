@@ -822,9 +822,18 @@ public class PortalService {
                         req.getOrDefault("content", 
                         req.getOrDefault("message", 
                         req.getOrDefault("details", "Khiếu nại dịch vụ"))));
-        String deptCode = (String) req.getOrDefault("departmentCode", null);
-        String sevStr = (String) req.getOrDefault("severity", "MAJOR");
-        String typeStr = (String) req.getOrDefault("type", req.getOrDefault("complaint_type", null));
+        String deptCode = req.get("departmentCode") != null ? req.get("departmentCode").toString().trim() : null;
+        String sevStr = req.get("severity") != null ? req.get("severity").toString().trim() : null;
+        String typeStr = req.get("type") != null ? req.get("type").toString().trim()
+                : req.get("complaint_type") != null ? req.get("complaint_type").toString().trim() : null;
+        String lowerDesc = desc != null ? desc.toLowerCase() : "";
+
+        boolean isLegalComplaint = "LEGAL".equalsIgnoreCase(typeStr)
+                || lowerDesc.contains("pháp lý") || lowerDesc.contains("tranh chấp")
+                || lowerDesc.contains("kiện") || lowerDesc.contains("luật sư")
+                || lowerDesc.contains("công an") || lowerDesc.contains("báo chí")
+                || lowerDesc.contains("lừa đảo") || lowerDesc.contains("chiếm đoạt")
+                || lowerDesc.contains("bảo vệ người tiêu dùng");
 
         // Phân loại ComplaintType
         ComplaintType complaintType = ComplaintType.OTHER;
@@ -833,37 +842,39 @@ public class PortalService {
                 complaintType = ComplaintType.valueOf(typeStr.toUpperCase());
             } catch (Exception ignored) {}
         } else {
-            String lower = desc.toLowerCase();
-            if (lower.contains("nhân viên") || lower.contains("thái độ") || lower.contains("tư vấn") || lower.contains("phục vụ") || lower.contains("chăm sóc")) {
+            if (lowerDesc.contains("nhân viên") || lowerDesc.contains("thái độ") || lowerDesc.contains("tư vấn") || lowerDesc.contains("phục vụ") || lowerDesc.contains("chăm sóc")) {
                 complaintType = ComplaintType.STAFF;
-            } else if (lower.contains("giao hàng") || lower.contains("shipper") || lower.contains("vận chuyển") || lower.contains("giao trễ") || lower.contains("chậm")) {
+            } else if (lowerDesc.contains("giao hàng") || lowerDesc.contains("shipper") || lowerDesc.contains("vận chuyển") || lowerDesc.contains("giao trễ") || lowerDesc.contains("chậm")) {
                 complaintType = ComplaintType.DELIVERY;
-            } else if (lower.contains("sản phẩm") || lower.contains("hàng") || lower.contains("hỏng") || lower.contains("lỗi") || lower.contains("vỡ")) {
+            } else if (lowerDesc.contains("sản phẩm") || lowerDesc.contains("hàng") || lowerDesc.contains("hỏng") || lowerDesc.contains("lỗi") || lowerDesc.contains("vỡ")) {
                 complaintType = ComplaintType.PRODUCT;
-            } else if (lower.contains("tiền") || lower.contains("thanh toán") || lower.contains("trừ tiền") || lower.contains("chuyển khoản") || lower.contains("hoàn tiền")) {
+            } else if (lowerDesc.contains("tiền") || lowerDesc.contains("thanh toán") || lowerDesc.contains("trừ tiền") || lowerDesc.contains("chuyển khoản") || lowerDesc.contains("hoàn tiền")) {
                 complaintType = ComplaintType.PAYMENT;
             }
         }
 
         // Tự động phân loại phòng ban nếu khách hàng không chỉ định phòng ban
         if (deptCode == null || deptCode.isBlank() || "AUTO".equalsIgnoreCase(deptCode)) {
-            switch (complaintType) {
-                case DELIVERY -> deptCode = "DELIVERY";
-                case PRODUCT -> deptCode = "TECH";
-                case PAYMENT -> deptCode = "ACCOUNTING";
-                case STAFF -> deptCode = "SUPPORT";
-                default -> {
-                    String lower = desc.toLowerCase();
-                    if (lower.contains("nhân viên") || lower.contains("thái độ") || lower.contains("tư vấn") || lower.contains("phục vụ") || lower.contains("chăm sóc")) {
-                        deptCode = "SUPPORT";
-                    } else if (lower.contains("giao hàng") || lower.contains("shipper") || lower.contains("vận chuyển") || lower.contains("giao trễ") || lower.contains("chậm")) {
-                        deptCode = "DELIVERY";
-                    } else if (lower.contains("sản phẩm") || lower.contains("tai nghe") || lower.contains("bàn phím") || lower.contains("chuột") || lower.contains("hỏng") || lower.contains("lỗi") || lower.contains("vỡ")) {
-                        deptCode = "TECH";
-                    } else if (lower.contains("tiền") || lower.contains("thanh toán") || lower.contains("trừ tiền") || lower.contains("chuyển khoản") || lower.contains("hoàn tiền")) {
-                        deptCode = "ACCOUNTING";
-                    } else {
-                        deptCode = "SUPPORT";
+            if (isLegalComplaint) {
+                deptCode = "LEGAL";
+            } else {
+                switch (complaintType) {
+                    case DELIVERY -> deptCode = "DELIVERY";
+                    case PRODUCT -> deptCode = "TECH";
+                    case PAYMENT -> deptCode = "ACCOUNTING";
+                    case STAFF -> deptCode = "SUPPORT";
+                    default -> {
+                        if (lowerDesc.contains("nhân viên") || lowerDesc.contains("thái độ") || lowerDesc.contains("tư vấn") || lowerDesc.contains("phục vụ") || lowerDesc.contains("chăm sóc")) {
+                            deptCode = "SUPPORT";
+                        } else if (lowerDesc.contains("giao hàng") || lowerDesc.contains("shipper") || lowerDesc.contains("vận chuyển") || lowerDesc.contains("giao trễ") || lowerDesc.contains("chậm")) {
+                            deptCode = "DELIVERY";
+                        } else if (lowerDesc.contains("sản phẩm") || lowerDesc.contains("tai nghe") || lowerDesc.contains("bàn phím") || lowerDesc.contains("chuột") || lowerDesc.contains("hỏng") || lowerDesc.contains("lỗi") || lowerDesc.contains("vỡ")) {
+                            deptCode = "TECH";
+                        } else if (lowerDesc.contains("tiền") || lowerDesc.contains("thanh toán") || lowerDesc.contains("trừ tiền") || lowerDesc.contains("chuyển khoản") || lowerDesc.contains("hoàn tiền")) {
+                            deptCode = "ACCOUNTING";
+                        } else {
+                            deptCode = "SUPPORT";
+                        }
                     }
                 }
             }
@@ -874,12 +885,30 @@ public class PortalService {
             c = customers.findAll().get(0);
         }
 
-        // Xác định mức độ nghiêm trọng & Priority
-        Severity severity;
-        try {
-            severity = Severity.valueOf(sevStr.toUpperCase());
-        } catch (Exception e) {
-            severity = Severity.MAJOR;
+        // Tự động xác định mức độ nghiêm trọng & Priority nếu khách không gửi thủ công
+        Severity severity = null;
+        if (sevStr != null && !sevStr.isBlank() && !"AUTO".equalsIgnoreCase(sevStr)) {
+            try {
+                severity = Severity.valueOf(sevStr.toUpperCase());
+            } catch (Exception ignored) {}
+        }
+        if (severity == null) {
+            if (isLegalComplaint
+                    || lowerDesc.contains("khẩn cấp") || lowerDesc.contains("cháy nổ")
+                    || lowerDesc.contains("nguy hiểm") || lowerDesc.contains("mất tiền")) {
+                severity = Severity.CRITICAL;
+            } else if (complaintType == ComplaintType.PAYMENT
+                    || complaintType == ComplaintType.DELIVERY
+                    || complaintType == ComplaintType.PRODUCT
+                    || lowerDesc.contains("chưa về") || lowerDesc.contains("trừ tiền")
+                    || lowerDesc.contains("hoàn tiền") || lowerDesc.contains("giao trễ")
+                    || lowerDesc.contains("hỏng") || lowerDesc.contains("vỡ")
+                    || lowerDesc.contains("sai hàng") || lowerDesc.contains("mất hàng")
+                    || lowerDesc.contains("thái độ")) {
+                severity = Severity.MAJOR;
+            } else {
+                severity = Severity.MINOR;
+            }
         }
 
         Priority priority = (severity == Severity.CRITICAL) ? Priority.P1 :
