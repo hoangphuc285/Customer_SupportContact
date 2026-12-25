@@ -34,7 +34,7 @@ export default function StaffTicketListPage() {
     const [channelFilter, setChannelFilter] = useState('');
     const [intentFilter, setIntentFilter] = useState('');
     const [urgencyFilter, setUrgencyFilter] = useState('');
-    const [reviewTab, setReviewTab] = useState<'ALL' | 'HUMAN'>('ALL');
+    const [reviewTab, setReviewTab] = useState<'STAFF' | 'HUMAN' | 'AI_ONLY' | 'ALL'>('STAFF');
     const [page, setPage] = useState(1);
     const pageSize = 15;
 
@@ -70,7 +70,6 @@ export default function StaffTicketListPage() {
             if (channelFilter) params.append('channel', channelFilter);
             if (intentFilter) params.append('intent', intentFilter);
             if (urgencyFilter) params.append('priority', urgencyFilter);
-            if (reviewTab === 'HUMAN') params.append('needHumanReview', 'true');
 
             const res = await fetch(`${API_BASE}/api/staff/tickets?${params.toString()}`, {
                 headers: getAuthHeaders(),
@@ -137,12 +136,48 @@ export default function StaffTicketListPage() {
     useEffect(() => {
         fetchTickets();
         fetchSlaOverview();
-    }, [channelFilter, intentFilter, urgencyFilter, reviewTab]);
+    }, [channelFilter, intentFilter, urgencyFilter]);
+
+    const isAiOnlyChat = (t: any) => {
+        const intent = String(t.intent || '').toUpperCase();
+        const isChatChannel =
+            String(t.channel || '').toUpperCase() === 'LIVECHAT' ||
+            String(t.ticketCode || '').toUpperCase().startsWith('CHAT-');
+        const hasWorkflowAction = ['COMPLAINT', 'REFUND', 'WARRANTY'].includes(intent);
+        return (
+            isChatChannel &&
+            !t.needHumanReview &&
+            !t.assignee &&
+            String(t.status || '').toUpperCase() !== 'ESCALATED' &&
+            !hasWorkflowAction
+        );
+    };
+
+    const tabCounts = useMemo(() => {
+        let staff = 0;
+        let human = 0;
+        let aiOnly = 0;
+        for (const t of tickets) {
+            if (t.needHumanReview) human++;
+            if (isAiOnlyChat(t)) aiOnly++;
+            else staff++;
+        }
+        return { staff, human, aiOnly, all: tickets.length };
+    }, [tickets]);
 
     const filteredTickets = useMemo(() => {
-        if (!searchQuery.trim()) return tickets;
+        let list = tickets;
+        if (reviewTab === 'STAFF') {
+            list = list.filter((t) => !isAiOnlyChat(t));
+        } else if (reviewTab === 'HUMAN') {
+            list = list.filter((t) => Boolean(t.needHumanReview));
+        } else if (reviewTab === 'AI_ONLY') {
+            list = list.filter((t) => isAiOnlyChat(t));
+        }
+
+        if (!searchQuery.trim()) return list;
         const q = searchQuery.toLowerCase();
-        return tickets.filter(
+        return list.filter(
             (t) =>
                 (t.ticketCode && t.ticketCode.toLowerCase().includes(q)) ||
                 (t.subject && t.subject.toLowerCase().includes(q)) ||
@@ -151,7 +186,7 @@ export default function StaffTicketListPage() {
                 (t.customerName && t.customerName.toLowerCase().includes(q)) ||
                 (t.customerEmail && t.customerEmail.toLowerCase().includes(q))
         );
-    }, [tickets, searchQuery]);
+    }, [tickets, reviewTab, searchQuery]);
 
     const pagedTickets = useMemo(
         () => filteredTickets.slice((page - 1) * pageSize, page * pageSize),
@@ -224,11 +259,16 @@ export default function StaffTicketListPage() {
 
                 <UnderlineTabs
                     tabs={[
-                        { id: 'ALL', label: 'Tất cả ticket', badge: tickets.length },
-                        { id: 'HUMAN', label: 'Cần nhân viên duyệt', badgeTone: 'blue' },
+                        { id: 'STAFF', label: 'Phiếu cần nhân viên', badge: tabCounts.staff, badgeTone: 'blue' },
+                        { id: 'HUMAN', label: 'Cần duyệt phản hồi', badge: tabCounts.human },
+                        { id: 'AI_ONLY', label: 'Phiên chat AI tự xử lý', badge: tabCounts.aiOnly },
+                        { id: 'ALL', label: 'Tất cả', badge: tabCounts.all },
                     ]}
                     activeTab={reviewTab}
-                    onChange={(tab) => setReviewTab(tab)}
+                    onChange={(tab) => {
+                        setReviewTab(tab);
+                        setPage(1);
+                    }}
                 />
 
                 {notice && <NoticeBanner tone={notice.tone} message={notice.text} onClose={() => setNotice(null)} />}
@@ -319,7 +359,7 @@ export default function StaffTicketListPage() {
                                 <th className={wsTable.th}>Ticket</th>
                                 <th className={wsTable.th}>Khách hàng</th>
                                 <th className={wsTable.th}>Ý định / Phụ trách</th>
-                                <th className={wsTable.th}>Chế độ duyệt</th>
+                                <th className={wsTable.th}>Chế độ xử lý</th>
                                 <th className={wsTable.th}>SLA</th>
                                 <th className={wsTable.thRight}>Rủi ro</th>
                                 <th className={wsTable.thRight}>Chi tiết</th>
@@ -368,8 +408,10 @@ export default function StaffTicketListPage() {
                                     <td className={wsTable.td}>
                                         {t.needHumanReview ? (
                                             <StatusBadge tone="warning">Cần duyệt</StatusBadge>
+                                        ) : isAiOnlyChat(t) ? (
+                                            <StatusBadge tone="neutral">AI tự xử lý</StatusBadge>
                                         ) : (
-                                            <span className="text-[12px] text-[#6B7280]">Tự động</span>
+                                            <StatusBadge tone="blue">Nhân viên xử lý</StatusBadge>
                                         )}
                                     </td>
                                     <td className={wsTable.td}>{getSlaBadge(t)}</td>

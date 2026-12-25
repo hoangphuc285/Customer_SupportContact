@@ -70,6 +70,7 @@ function UserOrdersHubContent() {
     const [search, setSearch] = useState(searchParams.get('q') || '');
     const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
     const [copiedCode, setCopiedCode] = useState<string | null>(null);
+    const [ticketScope, setTicketScope] = useState<'ALL' | 'REQUEST' | 'CHAT'>('ALL');
 
     // Inline supplement state for refunds waiting info (order/evidence)
     const [supplementTarget, setSupplementTarget] = useState<{ code: string; kind: 'order' | 'evidence' } | null>(null);
@@ -535,20 +536,137 @@ function UserOrdersHubContent() {
                                                     )}
 
                                                     <div className="flex flex-wrap items-center gap-2">
-                                                        <Link
-                                                            href={`/user/refund?orderCode=${encodeURIComponent(o.orderCode)}&amount=${encodeURIComponent(String(o.totalAmount || 0))}`}
-                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EEF4FE] hover:bg-[#E1ECFE] text-[#2563EB] text-[12.5px] font-semibold transition-colors"
-                                                        >
-                                                            <RotateCcw size={13} />
-                                                            <span>Yêu cầu hoàn tiền</span>
-                                                        </Link>
-                                                        <Link
-                                                            href={`/user/warranty?orderCode=${encodeURIComponent(o.orderCode)}${firstSerial ? `&serial=${encodeURIComponent(firstSerial)}` : ''}`}
-                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-[#0B1B34] text-[12.5px] font-semibold transition-colors"
-                                                        >
-                                                            <Shield size={13} className="text-[#2563EB]" />
-                                                            <span>Đăng ký bảo hành</span>
-                                                        </Link>
+                                                        {(() => {
+                                                            const st = (o.status || '').toUpperCase();
+                                                            const existingRefund = refunds.find(
+                                                                (r) =>
+                                                                    (r.orderCode || '').trim().toUpperCase() ===
+                                                                        (o.orderCode || '').trim().toUpperCase() &&
+                                                                    ['PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID'].includes(
+                                                                        (r.status || '').toUpperCase()
+                                                                    )
+                                                            );
+                                                            if (st === 'REFUNDED' || existingRefund?.status === 'PAID') {
+                                                                return (
+                                                                    <>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setTab('refunds')}
+                                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-[#475569] text-[12.5px] font-semibold transition-colors cursor-pointer"
+                                                                            title="Xem chi tiết phiếu hoàn tiền"
+                                                                        >
+                                                                            <RotateCcw size={13} />
+                                                                            <span>Đã hoàn tiền</span>
+                                                                        </button>
+                                                                        <Link
+                                                                            href={`/user/complaint?type=PAYMENT&departmentCode=ACCOUNTING&relatedCode=${encodeURIComponent(existingRefund?.refundCode || o.orderCode)}&orderCode=${encodeURIComponent(o.orderCode)}&reason=refund_not_received`}
+                                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-200/90 text-amber-800 text-[12.5px] font-semibold transition-colors"
+                                                                            title="Gửi yêu cầu đối soát giao dịch hoàn tiền tới Phòng Kế toán"
+                                                                        >
+                                                                            <AlertTriangle size={13} />
+                                                                            <span>Tiền chưa về? Đối soát</span>
+                                                                        </Link>
+                                                                    </>
+                                                                );
+                                                            }
+                                                            if (existingRefund) {
+                                                                return (
+                                                                    <>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setTab('refunds')}
+                                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-200/80 text-amber-800 text-[12.5px] font-semibold transition-colors cursor-pointer"
+                                                                            title={`Đơn hàng đang có phiếu hoàn tiền ${existingRefund.refundCode}`}
+                                                                        >
+                                                                            <RotateCcw size={13} />
+                                                                            <span>Đang xử lý hoàn tiền ({existingRefund.refundCode})</span>
+                                                                        </button>
+                                                                        {existingRefund.status === 'APPROVED' && (
+                                                                            <Link
+                                                                                href={`/user/complaint?type=PAYMENT&departmentCode=ACCOUNTING&relatedCode=${encodeURIComponent(existingRefund.refundCode)}&orderCode=${encodeURIComponent(o.orderCode)}&reason=refund_not_received`}
+                                                                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-amber-50 border border-amber-200/90 text-amber-800 text-[12.5px] font-semibold transition-colors"
+                                                                            >
+                                                                                <AlertTriangle size={13} />
+                                                                                <span>Tiền chưa về? Đối soát</span>
+                                                                            </Link>
+                                                                        )}
+                                                                    </>
+                                                                );
+                                                            }
+                                                            if (st !== 'DELIVERED') {
+                                                                return (
+                                                                    <span
+                                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 text-slate-400 text-[12.5px] font-semibold cursor-not-allowed"
+                                                                        title="Chỉ đơn hàng đã giao thành công mới đủ điều kiện yêu cầu hoàn tiền"
+                                                                    >
+                                                                        <RotateCcw size={13} />
+                                                                        <span>Chưa đủ điều kiện hoàn tiền</span>
+                                                                    </span>
+                                                                );
+                                                            }
+                                                            return (
+                                                                <Link
+                                                                    href={`/user/refund?orderCode=${encodeURIComponent(o.orderCode)}&amount=${encodeURIComponent(String(o.totalAmount || 0))}`}
+                                                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EEF4FE] hover:bg-[#E1ECFE] text-[#2563EB] text-[12.5px] font-semibold transition-colors"
+                                                                >
+                                                                    <RotateCcw size={13} />
+                                                                    <span>Yêu cầu hoàn tiền</span>
+                                                                </Link>
+                                                            );
+                                                        })()}
+                                                        {(() => {
+                                                            const st = (o.status || '').toUpperCase();
+                                                            const existingRefund = refunds.find(
+                                                                (r) =>
+                                                                    (r.orderCode || '').trim().toUpperCase() ===
+                                                                        (o.orderCode || '').trim().toUpperCase() &&
+                                                                    ['PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID'].includes(
+                                                                        (r.status || '').toUpperCase()
+                                                                    )
+                                                            );
+                                                            if (st === 'REFUNDED' || existingRefund?.status === 'PAID' || existingRefund?.status === 'APPROVED') {
+                                                                return (
+                                                                    <span
+                                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 text-slate-400 text-[12.5px] font-semibold cursor-not-allowed"
+                                                                        title="Đơn hàng đã trả hàng / hoàn tiền nên quyền bảo hành đã hủy hiệu lực"
+                                                                    >
+                                                                        <Shield size={13} />
+                                                                        <span>Bảo hành đã hủy</span>
+                                                                    </span>
+                                                                );
+                                                            }
+                                                            if (existingRefund) {
+                                                                return (
+                                                                    <span
+                                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 text-slate-400 text-[12.5px] font-semibold cursor-not-allowed"
+                                                                        title={`Đơn hàng đang có yêu cầu hoàn tiền ${existingRefund.refundCode} chờ xử lý`}
+                                                                    >
+                                                                        <Shield size={13} />
+                                                                        <span>Tạm khóa bảo hành</span>
+                                                                    </span>
+                                                                );
+                                                            }
+                                                            if (st !== 'DELIVERED') {
+                                                                return (
+                                                                    <span
+                                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 text-slate-400 text-[12.5px] font-semibold cursor-not-allowed"
+                                                                        title="Chỉ đơn hàng đã giao thành công mới đủ điều kiện bảo hành"
+                                                                    >
+                                                                        <Shield size={13} />
+                                                                        <span>Chưa thể bảo hành</span>
+                                                                    </span>
+                                                                );
+                                                            }
+                                                            return (
+                                                                <Link
+                                                                    href={`/user/warranty?orderCode=${encodeURIComponent(o.orderCode)}${firstSerial ? `&serial=${encodeURIComponent(firstSerial)}` : ''}`}
+                                                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-[#0B1B34] text-[12.5px] font-semibold transition-colors"
+                                                                >
+                                                                    <Shield size={13} className="text-[#2563EB]" />
+                                                                    <span>Đăng ký bảo hành</span>
+                                                                </Link>
+                                                            );
+                                                        })()}
                                                         <Link
                                                             href={`/user/complaint?relatedCode=${encodeURIComponent(o.orderCode)}`}
                                                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-rose-50 border border-slate-200/90 hover:border-rose-200 text-[#64748B] hover:text-rose-700 text-[12.5px] font-semibold transition-colors"
@@ -632,6 +750,22 @@ function UserOrdersHubContent() {
                                                 </p>
                                             )}
 
+                                            {(r.paymentRef || r.approvedAt || r.paidAt) && (
+                                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/70 text-[12.5px] text-[#065F46]">
+                                                    {r.paymentRef && (
+                                                        <span>
+                                                            Mã GD hoàn tiền: <strong className="font-mono">{r.paymentRef}</strong>
+                                                        </span>
+                                                    )}
+                                                    {r.approvedAt && (
+                                                        <span>· Đã duyệt: <strong>{formatDateVi(r.approvedAt, true)}</strong></span>
+                                                    )}
+                                                    {r.paidAt && (
+                                                        <span>· Đã chi trả: <strong>{formatDateVi(r.paidAt, true)}</strong></span>
+                                                    )}
+                                                </div>
+                                            )}
+
                                             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                                                 <div className="flex flex-wrap items-center gap-3 text-[13px] text-[#64748B]">
                                                     {r.staffName && (
@@ -676,6 +810,16 @@ function UserOrdersHubContent() {
                                                                 Gửi ảnh bằng chứng
                                                             </button>
                                                         </>
+                                                    )}
+                                                    {(r.status === 'APPROVED' || r.status === 'PAID') && (
+                                                        <Link
+                                                            href={`/user/complaint?type=PAYMENT&departmentCode=ACCOUNTING&relatedCode=${encodeURIComponent(r.refundCode)}&orderCode=${encodeURIComponent(r.orderCode || '')}&reason=refund_not_received`}
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-200/90 text-amber-800 text-[12.5px] font-semibold transition-colors"
+                                                            title="Đã xác nhận hoàn tiền nhưng chưa nhận được tiền? Gửi đối soát trực tiếp tới Phòng Kế toán"
+                                                        >
+                                                            <AlertTriangle size={13} />
+                                                            <span>Tiền chưa về? Kiểm tra / Đối soát</span>
+                                                        </Link>
                                                     )}
                                                     {r.ticketCode && (
                                                         <Link
@@ -968,50 +1112,119 @@ function UserOrdersHubContent() {
                                 ))}
                             </div>
                         )
-                    ) : filteredTickets.length === 0 ? (
-                        <EmptyState
-                            icon={FileText}
-                            title={q ? 'Không tìm thấy phiếu phù hợp' : 'Chưa có phiếu hỗ trợ nào'}
-                            desc="Mọi yêu cầu tư vấn, hoàn tiền, bảo hành và khiếu nại đều được tạo thành phiếu hỗ trợ để theo dõi tiến trình."
-                            actionHref="/user/new"
-                            actionLabel="Tạo phiếu mới"
-                            onClearSearch={q ? () => setSearch('') : undefined}
-                        />
                     ) : (
-                        <div className="space-y-3">
-                            {filteredTickets.map((t) => (
-                                <Link
-                                    key={t.id}
-                                    href={`/user/tickets?q=${encodeURIComponent(t.ticketCode)}`}
-                                    className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)]"
-                                >
-                                    <div className="min-w-0 space-y-1">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="font-mono text-[13px] font-bold text-[#2563EB]">
-                                                #{t.ticketCode}
-                                            </span>
-                                            <StatusBadge
-                                                status={t.status}
-                                                label={TICKET_STATUS_LABEL[t.status] || t.status}
-                                            />
-                                        </div>
-                                        <h3 className="text-[15px] font-bold text-[#0B1B34] group-hover:text-[#2563EB] transition-colors truncate">
-                                            {t.subject || 'Phiếu hỗ trợ khách hàng'}
-                                        </h3>
-                                        <p className="text-[12.5px] text-[#64748B]">
-                                            Ngày tạo: {formatDateVi(t.createdAt, true)}
-                                            {t.assignee ? ` · Phụ trách: ${t.assignee}` : ''}
-                                        </p>
-                                    </div>
-                                    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#2563EB] shrink-0">
-                                        <span>Xem tiến trình</span>
-                                        <ChevronRight
-                                            size={14}
-                                            className="transition-transform group-hover:translate-x-0.5"
+                        <div className="space-y-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                                {[
+                                    { id: 'ALL' as const, label: `Tất cả (${filteredTickets.length})` },
+                                    {
+                                        id: 'REQUEST' as const,
+                                        label: `Phiếu yêu cầu (${filteredTickets.filter((t) => t.channel !== 'LIVECHAT' && !(t.ticketCode || '').startsWith('CHAT-')).length})`,
+                                    },
+                                    {
+                                        id: 'CHAT' as const,
+                                        label: `Phiên Live Chat (${filteredTickets.filter((t) => t.channel === 'LIVECHAT' || (t.ticketCode || '').startsWith('CHAT-')).length})`,
+                                    },
+                                ].map((opt) => (
+                                    <button
+                                        key={opt.id}
+                                        type="button"
+                                        onClick={() => setTicketScope(opt.id)}
+                                        className={`px-3 py-1.5 rounded-lg text-[12.5px] font-semibold transition-colors cursor-pointer border ${
+                                            ticketScope === opt.id
+                                                ? 'bg-[#0B1C34] text-white border-[#0B1C34]'
+                                                : 'bg-white text-[#475569] border-slate-200 hover:bg-slate-50'
+                                        }`}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {(() => {
+                                const visibleTickets = filteredTickets.filter((t) => {
+                                    const isChat =
+                                        t.channel === 'LIVECHAT' || (t.ticketCode || '').startsWith('CHAT-');
+                                    if (ticketScope === 'CHAT') return isChat;
+                                    if (ticketScope === 'REQUEST') return !isChat;
+                                    return true;
+                                });
+                                if (visibleTickets.length === 0) {
+                                    return (
+                                        <EmptyState
+                                            icon={FileText}
+                                            title={q ? 'Không tìm thấy phiếu phù hợp' : 'Chưa có phiếu hỗ trợ nào'}
+                                            desc="Mọi yêu cầu tư vấn, hoàn tiền, bảo hành và khiếu nại đều được tạo thành phiếu hỗ trợ để theo dõi tiến trình."
+                                            actionHref="/user/new"
+                                            actionLabel="Tạo phiếu mới"
+                                            onClearSearch={q ? () => setSearch('') : undefined}
                                         />
-                                    </span>
-                                </Link>
-                            ))}
+                                    );
+                                }
+                                return (
+                                    <div className="space-y-3">
+                                        {visibleTickets.map((t) => {
+                                            const isChat =
+                                                t.channel === 'LIVECHAT' ||
+                                                (t.ticketCode || '').startsWith('CHAT-');
+                                            const isAiOnly =
+                                                isChat &&
+                                                !t.assignee &&
+                                                t.status !== 'ESCALATED' &&
+                                                !['COMPLAINT', 'REFUND', 'WARRANTY'].includes(
+                                                    (t.intent || '').toUpperCase()
+                                                );
+                                            return (
+                                                <Link
+                                                    key={t.id}
+                                                    href={`/user/tickets?q=${encodeURIComponent(t.ticketCode)}`}
+                                                    className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)]"
+                                                >
+                                                    <div className="min-w-0 space-y-1">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span className="font-mono text-[13px] font-bold text-[#2563EB]">
+                                                                #{t.ticketCode}
+                                                            </span>
+                                                            <span
+                                                                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                                                                    isChat
+                                                                        ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/80'
+                                                                        : 'bg-slate-100 text-slate-700 border border-slate-200/80'
+                                                                }`}
+                                                            >
+                                                                {isChat ? 'Live Chat' : 'Phiếu yêu cầu'}
+                                                            </span>
+                                                            {isAiOnly && (
+                                                                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                                                    AI tự xử lý
+                                                                </span>
+                                                            )}
+                                                            <StatusBadge
+                                                                status={t.status}
+                                                                label={TICKET_STATUS_LABEL[t.status] || t.status}
+                                                            />
+                                                        </div>
+                                                        <h3 className="text-[15px] font-bold text-[#0B1B34] group-hover:text-[#2563EB] transition-colors truncate">
+                                                            {t.subject || 'Phiếu hỗ trợ khách hàng'}
+                                                        </h3>
+                                                        <p className="text-[12.5px] text-[#64748B]">
+                                                            Ngày tạo: {formatDateVi(t.createdAt, true)}
+                                                            {t.assignee ? ` · Phụ trách: ${t.assignee}` : ''}
+                                                        </p>
+                                                    </div>
+                                                    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#2563EB] shrink-0">
+                                                        <span>Xem tiến trình</span>
+                                                        <ChevronRight
+                                                            size={14}
+                                                            className="transition-transform group-hover:translate-x-0.5"
+                                                        />
+                                                    </span>
+                                                </Link>
+                                            );
+                                        })}
+                                    </div>
+                                );
+                            })()}
                         </div>
                     )}
                 </div>

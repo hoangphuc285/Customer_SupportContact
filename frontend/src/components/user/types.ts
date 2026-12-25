@@ -59,6 +59,9 @@ export interface PortalRefund {
     ticketId: number | null;
     createdAt: string | null;
     staffName: string | null;
+    paymentRef?: string | null;
+    approvedAt?: string | null;
+    paidAt?: string | null;
 }
 
 export interface PortalComplaint {

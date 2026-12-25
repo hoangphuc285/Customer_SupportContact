@@ -321,7 +321,10 @@ public class PortalService {
                     r.getCreatedAt(),
                     s != null ? s.getId() : null,
                     s != null ? s.getFullName() : "Kế toán xử lý",
-                    s != null ? s.getEmail() : ""
+                    s != null ? s.getEmail() : "",
+                    r.getPaymentRef(),
+                    r.getApprovedAt(),
+                    r.getPaidAt()
             );
         }).toList();
     }
@@ -438,10 +441,7 @@ public class PortalService {
         if (order.getCustomer() == null || !customerId.equals(order.getCustomer().getId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Đơn hàng này không thuộc tài khoản của bạn");
         }
-        if (order.getStatus() != OrderStatus.DELIVERED) {
-            throw new ApiException(HttpStatus.CONFLICT,
-                    "Chỉ đơn hàng đã giao (DELIVERED) mới đủ điều kiện gửi yêu cầu hoàn tiền (hiện tại: " + order.getStatus() + ")");
-        }
+        assertOrderEligibleForRefund(order, null);
 
         BigDecimal amount;
         if (req.get("amount") == null || req.get("amount").toString().isBlank()) {
@@ -588,7 +588,10 @@ public class PortalService {
                 saved.getCreatedAt(),
                 assignedStaff != null ? assignedStaff.getId() : null,
                 assignedStaff != null ? assignedStaff.getFullName() : "Kế toán xử lý",
-                assignedStaff != null ? assignedStaff.getEmail() : ""
+                assignedStaff != null ? assignedStaff.getEmail() : "",
+                saved.getPaymentRef(),
+                saved.getApprovedAt(),
+                saved.getPaidAt()
         );
     }
 
@@ -611,8 +614,40 @@ public class PortalService {
                 throw new ApiException(HttpStatus.FORBIDDEN, "Số Serial này không thuộc tài khoản của bạn");
             }
         }
-        if (war.getStatus() == WarrantyStatus.VOID || war.getStatus() == WarrantyStatus.EXPIRED) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Thiết bị không còn hiệu lực bảo hành (trạng thái: " + war.getStatus() + ")");
+        CustomerOrder warrantyOrder = (war.getOrderItem() != null) ? war.getOrderItem().getOrder() : null;
+        if (warrantyOrder != null) {
+            if (warrantyOrder.getStatus() == OrderStatus.REFUNDED) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Đơn hàng " + warrantyOrder.getOrderCode() + " đã được trả hàng / hoàn tiền nên thiết bị không còn hiệu lực bảo hành");
+            }
+            if (warrantyOrder.getStatus() == OrderStatus.CANCELLED) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Đơn hàng " + warrantyOrder.getOrderCode() + " đã bị hủy nên không đủ điều kiện bảo hành");
+            }
+            if (warrantyOrder.getStatus() != OrderStatus.DELIVERED) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Chỉ sản phẩm thuộc đơn hàng đã giao thành công (DELIVERED) mới đủ điều kiện bảo hành (hiện tại: " + warrantyOrder.getStatus() + ")");
+            }
+            Optional<Refund> activeRefund = refunds.findFirstByOrderIdAndStatusInOrderByIdDesc(
+                    warrantyOrder.getId(), BLOCKING_REFUND_STATUSES);
+            if (activeRefund.isPresent()) {
+                Refund ex = activeRefund.get();
+                if (ex.getStatus() == RefundStatus.PAID || ex.getStatus() == RefundStatus.APPROVED) {
+                    throw new ApiException(HttpStatus.CONFLICT,
+                            "Đơn hàng " + warrantyOrder.getOrderCode() + " đã được duyệt hoàn tiền (#" + ex.getRefundCode()
+                                    + ") nên thiết bị không còn hiệu lực bảo hành");
+                }
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Đơn hàng " + warrantyOrder.getOrderCode() + " đang có yêu cầu hoàn tiền #" + ex.getRefundCode()
+                                + " chờ xử lý nên tạm thời không thể đăng ký bảo hành");
+            }
+        }
+        if (war.getStatus() == WarrantyStatus.VOID) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Thiết bị đã mất hiệu lực bảo hành (VOID — đơn hàng đã trả hàng hoặc hoàn tiền)");
+        }
+        if (war.getStatus() == WarrantyStatus.EXPIRED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thiết bị không còn hiệu lực bảo hành (trạng thái: EXPIRED)");
         }
         if (war.getEndDate() != null && war.getEndDate().isBefore(LocalDate.now(java.time.ZoneOffset.UTC))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Thiết bị đã hết hạn bảo hành từ ngày " + war.getEndDate());
@@ -1147,6 +1182,47 @@ public class PortalService {
     // PHÂN HỆ NHÂN VIÊN (STAFF AGENT DASHBOARD)
     // ==========================================
 
+    private static final List<RefundStatus> BLOCKING_REFUND_STATUSES = List.of(
+            RefundStatus.PENDING_INFO,
+            RefundStatus.PENDING_APPROVAL,
+            RefundStatus.APPROVED,
+            RefundStatus.PAID
+    );
+
+    private void assertOrderEligibleForRefund(CustomerOrder order, Long excludeRefundId) {
+        if (order == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thông tin đơn hàng");
+        }
+        if (order.getStatus() == OrderStatus.REFUNDED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Đơn hàng " + order.getOrderCode() + " đã được hoàn tiền trước đó nên không thể gửi lại yêu cầu hoàn tiền");
+        }
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Đơn hàng " + order.getOrderCode() + " đã bị hủy nên không đủ điều kiện gửi yêu cầu hoàn tiền");
+        }
+        if (order.getStatus() != OrderStatus.DELIVERED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Chỉ đơn hàng đã giao thành công (DELIVERED) mới đủ điều kiện gửi yêu cầu hoàn tiền (hiện tại: " + order.getStatus() + ")");
+        }
+        Optional<Refund> existing = excludeRefundId == null
+                ? refunds.findFirstByOrderIdAndStatusInOrderByIdDesc(order.getId(), BLOCKING_REFUND_STATUSES)
+                : refunds.findFirstByOrderIdAndIdNotAndStatusInOrderByIdDesc(order.getId(), excludeRefundId, BLOCKING_REFUND_STATUSES);
+        if (existing.isPresent()) {
+            Refund ex = existing.get();
+            String statusVi = switch (ex.getStatus()) {
+                case PAID -> "Đã hoàn tiền";
+                case APPROVED -> "Đã phê duyệt (đang chi trả)";
+                case PENDING_APPROVAL -> "Đang chờ phê duyệt";
+                case PENDING_INFO -> "Đang chờ bổ sung thông tin";
+                default -> ex.getStatus().name();
+            };
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Đơn hàng " + order.getOrderCode() + " đã có yêu cầu hoàn tiền #" + ex.getRefundCode()
+                            + " (" + statusVi + ") nên không thể gửi thêm yêu cầu mới");
+        }
+    }
+
     private boolean isUnrestricted(AccountPrincipal p) {
         return p != null && (p.getRole() == AccountRole.ADMIN || p.getRole() == AccountRole.MANAGER);
     }
@@ -1352,6 +1428,22 @@ public class PortalService {
         }
         refunds.save(r);
 
+        if (r.getOrder() != null) {
+            CustomerOrder ord = r.getOrder();
+            if (ord.getStatus() != OrderStatus.REFUNDED) {
+                ord.setStatus(OrderStatus.REFUNDED);
+                orders.save(ord);
+            }
+            // Hủy hiệu lực bảo hành (VOID) toàn bộ thiết bị thuộc đơn hàng đã hoàn tiền
+            List<Warranty> orderWarranties = warranties.findByOrderItemOrderId(ord.getId());
+            for (Warranty w : orderWarranties) {
+                if (w.getStatus() != WarrantyStatus.VOID) {
+                    w.setStatus(WarrantyStatus.VOID);
+                    warranties.save(w);
+                }
+            }
+        }
+
         Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
         boolean wasUnresolved = r.getTicket() != null
                 && r.getTicket().getStatus() != TicketStatus.RESOLVED
@@ -1477,6 +1569,7 @@ public class PortalService {
                 || !p.getCustomerId().equals(o.getCustomer().getId()))) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Đơn hàng này không thuộc tài khoản của bạn");
         }
+        assertOrderEligibleForRefund(o, r.getId());
         r.setOrder(o);
         refunds.save(r);
 
@@ -1578,7 +1671,10 @@ public class PortalService {
                     r.getCreatedAt(),
                     handler != null ? handler.getId() : null,
                     handler != null ? handler.getFullName() : "Chờ Kế toán / Quản lý duyệt",
-                    handler != null ? handler.getEmail() : ""
+                    handler != null ? handler.getEmail() : "",
+                    r.getPaymentRef(),
+                    r.getApprovedAt(),
+                    r.getPaidAt()
             );
         }).toList();
 
@@ -1768,7 +1864,10 @@ public class PortalService {
                     r.getCreatedAt(),
                     s != null ? s.getId() : null,
                     s != null ? s.getFullName() : "Kế toán xử lý",
-                    s != null ? s.getEmail() : ""
+                    s != null ? s.getEmail() : "",
+                    r.getPaymentRef(),
+                    r.getApprovedAt(),
+                    r.getPaidAt()
             );
         }).toList();
     }

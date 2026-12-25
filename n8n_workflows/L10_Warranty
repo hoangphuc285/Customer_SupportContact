@@ -469,7 +469,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT w.id AS warranty_id, w.serial_number, w.start_date, w.end_date, w.status AS warranty_status, w.customer_id AS warranty_customer_id, oi.id AS order_item_id, oi.product_name, oi.warranty_months, o.id AS order_id, o.order_code, o.customer_id AS order_customer_id, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id \nFROM warranties w \nJOIN order_items oi ON w.order_item_id = oi.id \nJOIN orders o ON oi.order_id = o.id \nJOIN customers c ON w.customer_id = c.id \nWHERE w.serial_number = '{{ $json.body?.serial_number || $json.serial_number || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.serial_number || $(\"Information Extractor\").first()?.json?.output?.serial_number || \"__NONE__\" }}' \n   OR o.order_code = '{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}' \n   OR o.order_code = REPLACE('{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}', '-', '') \nLIMIT 1;",
+        "query": "SELECT w.id AS warranty_id, w.serial_number, w.start_date, w.end_date, w.status AS warranty_status, w.customer_id AS warranty_customer_id, oi.id AS order_item_id, oi.product_name, oi.warranty_months, o.id AS order_id, o.order_code, o.status AS order_status, o.customer_id AS order_customer_id, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id, (SELECT r.refund_code FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID') ORDER BY r.id DESC LIMIT 1) AS active_refund_code, (SELECT r.status FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID') ORDER BY r.id DESC LIMIT 1) AS active_refund_status \nFROM warranties w \nJOIN order_items oi ON w.order_item_id = oi.id \nJOIN orders o ON oi.order_id = o.id \nJOIN customers c ON w.customer_id = c.id \nWHERE w.serial_number = '{{ $json.body?.serial_number || $json.serial_number || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.serial_number || $(\"Information Extractor\").first()?.json?.output?.serial_number || \"__NONE__\" }}' \n   OR o.order_code = '{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}' \n   OR o.order_code = REPLACE('{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}', '-', '') \nLIMIT 1;",
         "options": {}
       },
       "id": "797c1d0a-ea2f-4cc1-8ff6-042443633439",
@@ -524,7 +524,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json;\nconst now = new Date();\nconst endDate = new Date(data.end_date);\nconst diffDays = Math.ceil((endDate - now) / (1000 * 60 * 60 * 24));\nconst isValid = diffDays >= 0 && data.warranty_status === 'ACTIVE';\n\nreturn [{\n  json: {\n    ...data,\n    days_remaining: diffDays,\n    is_valid_warranty: isValid,\n    warranty_check_message: isValid ? `Còn hạn bảo hành (${diffDays} ngày)` : `Đã hết hạn bảo hành (${Math.abs(diffDays)} ngày trước)`\n  }\n}];"
+        "jsCode": "const data = $input.first().json;\nconst initData = $('Code - Chuẩn hóa đầu vào Warranty').first()?.json || {};\nconst ticketId = Number(initData.ticket_id || data.ticket_id || 0);\nconst orderStatus = String(data.order_status || '').toUpperCase();\nconst warStatus = String(data.warranty_status || '').toUpperCase();\nconst activeRefundCode = String(data.active_refund_code || '').trim();\nconst activeRefundStatus = String(data.active_refund_status || '').toUpperCase();\n\nconst now = new Date();\nconst endDate = new Date(data.end_date);\nconst diffDays = Number.isNaN(endDate.getTime()) ? 0 : Math.ceil((endDate - now) / (1000 * 60 * 60 * 24));\n\nlet warrantyBlocked = false;\nlet blockReason = '';\n\nif (orderStatus === 'REFUNDED' || warStatus === 'VOID') {\n  warrantyBlocked = true;\n  blockReason = `Rất tiếc, sản phẩm ${data.product_name || ''} (đơn ${data.order_code || ''}${data.serial_number ? ', Serial: ' + data.serial_number : ''}) đã được trả hàng / hoàn tiền nên quyền bảo hành đã bị hủy hiệu lực (VOID), không thể đăng ký bảo hành nữa.`;\n} else if (orderStatus === 'CANCELLED') {\n  warrantyBlocked = true;\n  blockReason = `Rất tiếc, đơn hàng ${data.order_code || ''} đã bị hủy nên sản phẩm không đủ điều kiện bảo hành.`;\n} else if (activeRefundCode) {\n  warrantyBlocked = true;\n  if (activeRefundStatus === 'APPROVED' || activeRefundStatus === 'PAID') {\n    blockReason = `Rất tiếc, đơn hàng ${data.order_code || ''} đã được phê duyệt hoàn tiền (phiếu #${activeRefundCode}) nên sản phẩm không còn hiệu lực bảo hành.`;\n  } else {\n    blockReason = `Đơn hàng ${data.order_code || ''} hiện đang có yêu cầu hoàn tiền #${activeRefundCode} chờ xử lý nên tạm thời không thể đăng ký bảo hành cho sản phẩm này.`;\n  }\n} else if (orderStatus && orderStatus !== 'DELIVERED') {\n  warrantyBlocked = true;\n  blockReason = `Đơn hàng ${data.order_code || ''} hiện đang ở trạng thái ${orderStatus}, chưa giao hàng thành công nên chưa đủ điều kiện đăng ký bảo hành.`;\n}\n\nconst isValid = !warrantyBlocked && diffDays >= 0 && warStatus === 'ACTIVE';\n\nreturn [{\n  json: {\n    ...data,\n    ticket_id: ticketId,\n    days_remaining: diffDays,\n    warranty_blocked: warrantyBlocked,\n    warranty_block_reason: blockReason,\n    is_valid_warranty: isValid,\n    warranty_check_message: warrantyBlocked\n      ? blockReason\n      : (isValid ? `Còn hạn bảo hành (${diffDays} ngày)` : `Đã hết hạn bảo hành (${Math.abs(diffDays)} ngày trước)`)\n  }\n}];"
       },
       "id": "9917e45f-add9-4485-b43e-b4bfc700f2a1",
       "name": "Code - Kiểm tra ngày hết hạn bảo hành",
@@ -1075,7 +1075,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT w.id AS warranty_id, w.serial_number, w.start_date, w.end_date, w.status AS warranty_status, w.customer_id AS warranty_customer_id, oi.id AS order_item_id, oi.product_name, oi.warranty_months, o.id AS order_id, o.order_code, o.customer_id AS order_customer_id, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id \nFROM warranties w \nJOIN order_items oi ON w.order_item_id = oi.id \nJOIN orders o ON oi.order_id = o.id \nJOIN customers c ON w.customer_id = c.id \nWHERE w.serial_number = '{{ $json.body?.serial_number || $json.serial_number || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.serial_number || $(\"Information Extractor\").first()?.json?.output?.serial_number || \"__NONE__\" }}' \n   OR o.order_code = '{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}' \n   OR o.order_code = REPLACE('{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}', '-', '') \nLIMIT 1;",
+        "query": "SELECT w.id AS warranty_id, w.serial_number, w.start_date, w.end_date, w.status AS warranty_status, w.customer_id AS warranty_customer_id, oi.id AS order_item_id, oi.product_name, oi.warranty_months, o.id AS order_id, o.order_code, o.status AS order_status, o.customer_id AS order_customer_id, o.delivered_at, c.full_name AS customer_name, c.email AS customer_email, c.telegram_id AS customer_telegram_id, (SELECT r.refund_code FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID') ORDER BY r.id DESC LIMIT 1) AS active_refund_code, (SELECT r.status FROM refunds r WHERE r.order_id = o.id AND r.status IN ('PENDING_INFO', 'PENDING_APPROVAL', 'APPROVED', 'PAID') ORDER BY r.id DESC LIMIT 1) AS active_refund_status \nFROM warranties w \nJOIN order_items oi ON w.order_item_id = oi.id \nJOIN orders o ON oi.order_id = o.id \nJOIN customers c ON w.customer_id = c.id \nWHERE w.serial_number = '{{ $json.body?.serial_number || $json.serial_number || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.serial_number || $(\"Information Extractor\").first()?.json?.output?.serial_number || \"__NONE__\" }}' \n   OR o.order_code = '{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}' \n   OR o.order_code = REPLACE('{{ $json.body?.order_code || $json.order_code || $(\"Code - Chuẩn hóa đầu vào Warranty\").first()?.json?.order_code || $(\"Information Extractor\").first()?.json?.output?.order_code || \"__NONE__\" }}', '-', '') \nLIMIT 1;",
         "options": {}
       },
       "id": "462884b1-db2d-4629-8b28-40340678d95d",
@@ -1557,6 +1557,157 @@
       ],
       "id": "108a20d0-b7b8-4429-92b5-64ecbf08615b",
       "name": "Code - Gộp ngữ cảnh hội thoại"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-warranty-blocked",
+              "leftValue": "={{ $json.warranty_blocked === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d8c9b342-62b5-4a1f-8d85-1a2b3c4d1001",
+      "name": "IF - Thiết bị bị hủy/chặn bảo hành?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -680,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $json.ticket_id }}",
+            "content": "={{ $json.warranty_block_reason || 'Thiết bị này không đủ điều kiện bảo hành.' }}",
+            "sender_type": "AI",
+            "needs_translation": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "reply_markup",
+              "displayName": "reply_markup",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "d8c9b342-62b5-4a1f-8d85-1a2b3c4d1002",
+      "name": "Execute Workflow - Gọi L15 (Báo không đủ điều kiện bảo hành)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -460,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = UTC_TIMESTAMP(6) WHERE id = {{ Number($json.ticket_id || 0) }}; INSERT INTO audit_logs (action, actor, detail, entity_id, entity_type, workflow, created_at, updated_at) VALUES ('WARRANTY_BLOCKED_INELIGIBLE', 'AI_L10', JSON_OBJECT('order_code', '{{ String($json.order_code || \"\").replace(/'/g, \"\\\\'\") }}', 'serial_number', '{{ String($json.serial_number || \"\").replace(/'/g, \"\\\\'\") }}', 'order_status', '{{ String($json.order_status || \"\").replace(/'/g, \"\\\\'\") }}', 'warranty_status', '{{ String($json.warranty_status || \"\").replace(/'/g, \"\\\\'\") }}', 'active_refund_code', '{{ String($json.active_refund_code || \"\").replace(/'/g, \"\\\\'\") }}'), {{ Number($json.warranty_id || $json.ticket_id || 0) }}, 'warranty', 'L10_Warranty', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));",
+        "options": {}
+      },
+      "id": "d8c9b342-62b5-4a1f-8d85-1a2b3c4d1003",
+      "name": "MySQL - Ghi nhận từ chối bảo hành (VOID/REFUNDED)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        -460,
+        740
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "sRWvZ8HDAQebbIOB",
+          "name": "MySQL account"
+        }
+      }
     }
   ],
   "connections": {
@@ -1681,7 +1832,7 @@
       "main": [
         [
           {
-            "node": "IF - Còn hạn bảo hành?",
+            "node": "IF - Thiết bị bị hủy/chặn bảo hành?",
             "type": "main",
             "index": 0
           }
@@ -2030,6 +2181,29 @@
         [
           {
             "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Thiết bị bị hủy/chặn bảo hành?": {
+      "main": [
+        [
+          {
+            "node": "Execute Workflow - Gọi L15 (Báo không đủ điều kiện bảo hành)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "MySQL - Ghi nhận từ chối bảo hành (VOID/REFUNDED)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF - Còn hạn bảo hành?",
             "type": "main",
             "index": 0
           }
