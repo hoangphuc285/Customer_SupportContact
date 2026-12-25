@@ -319,4 +319,59 @@ class PortalRefundGuardTest {
         verify(tickets, times(1)).save(captor.capture());
         assertTrue(captor.getValue().getSubject().length() <= 200, "Ticket subject must fit VARCHAR(255)");
     }
+
+    @Test
+    void replyTicket_autoOpensPaymentReconciliationWhenRefundPaidAndCustomerSaysNoMoney() {
+        CustomerOrder refundedOrder = makeOrder(3L, "DH-2303", OrderStatus.REFUNDED, 1_850_000);
+        Ticket ticket = new Ticket();
+        ReflectionTestUtils.setField(ticket, "id", 777L);
+        ticket.setTicketCode("TK-8DBFCEB2");
+        ticket.setCustomer(customer);
+        ticket.setStatus(TicketStatus.RESOLVED);
+
+        Refund paidRefund = new Refund();
+        ReflectionTestUtils.setField(paidRefund, "id", 888L);
+        paidRefund.setRefundCode("REF-20261225-5B1BA0");
+        paidRefund.setStatus(RefundStatus.PAID);
+        paidRefund.setAmount(BigDecimal.valueOf(1_850_000));
+        paidRefund.setPaymentRef("PAY_REF_5B1BA0");
+        paidRefund.setOrder(refundedOrder);
+        paidRefund.setTicket(ticket);
+
+        UserAccount custAcc = new UserAccount();
+        ReflectionTestUtils.setField(custAcc, "id", 2L);
+        custAcc.setEmail(customer.getEmail());
+        custAcc.setRole(AccountRole.CUSTOMER);
+        custAcc.setEnabled(true);
+        custAcc.setCustomer(customer);
+        AccountPrincipal custPrincipal = new AccountPrincipal(custAcc);
+
+        when(tickets.findById(777L)).thenReturn(Optional.of(ticket));
+        when(waitSessions.resumeByTicketAndSteps(eq(777L), anyList(), anyMap())).thenReturn(false);
+        when(refunds.findFirstByTicketIdOrderByIdDesc(777L)).thenReturn(Optional.of(paidRefund));
+        when(complaints.findFirstByTicketIdAndTypeAndStatusInOrderByIdDesc(eq(777L), eq(com.example.cd2.enums.ComplaintType.PAYMENT), anyList()))
+                .thenReturn(Optional.empty());
+        when(departments.findFirstByCodeOrderByIdAsc(anyString())).thenReturn(Optional.empty());
+        when(staffRepo.findFirstByActiveTrueOrderByCurrentLoadAsc()).thenReturn(Optional.empty());
+        when(complaints.save(any(com.example.cd2.entity.Complaint.class))).thenAnswer(inv -> {
+            com.example.cd2.entity.Complaint cp = inv.getArgument(0);
+            ReflectionTestUtils.setField(cp, "id", 901L);
+            return cp;
+        });
+
+        Map<String, Object> res = portalService.replyTicket(777L, "tôi chưa nhận được tiền", custPrincipal);
+
+        assertEquals("SUCCESS", res.get("status"));
+        assertNotNull(res.get("complaintCode"));
+        assertTrue(res.get("complaintCode").toString().startsWith("CP-"));
+        assertTrue(ticket.isNeedHumanReview());
+        assertEquals(TicketStatus.OPEN, ticket.getStatus());
+
+        var msgCaptor = org.mockito.ArgumentCaptor.forClass(com.example.cd2.entity.Message.class);
+        verify(messages, times(2)).save(msgCaptor.capture());
+        String aiReply = msgCaptor.getAllValues().get(1).getContentOriginal();
+        assertTrue(aiReply.contains("REF-20261225-5B1BA0"));
+        assertTrue(aiReply.contains("PAY_REF_5B1BA0"));
+        assertTrue(aiReply.contains(res.get("complaintCode").toString()));
+    }
 }

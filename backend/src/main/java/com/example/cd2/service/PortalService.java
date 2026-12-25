@@ -1073,19 +1073,192 @@ public class PortalService {
         if (orderCode != null) resumeData.put("order_code", orderCode);
         if (serialNumber != null) resumeData.put("serial_number", serialNumber);
 
-        waitSessions.resumeByTicketAndSteps(
+        boolean resumed = waitSessions.resumeByTicketAndSteps(
                 t.getId(),
                 List.of("REFUND_ORDER_CODE", "WARRANTY_SERIAL", "REFUND_EVIDENCE"),
                 resumeData
         );
 
-        return Map.of(
-                "status", "SUCCESS",
-                "message", "Đã gửi phản hồi bổ sung và kích hoạt n8n xử lý tiếp",
-                "ticketId", t.getId(),
-                "orderCode", orderCode != null ? orderCode : "",
-                "serialNumber", serialNumber != null ? serialNumber : ""
-        );
+        String createdComplaintCode = null;
+        if (!resumed) {
+            Optional<Refund> linkedRefundOpt = refunds.findFirstByTicketIdOrderByIdDesc(t.getId());
+            boolean isRefundPayoutFollowUp = linkedRefundOpt.isPresent()
+                    && (linkedRefundOpt.get().getStatus() == RefundStatus.APPROVED
+                        || linkedRefundOpt.get().getStatus() == RefundStatus.PAID)
+                    && isPayoutNotReceivedMessage(messageText);
+
+            if (isRefundPayoutFollowUp) {
+                Refund ref = linkedRefundOpt.get();
+                List<ComplaintStatus> openCmpStatuses = List.of(
+                        ComplaintStatus.OPEN,
+                        ComplaintStatus.WAITING_DEPARTMENT,
+                        ComplaintStatus.IN_PROGRESS
+                );
+                Optional<Complaint> existingCmpOpt = complaints.findFirstByTicketIdAndTypeAndStatusInOrderByIdDesc(
+                        t.getId(), ComplaintType.PAYMENT, openCmpStatuses);
+
+                String orderCodeStr = ref.getOrder() != null ? ref.getOrder().getOrderCode() : (orderCode != null ? orderCode : "N/A");
+                String amountStr = ref.getAmount() != null
+                        ? String.format("%,.0f đ", ref.getAmount().doubleValue()).replace(',', '.')
+                        : "";
+                String statusVi = ref.getStatus() == RefundStatus.PAID
+                        ? "Đã chi trả hoàn tiền"
+                        : "Đã phê duyệt (đang chuyển khoản chi trả)";
+                String payRef = (ref.getPaymentRef() != null && !ref.getPaymentRef().isBlank())
+                        ? ref.getPaymentRef()
+                        : "Đang đồng bộ từ cổng thanh toán";
+
+                String aiReply;
+                if (existingCmpOpt.isPresent()) {
+                    Complaint existingCmp = existingCmpOpt.get();
+                    createdComplaintCode = existingCmp.getComplaintCode();
+                    String staffName = existingCmp.getStaff() != null
+                            ? existingCmp.getStaff().getFullName()
+                            : (t.getAssignee() != null ? t.getAssignee().getFullName() : "Phòng Kế toán");
+                    t.setNeedHumanReview(true);
+                    t.setStatus(TicketStatus.OPEN);
+                    tickets.save(t);
+                    aiReply = String.format(
+                            "Ghi nhận phản hồi bổ sung của bạn. Phiếu đối soát giao dịch hoàn tiền #%s (cho yêu cầu hoàn #%s — đơn %s, mã GD: %s) hiện đang được %s xử lý. Thông tin bạn vừa nhắn đã được chuyển ngay tới chuyên viên phụ trách để đối soát và phản hồi sớm nhất.",
+                            existingCmp.getComplaintCode(), ref.getRefundCode(), orderCodeStr, payRef, staffName
+                    );
+                } else {
+                    Department accDept = departments.findFirstByCodeOrderByIdAsc("ACCOUNTING")
+                            .or(() -> departments.findFirstByCodeOrderByIdAsc("KE_TOAN"))
+                            .or(() -> departments.findFirstByCodeOrderByIdAsc("SUPPORT"))
+                            .orElse(t.getDepartment());
+                    Staff handler = (ref.getStaff() != null && ref.getStaff().isActive()) ? ref.getStaff() : t.getAssignee();
+                    if (handler == null && accDept != null) {
+                        handler = staffRepo.findFirstByDepartmentIdAndActiveTrueOrderByCurrentLoadAsc(accDept.getId()).orElse(null);
+                    }
+                    if (handler == null) {
+                        handler = staffRepo.findFirstByActiveTrueOrderByCurrentLoadAsc().orElse(null);
+                    }
+
+                    String cpCode = "CP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+                    Complaint cp = new Complaint();
+                    cp.setComplaintCode(cpCode);
+                    cp.setType(ComplaintType.PAYMENT);
+                    cp.setSeverity(Severity.MAJOR);
+                    cp.setStatus(ComplaintStatus.OPEN);
+                    cp.setDepartment(accDept);
+                    cp.setStaff(handler);
+                    cp.setOrder(ref.getOrder());
+                    cp.setTicket(t);
+                    cp.setDueAt(Instant.now().plus(12, ChronoUnit.HOURS));
+                    cp.setDescription(String.format(
+                            "[Đối soát hoàn tiền #%s | Đơn %s | %s | Trạng thái: %s | Mã GD: %s] %s",
+                            ref.getRefundCode(), orderCodeStr, amountStr, statusVi, payRef, messageText.trim()
+                    ));
+                    Complaint savedCmp = complaints.save(cp);
+                    createdComplaintCode = savedCmp.getComplaintCode();
+
+                    if (handler != null) {
+                        staffRepo.incrementLoad(handler.getId());
+                        t.setAssignee(handler);
+                    }
+                    if (accDept != null) {
+                        t.setDepartment(accDept);
+                    }
+                    t.setStatus(TicketStatus.OPEN);
+                    t.setNeedHumanReview(true);
+                    t.setPriority(Priority.P2);
+                    t.setDueAt(savedCmp.getDueAt());
+                    tickets.save(t);
+
+                    AuditLog al = new AuditLog();
+                    al.setWorkflow("L09_Payout_Reconciliation");
+                    al.setEntityType("complaint");
+                    al.setEntityId(savedCmp.getId());
+                    al.setAction("AUTO_OPEN_RECONCILIATION");
+                    al.setActor("SYSTEM");
+                    Map<String, Object> detail = new HashMap<>();
+                    detail.put("complaintCode", savedCmp.getComplaintCode());
+                    detail.put("refundCode", ref.getRefundCode());
+                    detail.put("orderCode", orderCodeStr);
+                    detail.put("paymentRef", payRef);
+                    detail.put("ticketId", t.getId());
+                    al.setDetail(detail);
+                    auditLogs.save(al);
+
+                    String handlerName = handler != null ? handler.getFullName() : "Kế toán viên";
+                    aiReply = String.format(
+                            "Mình đã kiểm tra lại giao dịch hoàn tiền #%s (đơn hàng %s%s):\n"
+                                    + "• Trạng thái: %s\n"
+                                    + "• Mã giao dịch tham chiếu: %s\n\n"
+                                    + "Vì khoản hoàn tiền này đã được phê duyệt trước đó nên hệ thống không mở lại bước duyệt hoàn lần 2 (tránh chuyển trùng). "
+                                    + "Thay vào đó, hệ thống đã tự động mở phiếu đối soát mã %s và chuyển trực tiếp tới %s (Phòng Kế toán) để kiểm tra lệnh chuyển khoản ngân hàng và phản hồi lại bạn ngay trong phiếu này.",
+                            ref.getRefundCode(),
+                            orderCodeStr,
+                            amountStr.isEmpty() ? "" : ", số tiền " + amountStr,
+                            statusVi,
+                            payRef,
+                            savedCmp.getComplaintCode(),
+                            handlerName
+                    );
+                }
+
+                Message aiMsg = new Message();
+                aiMsg.setTicket(t);
+                aiMsg.setSenderType(SenderType.AI);
+                aiMsg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+                aiMsg.setContentOriginal(aiReply);
+                aiMsg.setContentTranslated(aiReply);
+                aiMsg.setLanguage("vi");
+                aiMsg.setApprovedByHuman(false);
+                messages.save(aiMsg);
+            } else {
+                // Không có phiên Wait đang chờ -> đánh dấu cần nhân viên kiểm tra và gửi xác nhận ngay
+                t.setNeedHumanReview(true);
+                tickets.save(t);
+
+                String handlerName = t.getAssignee() != null
+                        ? t.getAssignee().getFullName()
+                        : (t.getDepartment() != null ? t.getDepartment().getName() : "Chuyên viên hỗ trợ");
+                Message ackMsg = new Message();
+                ackMsg.setTicket(t);
+                ackMsg.setSenderType(SenderType.AI);
+                ackMsg.setChannel(t.getChannel() != null ? t.getChannel() : Channel.WEB);
+                String ackText = "Đã ghi nhận phản hồi bổ sung của bạn và chuyển thông báo tới " + handlerName
+                        + " để kiểm tra và phản hồi lại ngay trong phiếu này.";
+                ackMsg.setContentOriginal(ackText);
+                ackMsg.setContentTranslated(ackText);
+                ackMsg.setLanguage("vi");
+                ackMsg.setApprovedByHuman(false);
+                messages.save(ackMsg);
+            }
+        }
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("status", "SUCCESS");
+        result.put("message", createdComplaintCode != null
+                ? "Đã mở phiếu đối soát " + createdComplaintCode + " và chuyển Phòng Kế toán xử lý"
+                : "Đã gửi phản hồi bổ sung và thông báo xử lý tiếp");
+        result.put("ticketId", t.getId());
+        result.put("orderCode", orderCode != null ? orderCode : "");
+        result.put("serialNumber", serialNumber != null ? serialNumber : "");
+        if (createdComplaintCode != null) {
+            result.put("complaintCode", createdComplaintCode);
+        }
+        return result;
+    }
+
+    private boolean isPayoutNotReceivedMessage(String raw) {
+        if (raw == null || raw.isBlank()) return false;
+        String norm = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .replace('đ', 'd')
+                .replace('Đ', 'D')
+                .toLowerCase();
+        return norm.contains("chua nhan duoc tien")
+                || norm.contains("tien chua ve")
+                || norm.contains("chua thay tien")
+                || norm.contains("chua co tien")
+                || norm.contains("chua chuyen tien")
+                || norm.contains("chua ve tai khoan")
+                || norm.contains("chua duoc hoan tien")
+                || norm.contains("doi soat")
+                || norm.contains("cham hoan");
     }
 
     // ---- Nhan vien ----
