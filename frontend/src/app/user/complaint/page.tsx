@@ -12,10 +12,10 @@ import {
     Copy,
     Check,
     Clock,
-    Building2,
     ShieldAlert,
     FileText,
     ShieldCheck,
+    Sparkles,
     UserX,
     Truck,
     CreditCard,
@@ -39,68 +39,31 @@ const COMPLAINT_TYPES = [
         label: 'Thái độ / Tư vấn',
         desc: 'Phản hồi chậm, thái độ chưa phù hợp hoặc tư vấn thông tin sai lệch.',
         icon: UserX,
-        defaultDept: 'SUPPORT',
     },
     {
         id: 'DELIVERY',
         label: 'Giao hàng / Vận chuyển',
         desc: 'Đơn giao trễ, bưu tá không liên hệ hoặc kiện hàng hư hỏng.',
         icon: Truck,
-        defaultDept: 'DELIVERY',
     },
     {
         id: 'PAYMENT',
         label: 'Thanh toán / Hoàn tiền',
         desc: 'Trừ tiền nhầm, chậm hoàn tiền hoặc sai lệch hóa đơn.',
         icon: CreditCard,
-        defaultDept: 'ACCOUNTING',
     },
     {
         id: 'PRODUCT',
         label: 'Chất lượng sản phẩm',
         desc: 'Hàng khác mô tả, thiếu phụ kiện hoặc nghi ngờ lỗi chất lượng.',
         icon: Package,
-        defaultDept: 'TECH',
     },
     {
         id: 'LEGAL',
         label: 'Pháp lý / Tranh chấp',
         desc: 'Vi phạm cam kết dịch vụ cần Ban Pháp chế trực tiếp xử lý.',
         icon: Scale,
-        defaultDept: 'LEGAL',
     },
-];
-
-const SEVERITIES = [
-    {
-        id: 'CRITICAL',
-        label: 'Khẩn cấp',
-        sla: 'Xử lý trong 2 giờ',
-        desc: 'Sự cố đặc biệt nghiêm trọng cần can thiệp ngay lập tức.',
-        badge: 'bg-rose-50 text-rose-700 border-rose-200',
-    },
-    {
-        id: 'MAJOR',
-        label: 'Nghiêm trọng',
-        sla: 'Xử lý trong 12 giờ',
-        desc: 'Ảnh hưởng lớn tới quyền lợi, giao hàng trễ hoặc hoàn tiền sai lệch.',
-        badge: 'bg-amber-50 text-amber-800 border-amber-200',
-    },
-    {
-        id: 'MINOR',
-        label: 'Thông thường',
-        sla: 'Xử lý trong 24–72 giờ',
-        desc: 'Góp ý quy trình, khâu đóng gói hoặc trải nghiệm tra cứu.',
-        badge: 'bg-[#EEF4FE] text-[#2563EB] border-[#D2E1FC]',
-    },
-];
-
-const DEPARTMENTS = [
-    { code: 'LEGAL', name: 'Ban Pháp chế & Khiếu nại' },
-    { code: 'DELIVERY', name: 'Phòng Giao hàng & Vận chuyển' },
-    { code: 'ACCOUNTING', name: 'Phòng Kế toán & Thanh toán' },
-    { code: 'TECH', name: 'Phòng Kỹ thuật & Bảo hành' },
-    { code: 'SUPPORT', name: 'Phòng Chăm sóc khách hàng' },
 ];
 
 function ComplaintFormContent() {
@@ -108,16 +71,10 @@ function ComplaintFormContent() {
     const initialRelatedCode = searchParams.get('relatedCode') || searchParams.get('orderCode') || '';
     const initialOrderCode = searchParams.get('orderCode') || '';
     const initialTypeParam = (searchParams.get('type') || '').toUpperCase();
-    const initialDeptParam = (searchParams.get('departmentCode') || '').toUpperCase();
     const initialReasonParam = searchParams.get('reason') || '';
 
     const matchedType = COMPLAINT_TYPES.find((t) => t.id === initialTypeParam);
     const defaultType = matchedType ? matchedType.id : 'STAFF';
-    const defaultDept = DEPARTMENTS.some((d) => d.code === initialDeptParam)
-        ? initialDeptParam
-        : matchedType
-        ? matchedType.defaultDept
-        : 'SUPPORT';
     const defaultDescription =
         initialReasonParam === 'refund_not_received'
             ? `Tôi đã được xác nhận hoàn tiền cho phiếu ${initialRelatedCode ? '#' + initialRelatedCode : ''}${
@@ -132,8 +89,6 @@ function ComplaintFormContent() {
     const [copied, setCopied] = useState(false);
 
     const [complaintType, setComplaintType] = useState(defaultType);
-    const [severity, setSeverity] = useState('MAJOR');
-    const [departmentCode, setDepartmentCode] = useState(defaultDept);
     const [relatedCode, setRelatedCode] = useState(initialRelatedCode);
     const [description, setDescription] = useState(defaultDescription);
     const [customerPhone, setCustomerPhone] = useState('');
@@ -152,11 +107,6 @@ function ComplaintFormContent() {
     useEffect(() => {
         if (initialRelatedCode) setRelatedCode(initialRelatedCode);
         if (matchedType) setComplaintType(matchedType.id);
-        if (DEPARTMENTS.some((d) => d.code === initialDeptParam)) {
-            setDepartmentCode(initialDeptParam);
-        } else if (matchedType) {
-            setDepartmentCode(matchedType.defaultDept);
-        }
         if (initialReasonParam === 'refund_not_received') {
             setDescription(
                 `Tôi đã được xác nhận hoàn tiền cho phiếu ${initialRelatedCode ? '#' + initialRelatedCode : ''}${
@@ -164,17 +114,12 @@ function ComplaintFormContent() {
                 } nhưng đến nay tiền vẫn chưa về tài khoản. Nhờ Phòng Kế toán kiểm tra và đối soát lại giao dịch chuyển khoản giúp tôi.`
             );
         }
-    }, [initialRelatedCode, initialOrderCode, initialDeptParam, initialReasonParam, matchedType]);
+    }, [initialRelatedCode, initialOrderCode, initialReasonParam, matchedType]);
 
     const copyToClipboard = (text: string) => {
         navigator.clipboard?.writeText(text);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
-    };
-
-    const handleSelectType = (typeId: string, defaultDept: string) => {
-        setComplaintType(typeId);
-        setDepartmentCode(defaultDept);
     };
 
     const handleReset = () => {
@@ -198,10 +143,9 @@ function ComplaintFormContent() {
             (customerPhone.trim() ? ` [SĐT phản hồi: ${customerPhone.trim()}]` : '') +
             (evidenceUrl.trim() ? ` [Bằng chứng: ${evidenceUrl.trim()}]` : '');
 
+        // Hệ thống tự động đánh giá mức độ nghiêm trọng & phân công bộ phận chuyên trách dựa trên nhóm sự cố và nội dung
         const payload: Record<string, any> = {
             type: complaintType,
-            severity,
-            departmentCode,
             description: fullDescription || 'Khách hàng gửi khiếu nại chất lượng dịch vụ',
         };
         if (user?.customerId || user?.id) {
@@ -236,8 +180,6 @@ function ComplaintFormContent() {
     };
 
     const selectedTypeObj = COMPLAINT_TYPES.find((c) => c.id === complaintType) || COMPLAINT_TYPES[0];
-    const selectedSeverityObj = SEVERITIES.find((s) => s.id === severity) || SEVERITIES[1];
-    const selectedDeptObj = DEPARTMENTS.find((d) => d.code === departmentCode) || DEPARTMENTS[0];
 
     return (
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-7">
@@ -310,15 +252,24 @@ function ComplaintFormContent() {
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-[#64748B]">Mức độ nghiêm trọng</span>
                             <StatusBadge
-                                status={complaintResult.severity || severity}
-                                label={SEVERITY_LABEL[complaintResult.severity || severity] || severity}
+                                status={complaintResult.severity || 'MAJOR'}
+                                label={SEVERITY_LABEL[complaintResult.severity || 'MAJOR'] || complaintResult.severity || 'Nghiêm trọng'}
                             />
                         </div>
+
+                        {complaintResult.departmentName && (
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[#64748B]">Bộ phận tiếp nhận</span>
+                                <span className="font-semibold text-[#0B1B34] text-right">
+                                    {complaintResult.departmentName}
+                                </span>
+                            </div>
+                        )}
 
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-[#64748B]">Thời hạn giải quyết dự kiến</span>
                             <span className="font-mono font-bold text-[#0B1B34]">
-                                {complaintResult.dueAt ? formatDateVi(complaintResult.dueAt, true) : selectedSeverityObj.sla}
+                                {complaintResult.dueAt ? formatDateVi(complaintResult.dueAt, true) : 'Theo mức SLA hệ thống'}
                             </span>
                         </div>
 
@@ -412,7 +363,7 @@ function ComplaintFormContent() {
                                                 type="button"
                                                 role="radio"
                                                 aria-checked={isSelected}
-                                                onClick={() => handleSelectType(ct.id, ct.defaultDept)}
+                                                onClick={() => setComplaintType(ct.id)}
                                                 className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
                                                     isSelected
                                                         ? 'bg-[#EEF4FE] border-[#2563EB] ring-1 ring-[#2563EB]/20'
@@ -444,88 +395,10 @@ function ComplaintFormContent() {
                             </div>
 
                             {/* Section 2 */}
-                            <div className="space-y-3 pt-5 border-t border-slate-100">
-                                <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
-                                    <Clock size={15} className="text-[#2563EB]" aria-hidden="true" />
-                                    <span>2. Mức độ nghiêm trọng &amp; thời gian xử lý</span>
-                                </h3>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Mức độ nghiêm trọng">
-                                    {SEVERITIES.map((sev) => {
-                                        const isSelected = severity === sev.id;
-                                        return (
-                                            <button
-                                                key={sev.id}
-                                                type="button"
-                                                role="radio"
-                                                aria-checked={isSelected}
-                                                onClick={() => setSeverity(sev.id)}
-                                                className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer space-y-2 ${
-                                                    isSelected
-                                                        ? 'bg-[#EEF4FE] border-[#2563EB] ring-1 ring-[#2563EB]/20'
-                                                        : 'bg-white border-slate-200/80 hover:border-blue-300'
-                                                }`}
-                                            >
-                                                <div className="flex items-center justify-between gap-2 flex-wrap">
-                                                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${sev.badge}`}>
-                                                        {sev.label}
-                                                    </span>
-                                                    <span className="text-[11.5px] font-mono font-semibold text-[#475569]">{sev.sla}</span>
-                                                </div>
-                                                <p className="text-[12.5px] text-[#526077] leading-relaxed">{sev.desc}</p>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
-                            {/* Section 3 */}
-                            <div className="space-y-4 pt-5 border-t border-slate-100">
-                                <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
-                                    <Building2 size={15} className="text-[#2563EB]" aria-hidden="true" />
-                                    <span>3. Bộ phận tiếp nhận &amp; mã liên quan</span>
-                                </h3>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="space-y-1.5">
-                                        <label htmlFor="complaint-dept" className="block text-[13px] font-semibold text-[#334155]">
-                                            Bộ phận chuyên trách <span className="text-rose-600">*</span>
-                                        </label>
-                                        <select
-                                            id="complaint-dept"
-                                            value={departmentCode}
-                                            onChange={(e) => setDepartmentCode(e.target.value)}
-                                            className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] text-[#0B1B34] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors cursor-pointer"
-                                        >
-                                            {DEPARTMENTS.map((d) => (
-                                                <option key={d.code} value={d.code}>
-                                                    {d.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    <div className="space-y-1.5">
-                                        <label htmlFor="complaint-related" className="block text-[13px] font-semibold text-[#334155]">
-                                            Mã đơn hàng hoặc mã phiếu (tùy chọn)
-                                        </label>
-                                        <input
-                                            id="complaint-related"
-                                            type="text"
-                                            value={relatedCode}
-                                            onChange={(e) => setRelatedCode(e.target.value)}
-                                            placeholder="VD: DH-1001, TK-85D1932A"
-                                            className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] font-mono font-semibold text-[#0B1B34] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Section 4 */}
                             <div className="space-y-4 pt-5 border-t border-slate-100">
                                 <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
                                     <FileText size={15} className="text-[#2563EB]" aria-hidden="true" />
-                                    <span>4. Nội dung sự cố &amp; thông tin liên hệ</span>
+                                    <span>2. Nội dung sự cố &amp; thông tin liên hệ</span>
                                 </h3>
 
                                 <div className="space-y-1.5">
@@ -544,19 +417,35 @@ function ComplaintFormContent() {
                                 </div>
 
                                 <div className="space-y-4">
-                                    <div className="space-y-1.5 sm:max-w-xs">
-                                        <label htmlFor="complaint-phone" className="block text-[13px] font-semibold text-[#334155]">
-                                            Số điện thoại phản hồi <span className="text-rose-600">*</span>
-                                        </label>
-                                        <input
-                                            id="complaint-phone"
-                                            type="tel"
-                                            required
-                                            value={customerPhone}
-                                            onChange={(e) => setCustomerPhone(e.target.value)}
-                                            placeholder="VD: 0912345678"
-                                            className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] font-mono font-semibold text-[#0B1B34] placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors"
-                                        />
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div className="space-y-1.5">
+                                            <label htmlFor="complaint-phone" className="block text-[13px] font-semibold text-[#334155]">
+                                                Số điện thoại phản hồi <span className="text-rose-600">*</span>
+                                            </label>
+                                            <input
+                                                id="complaint-phone"
+                                                type="tel"
+                                                required
+                                                value={customerPhone}
+                                                onChange={(e) => setCustomerPhone(e.target.value)}
+                                                placeholder="VD: 0912345678"
+                                                className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] font-mono font-semibold text-[#0B1B34] placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <label htmlFor="complaint-related" className="block text-[13px] font-semibold text-[#334155]">
+                                                Mã đơn hàng hoặc mã phiếu (tùy chọn)
+                                            </label>
+                                            <input
+                                                id="complaint-related"
+                                                type="text"
+                                                value={relatedCode}
+                                                onChange={(e) => setRelatedCode(e.target.value)}
+                                                placeholder="VD: DH-1001, TK-85D1932A"
+                                                className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] font-mono font-semibold text-[#0B1B34] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors"
+                                            />
+                                        </div>
                                     </div>
 
                                     <div className="space-y-1.5">
@@ -614,20 +503,13 @@ function ComplaintFormContent() {
                                     <dd className="font-bold text-[#0B1B34]">{selectedTypeObj.label}</dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-[#64748B]">Mức độ</dt>
+                                    <dt className="text-[#64748B]">Mức độ &amp; bộ phận</dt>
                                     <dd>
-                                        <span className={`px-2 py-0.5 rounded-md text-[11.5px] font-semibold border ${selectedSeverityObj.badge}`}>
-                                            {selectedSeverityObj.label}
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11.5px] font-semibold bg-[#EEF4FE] text-[#2563EB] border border-[#D2E1FC]">
+                                            <Sparkles size={11} aria-hidden="true" />
+                                            <span>Hệ thống tự động phân loại</span>
                                         </span>
                                     </dd>
-                                </div>
-                                <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-[#64748B]">Thời gian xử lý</dt>
-                                    <dd className="font-semibold text-[#2563EB]">{selectedSeverityObj.sla}</dd>
-                                </div>
-                                <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-[#64748B]">Bộ phận</dt>
-                                    <dd className="font-semibold text-[#0B1B34] text-right">{selectedDeptObj.name}</dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
                                     <dt className="text-[#64748B]">Mã liên quan</dt>
