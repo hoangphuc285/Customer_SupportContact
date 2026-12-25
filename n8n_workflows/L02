@@ -1061,9 +1061,43 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        940,
-        320
+        2512,
+        464
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5544fdbc-2e4f-4fc2-9f38-0d3344c387a5",
+              "leftValue": "={{ ['COMPLAINT', 'REFUND', 'WARRANTY'].includes($('Merge AI Results').item.json?.output?.intent || '') || $('Merge AI Results').item.json?.output?.sentiment === 'VERY_NEGATIVE' || Number($('Merge AI Results').item.json?.output?.confidence ?? 1) < 0.6 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        464
+      ],
+      "id": "f5219330-d774-4da0-a0f1-c9549e921182",
+      "name": "IF - Cần nhân viên phụ trách?"
     }
   ],
   "connections": {
@@ -1103,7 +1137,7 @@
             "index": 0
           },
           {
-            "node": "Call L14_Routing (NEW)",
+            "node": "IF - Cần nhân viên phụ trách?",
             "type": "main",
             "index": 0
           }
@@ -1218,6 +1252,18 @@
             "index": 0
           }
         ]
+      ]
+    },
+    "IF - Cần nhân viên phụ trách?": {
+      "main": [
+        [
+          {
+            "node": "Call L14_Routing (NEW)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   },
