@@ -64,8 +64,6 @@ const NAV_DROPDOWNS: Record<'services' | 'solutions' | 'resources', { label: str
     },
 };
 
-const SERVICES_BG_IMAGE_URL = '/images/botanical-bg.jpg';
-
 const CORE_SERVICES = [
     {
         href: '/user/orders',
@@ -413,25 +411,8 @@ export default function LandingHomePage() {
             </header>
 
             {/* HERO SECTION WITH REAL PHOTOGRAPHY */}
-            <section className="relative bg-white border-b border-slate-200 overflow-hidden">
-                {/* Left outer margin staff */}
-                <div className="hidden xl:block pointer-events-none select-none absolute left-0 2xl:left-4 bottom-0 z-0">
-                    <img
-                        src="/images/agent-left.png"
-                        alt="Nhân viên tư vấn LotusCare"
-                        className="w-[155px] 2xl:w-[215px] h-auto object-contain object-bottom"
-                    />
-                </div>
-                {/* Right outer margin staff */}
-                <div className="hidden xl:block pointer-events-none select-none absolute right-0 2xl:right-4 bottom-0 z-0">
-                    <img
-                        src="/images/agent-right.png"
-                        alt="Chuyên viên hỗ trợ LotusCare"
-                        className="w-[155px] 2xl:w-[215px] h-auto object-contain object-bottom"
-                    />
-                </div>
-
-                <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
+            <section className="bg-white">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
                         {/* Left Copy + Lookup */}
                         <div className="lg:col-span-7 space-y-6">
@@ -534,25 +515,38 @@ export default function LandingHomePage() {
                 </div>
             </section>
 
-            {/* DEDICATED FULL-WIDTH SERVICES SECTION WITH BACKGROUND IMAGE */}
-            <section
-                className="relative bg-cover bg-center border-b border-slate-200"
-                style={{ backgroundImage: `url('${SERVICES_BG_IMAGE_URL}')` }}
-            >
-                <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-[1px]" aria-hidden="true" />
-                <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
+            {/* DEDICATED FULL-WIDTH SERVICES SECTION WITH SIDE STAFF */}
+            <section className="relative bg-white overflow-hidden">
+                {/* Left outer margin staff */}
+                <div className="hidden xl:block pointer-events-none select-none absolute left-0 2xl:left-4 bottom-0 z-0">
+                    <img
+                        src="/images/agent-left.png"
+                        alt="Nhân viên tư vấn LotusCare"
+                        className="w-[155px] 2xl:w-[215px] h-auto object-contain object-bottom"
+                    />
+                </div>
+                {/* Right outer margin staff */}
+                <div className="hidden xl:block pointer-events-none select-none absolute right-0 2xl:right-4 bottom-0 z-0">
+                    <img
+                        src="/images/agent-right.png"
+                        alt="Chuyên viên hỗ trợ LotusCare"
+                        className="w-[155px] 2xl:w-[215px] h-auto object-contain object-bottom"
+                    />
+                </div>
+
+                <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
                     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
                         <div>
-                            <h2 className="text-[22px] sm:text-[26px] font-bold text-white tracking-tight">
+                            <h2 className="text-[22px] sm:text-[26px] font-bold text-slate-900 tracking-tight">
                                 Dịch vụ hỗ trợ sau bán hàng
                             </h2>
-                            <p className="text-[14px] text-slate-200 mt-1">
+                            <p className="text-[14px] text-slate-600 mt-1">
                                 Chọn đúng danh mục để yêu cầu của bạn được chuyển thẳng tới bộ phận phụ trách.
                             </p>
                         </div>
                         <Link
                             href="/user/tickets"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-[13.5px] font-semibold text-white transition-colors"
+                            className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-blue-600 hover:text-blue-800"
                         >
                             <FileText size={15} />
                             <span>Xem tất cả phiếu của tôi</span>
@@ -567,7 +561,7 @@ export default function LandingHomePage() {
                                 <Link
                                     key={item.href}
                                     href={item.href}
-                                    className="group bg-white/95 backdrop-blur-sm rounded-2xl border border-white/80 p-5 hover:bg-white hover:shadow-lg transition-all flex flex-col justify-between gap-5"
+                                    className="group bg-white rounded-2xl border border-slate-200 p-5 hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between gap-5"
                                 >
                                     <div className="space-y-3.5">
                                         <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${item.iconBg}`}>
