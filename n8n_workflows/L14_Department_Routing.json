@@ -190,7 +190,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT t.id, t.ticket_code, t.intent, t.sentiment, t.urgency, t.category, t.channel, t.language,\n       t.risk_score, t.status, t.priority, t.assignee_id, t.department_id, t.customer_id,\n       COALESCE(CAST(c.vip AS UNSIGNED), 0) AS is_vip,\n       COALESCE(CAST(s.on_duty AS UNSIGNED), 0) AS current_assignee_on_duty,\n       COALESCE(CAST(s.active AS UNSIGNED), 0) AS current_assignee_active\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nLEFT JOIN staff s ON t.assignee_id = s.id\nWHERE t.id = $1 LIMIT 1;",
+        "query": "SELECT t.id, t.ticket_code, t.intent, t.sentiment, t.urgency, t.category, t.channel, t.language,\n       t.risk_score, t.status, t.priority, t.assignee_id, t.department_id, t.customer_id,\n       COALESCE(CAST(c.vip AS UNSIGNED), 0) AS is_vip,\n       COALESCE(CAST(s.on_duty AS UNSIGNED), 0) AS current_assignee_on_duty,\n       COALESCE(CAST(s.active AS UNSIGNED), 0) AS current_assignee_active,\n       d.code AS current_department_code\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nLEFT JOIN staff s ON t.assignee_id = s.id\nLEFT JOIN departments d ON s.department_id = d.id\nWHERE t.id = $1 LIMIT 1;",
         "options": {
           "queryReplacement": "={{ [$json.ticket_id] }}"
         }
@@ -268,7 +268,7 @@
           "conditions": [
             {
               "id": "de91a006-b610-5af3-8405-1bd5afde8e40",
-              "leftValue": "={{ !!$json.assignee_id && ((Array.isArray($json.current_assignee_on_duty?.data) ? $json.current_assignee_on_duty.data[0] : Number($json.current_assignee_on_duty)) === 1 || $json.current_assignee_on_duty === true) && ((Array.isArray($json.current_assignee_active?.data) ? $json.current_assignee_active.data[0] : Number($json.current_assignee_active)) === 1 || $json.current_assignee_active === true) && $('Code - Nhận tham số').first().json.reason !== 'SLA_REASSIGN' && !$('Code - Nhận tham số').first().json.force_level }}",
+              "leftValue": "={{ (() => { if (!$json.assignee_id) return false; const onDuty = (Array.isArray($json.current_assignee_on_duty?.data) ? $json.current_assignee_on_duty.data[0] : Number($json.current_assignee_on_duty)) === 1 || $json.current_assignee_on_duty === true; const active = (Array.isArray($json.current_assignee_active?.data) ? $json.current_assignee_active.data[0] : Number($json.current_assignee_active)) === 1 || $json.current_assignee_active === true; if (!onDuty || !active) return false; const p = $('Code - Nhận tham số').first().json; if (p.reason === 'SLA_REASSIGN' || p.force_level) return false; const intent = String($json.intent || '').toUpperCase(); const risk = Number($json.risk_score || 0); const expectedDept = (risk > 70 || p.reason === 'RISK') ? 'LEGAL' : (intent === 'REFUND' ? 'ACCOUNTING' : (intent === 'WARRANTY' ? 'TECH' : null)); const currentDept = String($json.current_department_code || '').toUpperCase(); if (expectedDept && currentDept && currentDept !== expectedDept) return false; return true; })() }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",

@@ -153,14 +153,48 @@ public class PortalService {
         }
     }
 
+    private Staff resolveRefundHandler(Refund r) {
+        if (r.getStaff() != null) {
+            return r.getStaff();
+        }
+        Staff ticketAssignee = r.getTicket() != null ? r.getTicket().getAssignee() : null;
+        if (ticketAssignee == null) {
+            return null;
+        }
+        String dept = ticketAssignee.getDepartment() != null && ticketAssignee.getDepartment().getCode() != null
+                ? ticketAssignee.getDepartment().getCode()
+                : "";
+        StaffRole role = ticketAssignee.getRole();
+        if ("ACCOUNTING".equalsIgnoreCase(dept)
+                || role == StaffRole.TEAM_LEAD
+                || role == StaffRole.MANAGER
+                || role == StaffRole.ADMIN) {
+            return ticketAssignee;
+        }
+        return null;
+    }
+
+    private boolean canStaffSeeRefund(Refund r, AccountPrincipal p) {
+        if (p == null) return false;
+        if (isUnrestricted(p)) return true;
+        if (p.getRole() == AccountRole.TEAM_LEAD
+                && r.getApprovalLevel() == ApprovalLevel.TEAM_LEAD
+                && !r.isFraudFlag()) {
+            return true;
+        }
+        Staff handler = resolveRefundHandler(r);
+        if (handler != null) {
+            return p.getStaffId() != null && handler.getId().equals(p.getStaffId());
+        }
+        return "ACCOUNTING".equalsIgnoreCase(p.getDepartmentCode());
+    }
+
     private void assertCanAccessRefund(Refund r, AccountPrincipal p, boolean forCustomerAction) {
         if (p == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
         if (isStaff(p)) {
-            if (isUnrestricted(p)) return;
-            Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
-            boolean allowed = (s != null && p.getStaffId() != null && s.getId().equals(p.getStaffId()))
-                    || (s == null && "ACCOUNTING".equalsIgnoreCase(p.getDepartmentCode()));
-            if (!allowed) throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập yêu cầu hoàn tiền này");
+            if (!canStaffSeeRefund(r, p)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập yêu cầu hoàn tiền này");
+            }
             return;
         }
         Long ownerId = r.getOrder() != null && r.getOrder().getCustomer() != null
@@ -1519,13 +1553,7 @@ public class PortalService {
     public Map<String, Object> getPendingApprovals(AccountPrincipal principal) {
         List<Refund> pendingRefunds = refunds.findByStatusInOrderByIdDesc(
                 List.of(RefundStatus.PENDING_APPROVAL, RefundStatus.PENDING_INFO)
-        ).stream().filter(r -> {
-            if (isUnrestricted(principal)) return true;
-            if (principal == null) return false;
-            Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
-            if (s != null) return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
-            return "ACCOUNTING".equalsIgnoreCase(principal.getDepartmentCode());
-        }).toList();
+        ).stream().filter(r -> canStaffSeeRefund(r, principal)).toList();
         List<Ticket> pendingTickets = tickets.findByNeedHumanReviewTrueOrderByIdDesc().stream()
                 .filter(t -> {
                     if (isUnrestricted(principal)) return true;
@@ -1534,19 +1562,25 @@ public class PortalService {
                     return canViewTicket(t, principal);
                 }).toList();
 
-        List<RefundDto> refundDtos = pendingRefunds.stream().map(r -> new RefundDto(
-                r.getId(),
-                r.getRefundCode(),
-                r.getOrder() != null ? r.getOrder().getOrderCode() : "N/A",
-                r.getAmount(),
-                r.getReason(),
-                r.getStatus().name(),
-                r.getApprovalLevel() != null ? r.getApprovalLevel().name() : "TEAM_LEAD",
-                r.getEvidenceUrl(),
-                r.getTicket() != null ? r.getTicket().getTicketCode() : null,
-                r.getTicket() != null ? r.getTicket().getId() : null,
-                r.getCreatedAt()
-        )).toList();
+        List<RefundDto> refundDtos = pendingRefunds.stream().map(r -> {
+            Staff handler = resolveRefundHandler(r);
+            return new RefundDto(
+                    r.getId(),
+                    r.getRefundCode(),
+                    r.getOrder() != null ? r.getOrder().getOrderCode() : "N/A",
+                    r.getAmount(),
+                    r.getReason(),
+                    r.getStatus().name(),
+                    r.getApprovalLevel() != null ? r.getApprovalLevel().name() : "TEAM_LEAD",
+                    r.getEvidenceUrl(),
+                    r.getTicket() != null ? r.getTicket().getTicketCode() : null,
+                    r.getTicket() != null ? r.getTicket().getId() : null,
+                    r.getCreatedAt(),
+                    handler != null ? handler.getId() : null,
+                    handler != null ? handler.getFullName() : "Chờ Kế toán / Quản lý duyệt",
+                    handler != null ? handler.getEmail() : ""
+            );
+        }).toList();
 
         List<Map<String, Object>> draftItems = pendingTickets.stream().map(t -> {
             TicketDto dto = toDto(t);
@@ -1717,17 +1751,9 @@ public class PortalService {
 
     public List<RefundDto> getAllStaffRefunds(AccountPrincipal principal) {
         return refunds.findAllByOrderByIdDesc().stream()
-                .filter(r -> {
-                    if (isUnrestricted(principal)) return true;
-                    if (principal == null) return false;
-                    Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
-                    if (s != null) {
-                        return principal.getStaffId() != null && s.getId().equals(principal.getStaffId());
-                    }
-                    return "ACCOUNTING".equalsIgnoreCase(principal.getDepartmentCode());
-                })
+                .filter(r -> canStaffSeeRefund(r, principal))
                 .map(r -> {
-            Staff s = r.getStaff() != null ? r.getStaff() : (r.getTicket() != null ? r.getTicket().getAssignee() : null);
+            Staff s = resolveRefundHandler(r);
             return new RefundDto(
                     r.getId(),
                     r.getRefundCode(),
