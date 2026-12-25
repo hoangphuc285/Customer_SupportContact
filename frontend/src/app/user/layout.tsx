@@ -140,11 +140,6 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
     }
 
     const isServiceRoute = SERVICE_MENU_ITEMS.some((item) => pathname.startsWith(item.href));
-    const isFullBleedPage =
-        pathname === '/user/notifications' ||
-        pathname.startsWith('/user/tickets') ||
-        pathname.startsWith('/user/orders') ||
-        pathname.startsWith('/user/faq');
 
     return (
         <div className="min-h-screen bg-[#F4F7FB] text-[#0B1B34] font-sans flex flex-col antialiased">
@@ -377,16 +372,10 @@ export default function UserPortalLayout({ children }: { children: React.ReactNo
                 )}
             </header>
 
-            {/* MAIN CONTENT */}
-            {isFullBleedPage ? (
-                <main className="flex-1 w-full bg-[#F4F7FB]">{children}</main>
-            ) : (
-                <main className="flex-1 w-full max-w-[1160px] mx-auto bg-white border-x border-[#EAECEF]">
-                    {children}
-                </main>
-            )}
+            {/* MAIN CONTENT — UNIFIED FULL-BLEED CANVAS ACROSS ALL /user/* PAGES */}
+            <main className="flex-1 w-full bg-[#F4F7FB]">{children}</main>
 
-            <FloatingContactDock />
+            {!pathname.startsWith('/user/chat') && <FloatingContactDock />}
 
             {/* FOOTER — CONSISTENT WITH HOMEPAGE */}
             <footer className="bg-slate-900 text-slate-300">

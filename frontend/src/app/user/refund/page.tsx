@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
     RotateCcw,
-    ArrowLeft,
     CreditCard,
     Package,
     CheckCircle2,
@@ -17,14 +16,11 @@ import {
     ShieldCheck,
     Clock,
     LogIn,
-    Info,
-    Landmark,
 } from 'lucide-react';
 import { API_BASE, getAuthHeaders } from '@/utils/api';
 import OrderPicker from '@/components/user/OrderPicker';
 import StatusBadge from '@/components/user/StatusBadge';
 import EvidenceUploadInput from '@/components/user/EvidenceUploadInput';
-import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import {
     PortalOrder,
     ORDER_STATUS_LABEL,
@@ -65,10 +61,8 @@ function RefundFormContent() {
     const [needsLogin, setNeedsLogin] = useState(false);
     const [copied, setCopied] = useState(false);
 
-    // Selected order object from picker (for summary card)
     const [selectedOrder, setSelectedOrder] = useState<PortalOrder | null>(null);
 
-    // Form inputs
     const [orderCode, setOrderCode] = useState(initialOrderCode);
     const [amount, setAmount] = useState(initialAmount);
     const [selectedReason, setSelectedReason] = useState(REASONS[0]);
@@ -78,7 +72,6 @@ function RefundFormContent() {
     const [accountHolder, setAccountHolder] = useState('');
     const [evidenceUrl, setEvidenceUrl] = useState('');
 
-    // Submission result
     const [refundResult, setRefundResult] = useState<any | null>(null);
 
     useEffect(() => {
@@ -175,32 +168,38 @@ function RefundFormContent() {
     const numericAmount = Number(amount) || 0;
 
     return (
-        <div className="pb-14">
-            <EditorialPageHeader
-                crumb="Hoàn tiền"
-                badge="Đổi trả & Hoàn tiền"
-                badgeIcon={RotateCcw}
-                title="Yêu cầu đổi trả &"
-                accentTitle="hoàn tiền nhanh."
-                description="Chọn trực tiếp đơn hàng cần hoàn, đính kèm bằng chứng và theo dõi giải ngân trong 24–48 giờ làm việc."
-                actions={
-                    <Link
-                        href="/user/orders?tab=refunds"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F6F7F9] text-[#0F1115] text-[13px] font-medium transition-colors"
-                    >
-                        <Clock size={14} aria-hidden="true" />
-                        <span>Lịch sử hoàn tiền</span>
-                    </Link>
-                }
-            />
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-7">
+            {/* TOP HEADER ROW */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <div className="flex items-center gap-2 text-[13px] font-medium text-[#64748B]">
+                        <Link href="/" className="hover:text-[#2563EB] transition-colors">
+                            Trang chủ
+                        </Link>
+                        <span className="text-slate-400">/</span>
+                        <span className="text-[#475569] font-semibold">Đổi trả &amp; Hoàn tiền</span>
+                    </div>
+                    <h1 className="text-[28px] sm:text-[32px] font-extrabold text-[#0B1B34] tracking-[-0.025em] leading-tight mt-1">
+                        Yêu cầu đổi trả &amp; hoàn tiền
+                    </h1>
+                    <p className="text-[14px] text-[#64748B] mt-1">
+                        Chọn trực tiếp đơn hàng đã mua, đính kèm bằng chứng và nhận hoàn tiền minh bạch trong 24–48 giờ sau phê duyệt.
+                    </p>
+                </div>
 
-            <div className="px-6 sm:px-10 lg:px-14 pt-8 space-y-6">
+                <Link
+                    href="/user/orders?tab=refunds"
+                    className="self-start sm:self-end inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-[#0B1B34] text-[13.5px] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors whitespace-nowrap"
+                >
+                    <Clock size={14} className="text-[#2563EB]" />
+                    <span>Lịch sử hoàn tiền</span>
+                </Link>
+            </div>
 
             {refundResult ? (
-                /* Confirmation Screen */
-                <div className="bg-white rounded-2xl border border-emerald-200 p-6 sm:p-10 shadow-sm max-w-2xl mx-auto text-center space-y-6">
-                    <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center mx-auto">
-                        <CheckCircle2 size={32} aria-hidden="true" />
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-7 sm:p-10 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] max-w-2xl mx-auto text-center space-y-6">
+                    <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-[#10B981] border border-emerald-200/80 flex items-center justify-center mx-auto">
+                        <CheckCircle2 size={28} aria-hidden="true" />
                     </div>
 
                     <div className="space-y-2">
@@ -210,48 +209,48 @@ function RefundFormContent() {
                                 label={REFUND_STATUS_LABEL[refundResult.status] || 'Đang chờ duyệt'}
                             />
                         </div>
-                        <h2 className="text-2xl font-bold text-[#0F1115] tracking-tight">
+                        <h2 className="text-[22px] font-extrabold text-[#0B1B34] tracking-tight">
                             Đã tiếp nhận yêu cầu hoàn tiền
                         </h2>
-                        <p className="text-sm text-[#5C606C] max-w-lg mx-auto leading-relaxed">
-                            Yêu cầu của bạn đã được chuyển tới bộ phận Kế toán để đối soát và phê duyệt. Tiến độ giải ngân sẽ được cập nhật trực tiếp trong mục Lịch sử hoàn tiền và Thông báo.
+                        <p className="text-[14px] text-[#526077] max-w-lg mx-auto leading-relaxed">
+                            Yêu cầu của bạn đã được chuyển tới bộ phận Kế toán để đối soát và phê duyệt. Tiến độ giải ngân sẽ cập nhật tại Lịch sử hoàn tiền và Thông báo.
                         </p>
                     </div>
 
-                    <div className="p-5 rounded-2xl bg-[#FCFCFD] border border-[#EAECEF] text-left space-y-3 text-sm">
-                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EAECEF]">
-                            <span className="text-[#5C606C] text-xs font-medium">Mã hoàn tiền</span>
+                    <div className="p-5 rounded-xl bg-[#F4F7FB] border border-slate-200/70 text-left space-y-3 text-[13.5px]">
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
+                            <span className="text-[#64748B]">Mã hoàn tiền</span>
                             <div className="flex items-center gap-2">
-                                <span className="font-mono font-bold text-emerald-700 text-base">
-                                    {refundResult.refundCode}
+                                <span className="font-mono font-bold text-[#2563EB] text-[15px]">
+                                    #{refundResult.refundCode}
                                 </span>
                                 <button
                                     type="button"
                                     onClick={() => copyToClipboard(refundResult.refundCode)}
-                                    className="p-1.5 rounded-lg bg-white border border-[#EAECEF] hover:bg-slate-100 text-[#5C606C] transition-colors cursor-pointer"
+                                    className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-[#475569] transition-colors cursor-pointer"
                                     aria-label="Sao chép mã hoàn tiền"
                                 >
-                                    {copied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                                    {copied ? <Check size={14} className="text-[#10B981]" /> : <Copy size={14} />}
                                 </button>
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span className="text-[#5C606C]">Mã đơn hàng</span>
-                            <span className="font-mono font-bold text-[#0F1115]">{refundResult.orderCode || orderCode}</span>
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[#64748B]">Mã đơn hàng</span>
+                            <span className="font-mono font-bold text-[#0B1B34]">{refundResult.orderCode || orderCode}</span>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span className="text-[#5C606C]">Số tiền đề nghị hoàn</span>
-                            <span className="font-mono font-bold text-emerald-700 tabular-nums">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[#64748B]">Số tiền đề nghị hoàn</span>
+                            <span className="font-mono font-bold text-[#059669] tabular-nums">
                                 {formatVnd(refundResult.amount ?? numericAmount)}
                             </span>
                         </div>
 
                         {refundResult.ticketCode && (
-                            <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                                <span className="text-[#5C606C]">Mã vé hỗ trợ liên kết</span>
-                                <span className="font-mono font-semibold text-[#4C30DC]">{refundResult.ticketCode}</span>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[#64748B]">Mã phiếu liên kết</span>
+                                <span className="font-mono font-bold text-[#2563EB]">{refundResult.ticketCode}</span>
                             </div>
                         )}
                     </div>
@@ -259,53 +258,53 @@ function RefundFormContent() {
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
                         <Link
                             href="/user/orders?tab=refunds"
-                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition-colors cursor-pointer"
+                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[14px] transition-colors shadow-sm"
                         >
                             <span>Xem lịch sử hoàn tiền</span>
                             <ArrowRight size={15} />
                         </Link>
                         <Link
                             href={`/user/tickets?q=${encodeURIComponent(refundResult.ticketCode || refundResult.refundCode)}`}
-                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-white border border-[#EAECEF] hover:bg-[#FCFCFD] text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-[#0B1B34] font-semibold text-[14px] transition-colors"
                         >
-                            Theo dõi vé hỗ trợ
+                            Theo dõi phiếu hỗ trợ
                         </Link>
                         <button
                             type="button"
                             onClick={handleReset}
-                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+                            className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#F4F7FB] hover:bg-slate-200/70 text-[#475569] font-semibold text-[14px] transition-colors cursor-pointer"
                         >
                             Tạo yêu cầu khác
                         </button>
                     </div>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    {/* Main Form Column */}
-                    <div className="lg:col-span-8 bg-white rounded-2xl border border-[#EAECEF] shadow-sm overflow-hidden">
-                        <div className="px-6 py-5 border-b border-[#F0F1F3] bg-[#FCFCFD]">
-                            <h2 className="text-base font-bold text-[#0F1115]">
-                                Thông tin đơn hàng & tài khoản nhận tiền
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+                    {/* MAIN FORM COLUMN */}
+                    <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)] overflow-hidden">
+                        <div className="px-6 py-5 border-b border-slate-100">
+                            <h2 className="text-[17px] font-bold text-[#0B1B34]">
+                                Thông tin đơn hàng &amp; tài khoản nhận tiền
                             </h2>
-                            <p className="text-xs text-[#5C606C] mt-0.5">
-                                Chọn nhanh một đơn hàng của bạn bên dưới để tự động điền thông tin, hoặc nhập mã đơn thủ công.
+                            <p className="text-[13px] text-[#64748B] mt-0.5">
+                                Chọn nhanh một đơn hàng bên dưới để tự động điền thông tin, hoặc nhập mã đơn thủ công.
                             </p>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-6">
+                        <form onSubmit={handleSubmit} className="p-6 space-y-6">
                             {errorMsg && (
                                 <div
                                     role="alert"
-                                    className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                    className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[13.5px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                                 >
                                     <div className="flex items-start gap-2.5">
-                                        <AlertCircle size={18} className="text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+                                        <AlertCircle size={17} className="text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
                                         <span>{errorMsg}</span>
                                     </div>
                                     {needsLogin && (
                                         <Link
                                             href="/login"
-                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors"
                                         >
                                             <LogIn size={13} />
                                             <span>Đăng nhập</span>
@@ -314,23 +313,22 @@ function RefundFormContent() {
                                 </div>
                             )}
 
-                            {/* Reusable Order Picker */}
                             <OrderPicker
                                 mode="refund"
                                 selectedCode={orderCode}
                                 onSelectOrder={handleSelectOrder}
                             />
 
-                            {/* Section 1: Order Details */}
-                            <div className="space-y-4 pt-2 border-t border-[#F0F1F3]">
-                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                                    <Package size={15} className="text-emerald-600" aria-hidden="true" />
+                            {/* Section 1 */}
+                            <div className="space-y-4 pt-2 border-t border-slate-100">
+                                <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
+                                    <Package size={15} className="text-[#2563EB]" aria-hidden="true" />
                                     <span>1. Chi tiết hoàn tiền</span>
                                 </h3>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
-                                        <label htmlFor="refund-order-code" className="block text-xs font-semibold text-slate-700">
+                                        <label htmlFor="refund-order-code" className="block text-[13px] font-semibold text-[#334155]">
                                             Mã đơn hàng <span className="text-rose-600">*</span>
                                         </label>
                                         <input
@@ -345,13 +343,13 @@ function RefundFormContent() {
                                                     setSelectedOrder(null);
                                                 }
                                             }}
-                                            placeholder="Ví dụ: DH-1001"
-                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-mono font-semibold text-[#0F1115] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
+                                            placeholder="VD: DH-1001"
+                                            className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] font-mono font-semibold text-[#0B1B34] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors"
                                         />
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <label htmlFor="refund-amount" className="block text-xs font-semibold text-slate-700">
+                                        <label htmlFor="refund-amount" className="block text-[13px] font-semibold text-[#334155]">
                                             Số tiền yêu cầu hoàn (VNĐ) <span className="text-rose-600">*</span>
                                         </label>
                                         <input
@@ -362,26 +360,26 @@ function RefundFormContent() {
                                             step="1000"
                                             value={amount}
                                             onChange={(e) => setAmount(e.target.value)}
-                                            placeholder="Ví dụ: 500000"
-                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-mono font-semibold text-[#0F1115] tabular-nums placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
+                                            placeholder="VD: 500000"
+                                            className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] font-mono font-semibold text-[#0B1B34] tabular-nums placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors"
                                         />
                                         {numericAmount > 0 && (
-                                            <p className="text-[11px] text-[#5C606C]">
-                                                Số tiền: <strong className="font-mono text-emerald-700 tabular-nums">{formatVnd(numericAmount)}</strong>
+                                            <p className="text-[12px] text-[#64748B]">
+                                                Tương ứng: <strong className="font-mono text-[#059669] tabular-nums">{formatVnd(numericAmount)}</strong>
                                             </p>
                                         )}
                                     </div>
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label htmlFor="refund-reason" className="block text-xs font-semibold text-slate-700">
+                                    <label htmlFor="refund-reason" className="block text-[13px] font-semibold text-[#334155]">
                                         Lý do hoàn tiền <span className="text-rose-600">*</span>
                                     </label>
                                     <select
                                         id="refund-reason"
                                         value={selectedReason}
                                         onChange={(e) => setSelectedReason(e.target.value)}
-                                        className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors cursor-pointer"
+                                        className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] text-[#0B1B34] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors cursor-pointer"
                                     >
                                         {REASONS.map((r) => (
                                             <option key={r} value={r}>
@@ -392,7 +390,7 @@ function RefundFormContent() {
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label htmlFor="refund-note" className="block text-xs font-semibold text-slate-700">
+                                    <label htmlFor="refund-note" className="block text-[13px] font-semibold text-[#334155]">
                                         Mô tả chi tiết tình trạng hàng hóa
                                     </label>
                                     <textarea
@@ -401,28 +399,28 @@ function RefundFormContent() {
                                         value={customReason}
                                         onChange={(e) => setCustomReason(e.target.value)}
                                         placeholder="Nêu rõ lỗi phát sinh, thời điểm nhận hàng hoặc mong muốn đổi trả..."
-                                        className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors resize-y"
+                                        className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] text-[#0B1B34] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors resize-y"
                                     />
                                 </div>
                             </div>
 
-                            {/* Section 2: Bank Account */}
-                            <div className="space-y-4 pt-5 border-t border-[#F0F1F3]">
-                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                                    <CreditCard size={15} className="text-emerald-600" aria-hidden="true" />
+                            {/* Section 2 */}
+                            <div className="space-y-4 pt-5 border-t border-slate-100">
+                                <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
+                                    <CreditCard size={15} className="text-[#2563EB]" aria-hidden="true" />
                                     <span>2. Tài khoản nhận tiền hoàn</span>
                                 </h3>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     <div className="space-y-1.5">
-                                        <label htmlFor="refund-bank" className="block text-xs font-semibold text-slate-700">
+                                        <label htmlFor="refund-bank" className="block text-[13px] font-semibold text-[#334155]">
                                             Ngân hàng / Ví <span className="text-rose-600">*</span>
                                         </label>
                                         <select
                                             id="refund-bank"
                                             value={bankName}
                                             onChange={(e) => setBankName(e.target.value)}
-                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors cursor-pointer"
+                                            className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] text-[#0B1B34] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors cursor-pointer"
                                         >
                                             {BANK_LIST.map((b) => (
                                                 <option key={b} value={b}>
@@ -433,7 +431,7 @@ function RefundFormContent() {
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <label htmlFor="refund-account-number" className="block text-xs font-semibold text-slate-700">
+                                        <label htmlFor="refund-account-number" className="block text-[13px] font-semibold text-[#334155]">
                                             Số tài khoản <span className="text-rose-600">*</span>
                                         </label>
                                         <input
@@ -443,12 +441,12 @@ function RefundFormContent() {
                                             value={accountNumber}
                                             onChange={(e) => setAccountNumber(e.target.value)}
                                             placeholder="Nhập số tài khoản"
-                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-mono font-semibold text-[#0F1115] placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
+                                            className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] font-mono font-semibold text-[#0B1B34] placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors"
                                         />
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <label htmlFor="refund-account-holder" className="block text-xs font-semibold text-slate-700">
+                                        <label htmlFor="refund-account-holder" className="block text-[13px] font-semibold text-[#334155]">
                                             Tên chủ tài khoản <span className="text-rose-600">*</span>
                                         </label>
                                         <input
@@ -458,16 +456,16 @@ function RefundFormContent() {
                                             value={accountHolder}
                                             onChange={(e) => setAccountHolder(e.target.value)}
                                             placeholder="NGUYEN VAN A"
-                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm font-semibold text-[#0F1115] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-colors"
+                                            className="w-full px-3.5 py-2.5 bg-[#F4F7FB] border border-slate-200/90 rounded-xl text-[14px] font-semibold text-[#0B1B34] uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-colors"
                                         />
                                     </div>
                                 </div>
                             </div>
 
-                            {/* Section 3: Evidence */}
-                            <div className="space-y-3 pt-5 border-t border-[#F0F1F3]">
-                                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                                    <Upload size={15} className="text-emerald-600" aria-hidden="true" />
+                            {/* Section 3 */}
+                            <div className="space-y-3 pt-5 border-t border-slate-100">
+                                <h3 className="text-[12.5px] font-bold text-[#0B1B34] uppercase tracking-wider flex items-center gap-2">
+                                    <Upload size={15} className="text-[#2563EB]" aria-hidden="true" />
                                     <span>3. Hình ảnh / tài liệu bằng chứng (tùy chọn)</span>
                                 </h3>
                                 <label htmlFor="refund-evidence" className="sr-only">
@@ -477,33 +475,33 @@ function RefundFormContent() {
                                     id="refund-evidence"
                                     value={evidenceUrl}
                                     onChange={setEvidenceUrl}
-                                    accent="emerald"
+                                    accent="violet"
                                     placeholder="Hoặc dán link ảnh Google Drive, Imgur, video mở hộp..."
                                     helperText="Hỗ trợ tải trực tiếp ảnh (JPG, PNG, WEBP, GIF) hoặc PDF tối đa 5 MB để Kế toán duyệt nhanh hơn."
                                 />
                             </div>
 
                             {/* Submit */}
-                            <div className="pt-5 border-t border-[#F0F1F3] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <p className="text-xs text-[#5C606C] flex items-center gap-2">
-                                    <ShieldCheck size={16} className="text-emerald-600 shrink-0" aria-hidden="true" />
-                                    <span>Thông tin ngân hàng chỉ dùng để chuyển khoản hoàn tiền.</span>
+                            <div className="pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <p className="text-[12.5px] text-[#64748B] flex items-center gap-2">
+                                    <ShieldCheck size={16} className="text-[#10B981] shrink-0" aria-hidden="true" />
+                                    <span>Thông tin ngân hàng được bảo mật và chỉ dùng để chuyển khoản hoàn tiền.</span>
                                 </p>
 
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+                                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[14px] transition-colors shadow-sm disabled:opacity-50 cursor-pointer shrink-0"
                                 >
                                     {loading ? (
                                         <>
-                                            <RotateCcw size={16} className="animate-spin motion-reduce:animate-none" />
+                                            <RotateCcw size={15} className="animate-spin motion-reduce:animate-none" />
                                             <span>Đang gửi yêu cầu...</span>
                                         </>
                                     ) : (
                                         <>
                                             <span>Gửi yêu cầu hoàn tiền</span>
-                                            <ArrowRight size={16} />
+                                            <ArrowRight size={15} />
                                         </>
                                     )}
                                 </button>
@@ -511,79 +509,87 @@ function RefundFormContent() {
                         </form>
                     </div>
 
-                    {/* Sticky Summary & Policy Sidebar */}
-                    <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
-                        <div className="bg-white rounded-2xl border border-[#EAECEF] shadow-sm p-5 space-y-4">
-                            <h2 className="text-sm font-bold text-[#0F1115] flex items-center gap-2">
-                                <Landmark size={16} className="text-emerald-600" aria-hidden="true" />
-                                <span>Tóm tắt yêu cầu</span>
-                            </h2>
+                    {/* RIGHT SIDEBAR */}
+                    <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
+                        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)] p-6 space-y-4">
+                            <h2 className="text-[17px] font-bold text-[#0B1B34]">Tóm tắt yêu cầu</h2>
 
                             {selectedOrder ? (
-                                <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2 text-xs">
+                                <div className="p-4 rounded-xl bg-[#EEF4FE] border border-[#D2E1FC] space-y-2 text-[13px]">
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="font-mono font-bold text-[#0F1115]">{selectedOrder.orderCode}</span>
+                                        <span className="font-mono font-bold text-[#0B1B34]">#{selectedOrder.orderCode}</span>
                                         <StatusBadge
                                             status={selectedOrder.status}
                                             label={ORDER_STATUS_LABEL[selectedOrder.status] || selectedOrder.status}
                                         />
                                     </div>
-                                    <p className="text-slate-700 line-clamp-2">
+                                    <p className="text-[#334155] font-medium line-clamp-2">
                                         {selectedOrder.items?.[0]?.productName || 'Sản phẩm trong đơn'}
                                         {(selectedOrder.items?.length || 0) > 1
                                             ? ` (+${selectedOrder.items.length - 1} sản phẩm)`
                                             : ''}
                                     </p>
-                                    <p className="text-slate-500">Ngày đặt: {formatDateVi(selectedOrder.orderedAt)}</p>
+                                    <p className="text-[12px] text-[#64748B]">Ngày đặt: {formatDateVi(selectedOrder.orderedAt)}</p>
                                 </div>
                             ) : (
-                                <div className="p-3.5 rounded-xl bg-[#FCFCFD] border border-dashed border-[#EAECEF] text-xs text-[#5C606C]">
-                                    Chưa chọn đơn hàng từ danh sách. Bạn có thể chọn ở khung phía trên hoặc nhập mã thủ công.
+                                <div className="p-4 rounded-xl bg-[#F4F7FB] border border-slate-200/70 text-[13px] text-[#64748B]">
+                                    Chưa chọn đơn hàng từ danh sách. Bạn có thể chọn nhanh ở khung trên hoặc nhập mã thủ công.
                                 </div>
                             )}
 
-                            <dl className="space-y-2.5 text-xs pt-2 border-t border-[#F0F1F3]">
+                            <dl className="space-y-3 text-[13.5px] pt-2 border-t border-slate-100">
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-slate-500">Mã đơn hàng</dt>
-                                    <dd className="font-mono font-bold text-[#0F1115]">{orderCode.trim().toUpperCase() || '—'}</dd>
+                                    <dt className="text-[#64748B]">Mã đơn hàng</dt>
+                                    <dd className="font-mono font-bold text-[#0B1B34]">{orderCode.trim().toUpperCase() || '—'}</dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-slate-500">Số tiền đề nghị hoàn</dt>
-                                    <dd className="font-mono font-bold text-emerald-700 tabular-nums">
+                                    <dt className="text-[#64748B]">Số tiền hoàn</dt>
+                                    <dd className="font-mono font-bold text-[#059669] tabular-nums">
                                         {numericAmount > 0 ? formatVnd(numericAmount) : '—'}
                                     </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-slate-500">Kênh nhận tiền</dt>
-                                    <dd className="font-semibold text-slate-800">{bankName}</dd>
+                                    <dt className="text-[#64748B]">Kênh nhận tiền</dt>
+                                    <dd className="font-bold text-[#0B1B34]">{bankName}</dd>
                                 </div>
                             </dl>
                         </div>
 
-                        <div className="bg-white rounded-2xl border border-[#EAECEF] shadow-sm p-5 space-y-3">
-                            <h3 className="text-sm font-bold text-[#0F1115] flex items-center gap-2">
-                                <Info size={16} className="text-[#5B3DF5]" aria-hidden="true" />
-                                <span>Quy trình phê duyệt hoàn tiền</span>
-                            </h3>
-                            <ul className="space-y-2.5 text-xs text-[#5C606C] leading-relaxed">
+                        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)] p-6 space-y-3">
+                            <h3 className="text-[16px] font-bold text-[#0B1B34]">Quy trình phê duyệt</h3>
+                            <ul className="space-y-2.5 text-[13px] text-[#526077] leading-relaxed">
                                 <li className="flex items-start gap-2">
-                                    <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
                                     <span>Đơn từ 500.000 đ trở xuống được ưu tiên kiểm tra và duyệt nhanh.</span>
                                 </li>
                                 <li className="flex items-start gap-2">
-                                    <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
                                     <span>Đơn trên 500.000 đ được Trưởng nhóm hoặc Quản lý xác minh chứng từ.</span>
                                 </li>
                                 <li className="flex items-start gap-2">
-                                    <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
-                                    <span>Tiền hoàn về tài khoản trong vòng 24 – 48 giờ sau khi được duyệt.</span>
+                                    <CheckCircle2 size={15} className="text-[#10B981] shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Tiền hoàn về tài khoản trong 24–48 giờ làm việc sau phê duyệt.</span>
                                 </li>
                             </ul>
+                        </div>
+
+                        <div className="bg-[#E3ECFD] border border-[#D2E1FC] rounded-2xl p-6">
+                            <h3 className="text-[16.5px] font-bold text-[#0B1B34]">Cần hỗ trợ gấp?</h3>
+                            <p className="text-[13.5px] text-[#526077] leading-relaxed mt-1.5">
+                                Trò chuyện trực tiếp hoặc gọi tổng đài 1900 6868 để được kiểm tra đơn hàng ngay.
+                            </p>
+                            <div className="mt-4">
+                                <Link
+                                    href="/user/chat"
+                                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-[#2563EB] text-[13.5px] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-colors"
+                                >
+                                    Chat ngay
+                                </Link>
+                            </div>
                         </div>
                     </aside>
                 </div>
             )}
-            </div>
         </div>
     );
 }
@@ -592,8 +598,8 @@ export default function UserRefundPage() {
     return (
         <Suspense
             fallback={
-                <div className="max-w-6xl mx-auto py-10">
-                    <div className="h-96 rounded-2xl bg-white border border-[#EAECEF] animate-pulse" />
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 text-center text-[14px] text-[#64748B]">
+                    Đang tải biểu mẫu hoàn tiền...
                 </div>
             }
         >

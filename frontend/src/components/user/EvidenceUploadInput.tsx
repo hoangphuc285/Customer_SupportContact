@@ -39,9 +39,9 @@ const ACCENT_STYLES = {
         link: 'text-rose-700',
     },
     violet: {
-        btn: 'bg-[#F4F3FF] hover:bg-[#EDE9FE] text-[#4C30DC] border-[#DDD6FE]',
-        ring: 'focus:ring-[#5B3DF5]/15 focus:border-[#5B3DF5]',
-        link: 'text-[#5B3DF5]',
+        btn: 'bg-[#EEF4FE] hover:bg-[#E1ECFE] text-[#2563EB] border-[#D2E1FC]',
+        ring: 'focus:ring-[#2563EB]/15 focus:border-[#2563EB]',
+        link: 'text-[#2563EB]',
     },
 };
 
