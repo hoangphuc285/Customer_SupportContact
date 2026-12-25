@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 560" width="1440" height="560" preserveAspectRatio="xMidYMid slice" fill="none">
+  <defs>
+    <linearGradient id="heroBase" x1="0" y1="0" x2="1440" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F2F7FE" />
+      <stop offset="55%" stop-color="#EEF4FE" />
+      <stop offset="100%" stop-color="#E6F0FD" />
+    </linearGradient>
+    <radialGradient id="glowRight" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1060 220) rotate(90) scale(340 420)">
+      <stop offset="0%" stop-color="#CFE1FD" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#EEF4FE" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowLeft" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(180 480) rotate(90) scale(260 360)">
+      <stop offset="0%" stop-color="#DBEAFE" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#F2F7FE" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect width="1440" height="560" fill="url(#heroBase)" />
+  <rect width="1440" height="560" fill="url(#glowRight)" />
+  <rect width="1440" height="560" fill="url(#glowLeft)" />
+
+  <!-- Subtle architectural soft curves -->
+  <circle cx="1290" cy="70" r="210" fill="#DCE9FD" opacity="0.35" />
+  <circle cx="120" cy="510" r="170" fill="#DCE9FD" opacity="0.3" />
+</svg>

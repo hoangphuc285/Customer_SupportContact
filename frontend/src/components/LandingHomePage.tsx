@@ -20,7 +20,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { API_BASE, clearAuthSession, getAuthHeaders, getAuthToken } from '@/utils/api';
-import { getStoredUser } from '@/components/user/types';
+import { getStoredUser, ORDER_STATUS_LABEL, type PortalOrder } from '@/components/user/types';
 import { LotusLogoMark } from '@/components/BrandLogo';
 
 interface DropdownItem {
@@ -59,34 +59,55 @@ const SERVICE_MENU_ITEMS: DropdownItem[] = [
 
 const HELP_CARDS = [
     {
-        badge: 'ĐƠN HÀNG',
+        imageUrl: '/images/home/card-orders.svg',
         title: 'Đơn hàng & Giao nhận',
         desc: 'Theo dõi hành trình giao nhận, mã vận đơn và lịch sử mua hàng của bạn.',
-        cta: 'Tra cứu ngay',
+        cta: 'Tra cứu đơn',
         href: '/user/orders',
     },
     {
-        badge: 'HOÀN TIỀN',
+        imageUrl: '/images/home/card-refund.svg',
         title: 'Đổi trả & Hoàn tiền',
         desc: 'Gửi yêu cầu đổi trả trong 7 ngày và theo dõi tiến độ hoàn tiền minh bạch.',
-        cta: 'Yêu cầu ngay',
+        cta: 'Yêu cầu đổi trả',
         href: '/user/refund',
     },
     {
-        badge: 'BẢO HÀNH',
+        imageUrl: '/images/home/card-warranty.svg',
         title: 'Bảo hành chính hãng',
         desc: 'Kiểm tra hạn bảo hành 12–24 tháng theo số Serial và đặt lịch sửa chữa.',
-        cta: 'Kiểm tra ngay',
+        cta: 'Kiểm tra bảo hành',
         href: '/user/warranty',
     },
     {
-        badge: 'KHIẾU NẠI',
+        imageUrl: '/images/home/card-complaint.svg',
         title: 'Khiếu nại & Phản ánh',
-        desc: 'Ghi nhận sự cố đơn hàng hoặc chất lượng phục vụ để được ưu tiên xử lý sớm.',
+        desc: 'Báo sự cố đơn hàng hoặc chất lượng phục vụ để được ưu tiên xử lý sớm.',
         cta: 'Gửi phản ánh',
         href: '/user/complaint',
     },
 ];
+
+const ORDER_PROGRESS_STEPS = ['Đã đặt', 'Đã đóng gói', 'Đang giao', 'Đã nhận'];
+
+function getHeroOrderStepIndex(status?: string): number {
+    switch ((status || '').toUpperCase()) {
+        case 'PENDING':
+        case 'CONFIRMED':
+            return 0;
+        case 'PACKING':
+            return 1;
+        case 'SHIPPING':
+            return 2;
+        case 'DELIVERED':
+        case 'COMPLETED':
+        case 'RETURNED':
+        case 'REFUNDED':
+            return 3;
+        default:
+            return 2;
+    }
+}
 
 const STATS_ITEMS = [
     { value: '24/7', label: 'Trò chuyện & tiếp nhận yêu cầu' },
@@ -238,6 +259,7 @@ export default function LandingHomePage() {
     const router = useRouter();
     const [user, setUser] = useState<any>(null);
     const [unreadCount, setUnreadCount] = useState(0);
+    const [latestOrder, setLatestOrder] = useState<PortalOrder | null>(null);
     const [servicesOpen, setServicesOpen] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const navRef = useRef<HTMLDivElement>(null);
@@ -263,6 +285,18 @@ export default function LandingHomePage() {
                     .then((data) => {
                         if (Array.isArray(data)) {
                             setUnreadCount(data.filter((n: any) => !n.isRead).length);
+                        }
+                    })
+                    .catch(() => {});
+
+                fetch(`${API_BASE}/api/portal/orders`, { headers: getAuthHeaders() })
+                    .then((res) => (res.ok ? res.json() : []))
+                    .then((data) => {
+                        if (Array.isArray(data) && data.length > 0) {
+                            const activeOrder =
+                                data.find((o: PortalOrder) => o.status === 'SHIPPING' || o.status === 'PACKING') ||
+                                data[0];
+                            setLatestOrder(activeOrder);
                         }
                     })
                     .catch(() => {});
@@ -508,115 +542,190 @@ export default function LandingHomePage() {
             </header>
 
             <main>
-                {/* SECTION 1: HERO (SOFT ICE-BLUE BACKGROUND + FLOATING CHAT PREVIEW) */}
-                <section className="bg-[#F3F7FE]">
-                    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-24">
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+                {/* SECTION 1: HERO (ILLUSTRATED IMAGE URL BACKGROUND + SUPPORT ILLUSTRATION & LIVE ORDER CARD) */}
+                <section
+                    className="bg-[#F3F7FE] bg-cover bg-center"
+                    style={{ backgroundImage: "url('/images/home/hero-bg.svg')" }}
+                >
+                    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
                             {/* Left Copy */}
-                            <div className="lg:col-span-7 space-y-6">
+                            <div className="lg:col-span-6 space-y-5">
                                 <p className="text-[11.5px] font-bold tracking-[0.09em] uppercase text-[#2563EB]">
                                     LOTUSCARE · TRUNG TÂM CHĂM SÓC KHÁCH HÀNG
                                 </p>
 
-                                <h1 className="text-[36px] sm:text-[46px] lg:text-[50px] font-extrabold text-[#0B1B34] tracking-[-0.028em] leading-[1.13]">
-                                    Hỗ trợ khách hàng nhanh chóng trên mọi kênh
+                                <h1 className="text-[36px] sm:text-[44px] lg:text-[46px] font-extrabold text-[#0B1B34] tracking-[-0.028em] leading-[1.15]">
+                                    Đơn hàng có vấn đề?
+                                    <br />
+                                    LotusCare hỗ trợ bạn.
                                 </h1>
 
-                                <p className="text-[15.5px] sm:text-[16.5px] text-[#526077] leading-[1.68] max-w-[530px]">
-                                    Hợp nhất tra cứu đơn hàng, đổi trả hoàn tiền, bảo hành theo số Serial và trò chuyện trực tiếp cùng Trợ lý AI &amp; chuyên viên LotusCare trên một nền tảng duy nhất.
+                                <p className="text-[15.5px] sm:text-[16.5px] text-[#526077] leading-[1.68] max-w-[500px]">
+                                    Tra cứu đơn hàng, đổi trả hoàn tiền, bảo hành chính hãng và trò chuyện trực tiếp cùng Trợ lý AI hoặc chuyên viên — tất cả ở một nơi.
                                 </p>
 
-                                <div className="flex flex-wrap items-center gap-3.5 pt-2">
+                                <div className="flex flex-wrap items-center gap-3 pt-2">
                                     <Link
-                                        href="/user/chat"
-                                        className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14.5px] font-semibold transition-colors shadow-sm"
+                                        href="/user/new"
+                                        className="inline-flex items-center justify-center px-6 py-3 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14.5px] font-semibold transition-colors shadow-sm"
                                     >
-                                        Bắt đầu ngay
+                                        Gửi yêu cầu
                                     </Link>
                                     <Link
                                         href="/user/orders"
-                                        className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-white hover:bg-slate-50 text-[#0B1B34] border border-slate-200/90 text-[14.5px] font-semibold transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                                        className="inline-flex items-center justify-center px-6 py-3 rounded-full bg-white hover:bg-slate-50 text-[#0B1B34] border border-slate-300/90 text-[14.5px] font-semibold transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
                                     >
                                         Tra cứu đơn hàng
                                     </Link>
                                 </div>
                             </div>
 
-                            {/* Right Floating Live Chat Mockup Card */}
-                            <div className="lg:col-span-5">
-                                <Link
-                                    href="/user/chat"
-                                    aria-label="Mở cửa sổ trò chuyện trực tuyến LotusCare"
-                                    className="block bg-white rounded-[20px] p-6 sm:p-7 shadow-[0_24px_60px_-18px_rgba(11,27,52,0.14)] border border-slate-200/60 hover:border-blue-200 transition-colors cursor-pointer"
-                                >
-                                    <div className="flex items-center gap-2 mb-5">
-                                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                                        <span className="text-[14.5px] font-bold text-[#0B1B34]">
-                                            Trò chuyện trực tuyến
-                                        </span>
-                                    </div>
+                            {/* Right Illustrated Support Specialist + Live Order Progress Card */}
+                            <div className="lg:col-span-6">
+                                {(() => {
+                                    const displayCode = latestOrder?.orderCode || 'DH-2103';
+                                    const displayStepIdx = latestOrder
+                                        ? getHeroOrderStepIndex(latestOrder.status)
+                                        : 2;
+                                    const firstItemName = latestOrder?.items?.[0]?.productName;
+                                    const displayStatusLine = latestOrder
+                                        ? `${ORDER_STATUS_LABEL[latestOrder.status] || latestOrder.status}${firstItemName ? ` · ${firstItemName}` : ''}`
+                                        : 'Đang giao, dự kiến đến hôm nay';
 
-                                    <div className="space-y-3.5 text-[13.5px] leading-relaxed">
-                                        <div className="bg-[#F1F5F9] text-[#1E293B] rounded-2xl rounded-tl-md px-4 py-3 max-w-[84%]">
-                                            Chào bạn, mình cần kiểm tra đơn hàng.
-                                        </div>
+                                    return (
+                                        <div className="max-w-[460px] mx-auto">
+                                            {/* Custom Vector Illustration via Image URL */}
+                                            <div
+                                                role="img"
+                                                aria-label="Chuyên viên chăm sóc khách hàng LotusCare hỗ trợ đơn hàng và bảo hành"
+                                                className="h-[185px] sm:h-[210px] w-full bg-contain bg-bottom bg-no-repeat"
+                                                style={{ backgroundImage: "url('/images/home/hero-support.svg')" }}
+                                            />
 
-                                        <div className="ml-auto bg-[#2563EB] text-white rounded-2xl rounded-tr-md px-4 py-3 max-w-[84%]">
-                                            Chào bạn! LotusCare hỗ trợ ngay. Bạn cho mình xin mã đơn hàng nhé?
-                                        </div>
+                                            {/* Floating Latest Order Card */}
+                                            <div className="-mt-3 relative z-10 bg-white rounded-[20px] p-5 sm:p-6 shadow-[0_20px_50px_-16px_rgba(11,27,52,0.14)] border border-slate-200/80">
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <div className="min-w-0">
+                                                        <p className="text-[12px] font-medium text-[#64748B]">
+                                                            Đơn hàng gần nhất
+                                                        </p>
+                                                        <Link
+                                                            href={`/user/orders?q=${encodeURIComponent(displayCode)}`}
+                                                            className="inline-block text-[20px] sm:text-[22px] font-extrabold text-[#0B1B34] hover:text-[#2563EB] tracking-tight mt-0.5 transition-colors"
+                                                        >
+                                                            #{displayCode}
+                                                        </Link>
+                                                        <p className="text-[13px] text-[#526077] mt-0.5 truncate">
+                                                            {displayStatusLine}
+                                                        </p>
+                                                    </div>
+                                                    <Link
+                                                        href={`/user/orders?q=${encodeURIComponent(displayCode)}`}
+                                                        className="text-[12.5px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap shrink-0 mt-1"
+                                                    >
+                                                        Chi tiết →
+                                                    </Link>
+                                                </div>
 
-                                        <div className="bg-[#F1F5F9] text-[#1E293B] rounded-2xl rounded-tl-md px-4 py-3 max-w-[80%]">
-                                            Mã đơn của mình là #DH-2103.
-                                        </div>
+                                                {/* 4-Step Progress Bar */}
+                                                <div className="grid grid-cols-4 gap-2 mt-4">
+                                                    {ORDER_PROGRESS_STEPS.map((label, idx) => {
+                                                        const isDone = idx < displayStepIdx;
+                                                        const isCurrent = idx === displayStepIdx;
+                                                        return (
+                                                            <div key={label} className="space-y-1.5">
+                                                                <div
+                                                                    className={`h-1.5 rounded-full ${
+                                                                        isCurrent
+                                                                            ? 'bg-[#2563EB]'
+                                                                            : isDone
+                                                                            ? 'bg-[#0B1C34]'
+                                                                            : 'bg-slate-200'
+                                                                    }`}
+                                                                />
+                                                                <p
+                                                                    className={`text-[11px] truncate ${
+                                                                        isCurrent
+                                                                            ? 'font-bold text-[#0B1B34]'
+                                                                            : isDone
+                                                                            ? 'font-medium text-[#475569]'
+                                                                            : 'font-medium text-[#94A3B8]'
+                                                                    }`}
+                                                                >
+                                                                    {label}
+                                                                </p>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
 
-                                        <div className="ml-auto bg-[#2563EB] text-white rounded-2xl rounded-tr-md px-4 py-3 max-w-[86%]">
-                                            Đơn hàng #DH-2103 đang được giao, dự kiến đến hôm nay.
+                                                {/* 2 Quick Action Pills */}
+                                                <div className="grid grid-cols-2 gap-2.5 mt-4">
+                                                    <Link
+                                                        href={`/user/complaint?relatedCode=${encodeURIComponent(displayCode)}`}
+                                                        className="py-2.5 px-3 rounded-xl bg-[#EEF4FE] hover:bg-[#E1ECFE] text-[#2563EB] text-[12.5px] font-semibold text-center transition-colors"
+                                                    >
+                                                        Báo sự cố đơn này
+                                                    </Link>
+                                                    <Link
+                                                        href="/user/chat"
+                                                        className="py-2.5 px-3 rounded-xl bg-[#F4F7FB] hover:bg-slate-200/75 text-[#0B1B34] text-[12.5px] font-semibold text-center transition-colors"
+                                                    >
+                                                        Hỏi trợ lý AI
+                                                    </Link>
+                                                </div>
+                                            </div>
                                         </div>
-                                    </div>
-                                </Link>
+                                    );
+                                })()}
                             </div>
                         </div>
                     </div>
                 </section>
 
-                {/* SECTION 2: "CHÚNG TÔI CÓ THỂ GIÚP GÌ CHO BẠN?" (4 CARDS) */}
-                <section id="dich-vu" className="bg-white py-20 lg:py-24">
+                {/* SECTION 2: "BẠN CẦN HỖ TRỢ VIỆC GÌ?" (4 ILLUSTRATED CARDS) */}
+                <section id="dich-vu" className="bg-white py-16 sm:py-20">
                     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-                        <div className="text-center max-w-2xl mx-auto">
-                            <h2 className="text-[28px] sm:text-[34px] font-extrabold text-[#0B1B34] tracking-[-0.02em]">
-                                Chúng tôi có thể giúp gì cho bạn?
+                        <div className="max-w-2xl">
+                            <h2 className="text-[26px] sm:text-[32px] font-extrabold text-[#0B1B34] tracking-[-0.02em]">
+                                Bạn cần hỗ trợ việc gì?
                             </h2>
-                            <p className="text-[15px] text-[#64748B] mt-2.5">
+                            <p className="text-[14.5px] text-[#64748B] mt-1.5">
                                 Chọn dịch vụ hậu mãi phù hợp nhất với nhu cầu của bạn
                             </p>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 mt-12">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 mt-8">
                             {HELP_CARDS.map((card) => (
                                 <Link
                                     key={card.href}
                                     href={card.href}
-                                    className="group bg-[#F6F9FD] hover:bg-[#EEF4FE] border border-slate-200/70 hover:border-blue-200 rounded-2xl p-7 flex flex-col justify-between transition-colors duration-200 cursor-pointer"
+                                    className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 shadow-[0_8px_24px_-14px_rgba(11,27,52,0.12)] hover:shadow-[0_14px_32px_-14px_rgba(37,99,235,0.18)] overflow-hidden flex flex-col transition-all duration-200 cursor-pointer"
                                 >
-                                    <div>
-                                        <span className="inline-block px-3 py-1 rounded-md bg-[#E4EEFF] text-[#2563EB] text-[11px] font-bold tracking-[0.06em] uppercase">
-                                            {card.badge}
-                                        </span>
-                                        <h3 className="text-[16.5px] font-bold text-[#0B1B34] mt-4 group-hover:text-[#2563EB] transition-colors">
-                                            {card.title}
-                                        </h3>
-                                        <p className="text-[13.5px] text-[#64748B] leading-relaxed mt-2">
-                                            {card.desc}
-                                        </p>
-                                    </div>
+                                    {/* Top Illustration Banner via background-image: url(...) */}
+                                    <div
+                                        role="img"
+                                        aria-label={card.title}
+                                        className="h-[148px] w-full bg-cover bg-center shrink-0 transition-transform duration-300 group-hover:scale-[1.03]"
+                                        style={{ backgroundImage: `url('${card.imageUrl}')` }}
+                                    />
 
-                                    <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#2563EB] mt-6">
-                                        <span>{card.cta}</span>
-                                        <ArrowRight
-                                            size={14}
-                                            className="transition-transform duration-200 group-hover:translate-x-0.5"
-                                        />
-                                    </span>
+                                    {/* Bottom Copy & Action Pill */}
+                                    <div className="p-5 flex-1 flex flex-col justify-between gap-5">
+                                        <div>
+                                            <h3 className="text-[16px] font-bold text-[#0B1B34] group-hover:text-[#2563EB] transition-colors">
+                                                {card.title}
+                                            </h3>
+                                            <p className="text-[13px] text-[#526077] leading-relaxed mt-1.5">
+                                                {card.desc}
+                                            </p>
+                                        </div>
+
+                                        <span className="w-full inline-flex items-center justify-center py-2.5 px-4 rounded-full bg-[#0B1C34] group-hover:bg-[#2563EB] text-white text-[13px] font-semibold transition-colors">
+                                            {card.cta}
+                                        </span>
+                                    </div>
                                 </Link>
                             ))}
                         </div>

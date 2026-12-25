@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" width="360" height="200" fill="none">
+  <!-- Soft pastel periwinkle-blue background -->
+  <rect width="360" height="200" fill="#EAF0FD" />
+
+  <!-- Subtle halo circle -->
+  <circle cx="180" cy="100" r="68" fill="#DBE7FC" />
+
+  <!-- Main rounded speech bubble (Royal Blue) -->
+  <g transform="translate(120, 48)">
+    <rect x="0" y="0" width="112" height="82" rx="20" fill="#2563EB" />
+    <path d="M26 78L16 102L48 82Z" fill="#2563EB" />
+
+    <!-- Bold white exclamation mark -->
+    <rect x="51" y="18" width="10" height="29" rx="5" fill="#FFFFFF" />
+    <circle cx="56" cy="60" r="5.5" fill="#FFFFFF" />
+
+    <!-- Deep Navy circular plus badge overlapping bottom-right -->
+    <circle cx="106" cy="74" r="24" fill="#EAF0FD" />
+    <circle cx="106" cy="74" r="20" fill="#0B1C34" />
+    <path d="M106 65V83M97 74H115" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" />
+  </g>
+</svg>

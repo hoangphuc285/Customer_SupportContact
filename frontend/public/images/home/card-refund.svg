@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" width="360" height="200" fill="none">
+  <!-- Soft pastel lavender-blue background -->
+  <rect width="360" height="200" fill="#EEF2FF" />
+
+  <!-- Subtle halo circle -->
+  <circle cx="180" cy="100" r="70" fill="#E1E8FF" />
+
+  <!-- Top curved return arrow -->
+  <path d="M124 88C130 57 158 38 190 42C210 45 227 57 235 74" stroke="#2563EB" stroke-width="7.5" stroke-linecap="round" />
+  <path d="M222 72L236 78L241 63" stroke="#2563EB" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Bottom curved return arrow -->
+  <path d="M236 112C230 143 202 162 170 158C150 155 133 143 125 126" stroke="#0B1C34" stroke-width="7.5" stroke-linecap="round" />
+  <path d="M138 128L124 122L119 137" stroke="#0B1C34" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Isometric cardboard parcel box (Centered) -->
+  <g transform="translate(142, 60)">
+    <!-- Top face -->
+    <polygon points="38,0 76,18 38,36 0,18" fill="#F5CE99" />
+    <!-- Left face -->
+    <polygon points="0,18 38,36 38,80 0,62" fill="#E3AA68" />
+    <!-- Right face -->
+    <polygon points="76,18 38,36 38,80 76,62" fill="#CB8E4A" />
+    <!-- Packing tape strip -->
+    <polygon points="26,6 52,18 42,23 16,11" fill="#2563EB" />
+    <polygon points="16,11 26,16 26,32 16,27" fill="#1D4ED8" />
+  </g>
+</svg>
