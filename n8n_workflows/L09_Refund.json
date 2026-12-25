@@ -328,7 +328,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE refunds SET status = CASE WHEN status = 'CANCELLED' THEN 'CANCELLED' ELSE 'REJECTED' END, updated_at = UTC_TIMESTAMP() WHERE refund_code = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}';\nUPDATE tickets SET status = 'CLOSED', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) SELECT {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, 'STAFF', 'WEB', 'Yêu cầu hoàn tiền mã {{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã bị Từ chối sau khi thẩm định.', 'Yêu cầu hoàn tiền mã {{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã bị Từ chối sau khi thẩm định.', 'vi', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP() FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM refunds WHERE refund_code = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}' AND status = 'CANCELLED');",
+        "query": "UPDATE refunds SET status = CASE WHEN status = 'CANCELLED' THEN 'CANCELLED' ELSE 'REJECTED' END, updated_at = UTC_TIMESTAMP() WHERE refund_code = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}';\nUPDATE tickets SET status = 'CLOSED', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};",
         "options": {}
       },
       "id": "c79c6086-d416-4761-9ae0-b45a071a4331",
@@ -402,7 +402,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO refunds (amount, approval_level, approved_at, evidence_url, fraud_flag, paid_at, payment_ref, reason, refund_code, status, approved_by_id, staff_id, order_id, ticket_id, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.final_refund_amount }}, '{{ $('Code - Xác định cấp phê duyệt').first()?.json.approval_level }}', NULL, '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.evidence_url || \"\").replace(/'/g, \"\\\\'\") }}', {{ $('Code - Xác định cấp phê duyệt').first()?.json.fraud_flag ? 1 : 0 }}, NULL, NULL, '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.reason || \"Yêu cầu hoàn tiền\").replace(/'/g, \"\\\\'\") }}', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}', 'PENDING_APPROVAL', NULL, COALESCE((SELECT id FROM staff WHERE role = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.approval_level }}' AND active = 1 AND on_duty = 1 ORDER BY current_load ASC, id ASC LIMIT 1), (SELECT id FROM staff WHERE department_id = (SELECT id FROM departments WHERE code = 'ACCOUNTING' LIMIT 1) AND active = 1 AND on_duty = 1 ORDER BY current_load ASC, id ASC LIMIT 1), {{ $('Code - Xác định cấp phê duyệt').first()?.json.approved_by_id || 'NULL' }}), {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }}, {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, UTC_TIMESTAMP(), UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status = 'PENDING_APPROVAL', approval_level = VALUES(approval_level), amount = VALUES(amount), evidence_url = VALUES(evidence_url), staff_id = COALESCE(staff_id, VALUES(staff_id)), updated_at = UTC_TIMESTAMP();\nUPDATE tickets SET status = 'PENDING_APPROVAL', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, 'AI', 'WEB', 'Yêu cầu hoàn tiền #{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã được chuyển đến Hàng chờ phê duyệt ({{ $('Code - Xác định cấp phê duyệt').first()?.json.approver_role || \"CSKH\" }}).', 'Yêu cầu hoàn tiền #{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã được chuyển đến Hàng chờ phê duyệt ({{ $('Code - Xác định cấp phê duyệt').first()?.json.approver_role || \"CSKH\" }}).', 'vi', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());",
+        "query": "INSERT INTO refunds (amount, approval_level, approved_at, evidence_url, fraud_flag, paid_at, payment_ref, reason, refund_code, status, approved_by_id, staff_id, order_id, ticket_id, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.final_refund_amount }}, '{{ $('Code - Xác định cấp phê duyệt').first()?.json.approval_level }}', NULL, '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.evidence_url || \"\").replace(/'/g, \"\\\\'\") }}', {{ $('Code - Xác định cấp phê duyệt').first()?.json.fraud_flag ? 1 : 0 }}, NULL, NULL, '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.reason || \"Yêu cầu hoàn tiền\").replace(/'/g, \"\\\\'\") }}', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}', 'PENDING_APPROVAL', NULL, COALESCE((SELECT id FROM staff WHERE role = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.approval_level }}' AND active = 1 AND on_duty = 1 ORDER BY current_load ASC, id ASC LIMIT 1), (SELECT id FROM staff WHERE department_id = (SELECT id FROM departments WHERE code = 'ACCOUNTING' LIMIT 1) AND active = 1 AND on_duty = 1 ORDER BY current_load ASC, id ASC LIMIT 1), {{ $('Code - Xác định cấp phê duyệt').first()?.json.approved_by_id || 'NULL' }}), {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }}, {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, UTC_TIMESTAMP(), UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status = 'PENDING_APPROVAL', approval_level = VALUES(approval_level), amount = VALUES(amount), evidence_url = VALUES(evidence_url), staff_id = COALESCE(staff_id, VALUES(staff_id)), updated_at = UTC_TIMESTAMP();\nUPDATE tickets SET status = 'PENDING_APPROVAL', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};",
         "options": {}
       },
       "id": "0c3c09ac-636f-4e6d-8c2d-fd4cde6bb927",
@@ -423,7 +423,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }}, 'AI', 'WEB', 'Yêu cầu hoàn tiền lỗi sản phẩm cần hình ảnh hoặc video bằng chứng. Quý khách vui lòng tải lên hình ảnh sản phẩm để tiếp tục thẩm định.', 'Yêu cầu hoàn tiền lỗi sản phẩm cần hình ảnh hoặc video bằng chứng. Quý khách vui lòng tải lên hình ảnh sản phẩm để tiếp tục thẩm định.', 'vi', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());",
+        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }};",
         "options": {}
       },
       "id": "9622f51b-f524-4535-8a1b-e1a72b6c14ad",
@@ -444,7 +444,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }}, 'AI', 'WEB', 'Để tiến hành hoàn tiền, Quý khách vui lòng cung cấp Mã đơn hàng (ví dụ: DH-1001).', 'Để tiến hành hoàn tiền, Quý khách vui lòng cung cấp Mã đơn hàng (ví dụ: DH-1001).', 'vi', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());",
+        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }};",
         "options": {}
       },
       "id": "832b58e9-492c-4755-8be7-76d26437bdfa",
@@ -2034,6 +2034,344 @@
           "name": "MySQL account"
         }
       }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ Number($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0) }}",
+            "content": "Để tiến hành hoàn tiền, Quý khách vui lòng cung cấp Mã đơn hàng (ví dụ: DH-1001).",
+            "sender_type": "AI",
+            "needs_translation": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "l09-l15-ask-order",
+      "name": "Execute Workflow - Gọi L15 (Yêu cầu mã đơn)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3120,
+        -1556
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ Number($('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0) }}",
+            "content": "Yêu cầu hoàn tiền lỗi sản phẩm cần hình ảnh hoặc video bằng chứng. Quý khách vui lòng gửi trực tiếp hình ảnh sản phẩm tại đây để tiếp tục thẩm định.",
+            "sender_type": "AI",
+            "needs_translation": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "l09-l15-ask-evidence",
+      "name": "Execute Workflow - Gọi L15 (Yêu cầu ảnh bằng chứng)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4544,
+        -1652
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ Number($('Code - Xác định cấp phê duyệt').first()?.json?.ticket_id || 0) }}",
+            "content": "={{ 'Yêu cầu hoàn tiền #' + ($('Code - Xác định cấp phê duyệt').first()?.json?.refund_code || '') + ' đã được tiếp nhận và chuyển đến Hàng chờ phê duyệt (' + ($('Code - Xác định cấp phê duyệt').first()?.json?.approver_role || 'CSKH') + '). Chúng tôi sẽ thông báo ngay khi có kết quả.' }}",
+            "sender_type": "AI",
+            "needs_translation": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "l09-l15-pending-approval",
+      "name": "Execute Workflow - Gọi L15 (Báo chờ duyệt hoàn tiền)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        6688,
+        -1376
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "l09-cond-need-reject-msg",
+              "leftValue": "={{ !['CANCELLED', 'REJECTED'].includes(String($('Wait - Chờ nhân viên duyệt hoàn tiền').first()?.json?.body?.status || $('Wait - Chờ nhân viên duyệt hoàn tiền').first()?.json?.status || '').toUpperCase()) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "l09-if-need-reject-l15",
+      "name": "IF - Cần L09 báo từ chối?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7184,
+        -928
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ Number($('Code - Xác định cấp phê duyệt').first()?.json?.ticket_id || 0) }}",
+            "content": "={{ 'Yêu cầu hoàn tiền mã ' + ($('Code - Xác định cấp phê duyệt').first()?.json?.refund_code || '') + ' đã bị Từ chối sau khi thẩm định.' }}",
+            "sender_type": "STAFF",
+            "needs_translation": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "l09-l15-rejected",
+      "name": "Execute Workflow - Gọi L15 (Báo từ chối hoàn tiền)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        7408,
+        -928
+      ]
     }
   ],
   "connections": {
@@ -2094,6 +2432,11 @@
             "node": "MySQL - Lấy người duyệt hoàn tiền",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Execute Workflow - Gọi L15 (Báo chờ duyệt hoàn tiền)",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -2105,6 +2448,11 @@
             "node": "HTTP Request - Đăng ký Wait ảnh bằng chứng",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Execute Workflow - Gọi L15 (Yêu cầu ảnh bằng chứng)",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -2114,6 +2462,11 @@
         [
           {
             "node": "HTTP Request - Đăng ký Wait mã đơn",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Execute Workflow - Gọi L15 (Yêu cầu mã đơn)",
             "type": "main",
             "index": 0
           }
@@ -2592,6 +2945,28 @@
           },
           {
             "node": "MySQL - Ghi nhận quá hạn đổi trả",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL - Cập nhật REJECTED": {
+      "main": [
+        [
+          {
+            "node": "IF - Cần L09 báo từ chối?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Cần L09 báo từ chối?": {
+      "main": [
+        [
+          {
+            "node": "Execute Workflow - Gọi L15 (Báo từ chối hoàn tiền)",
             "type": "main",
             "index": 0
           }

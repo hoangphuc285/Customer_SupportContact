@@ -381,7 +381,7 @@
             {
               "id": "6ff8beba-f571-478e-be89-92ce3ef8fa58",
               "name": "message",
-              "value": "={{ $json.message?.text || $json.message?.caption || '' }}",
+              "value": "={{ $json.message?.text || $json.message?.caption || (($json.message?.photo?.length || $json.message?.document) ? '[Khách hàng gửi tệp đính kèm]' : '') }}",
               "type": "string"
             },
             {
@@ -400,6 +400,18 @@
               "id": "l01-tg-msgid",
               "name": "external_message_id",
               "value": "={{ ($json.message?.message_id || '').toString() }}",
+              "type": "string"
+            },
+            {
+              "id": "l01-tg-att-name",
+              "name": "attachment_name",
+              "value": "={{ $json.message?.document?.file_name || ($json.message?.photo?.length ? ('telegram_photo_' + ($json.message?.message_id || Date.now()) + '.jpg') : null) }}",
+              "type": "string"
+            },
+            {
+              "id": "l01-tg-att-mime",
+              "name": "attachment_mime",
+              "value": "={{ $json.message?.document?.mime_type || ($json.message?.photo?.length ? 'image/jpeg' : null) }}",
               "type": "string"
             }
           ]
@@ -427,11 +439,11 @@
           "conditions": [
             {
               "id": "f61e4406-c76a-45b8-ad2c-2a6778b1beba",
-              "leftValue": "={{ $json.message }}",
-              "rightValue": "",
+              "leftValue": "={{ Boolean(($json.message && String($json.message).trim().length > 0) || $json.has_attachment === true) }}",
+              "rightValue": true,
               "operator": {
-                "type": "string",
-                "operation": "notEmpty",
+                "type": "boolean",
+                "operation": "true",
                 "singleValue": true
               }
             },
@@ -460,7 +472,7 @@
     },
     {
       "parameters": {
-        "name": "={{ $json.attachment_name || 'attachment_' + $now.toFormat('yyyyMMdd_HHmmss') }}",
+        "name": "={{ $('Set Header').first().json.attachment_name || $json.attachment_name || 'attachment_' + $now.toFormat('yyyyMMdd_HHmmss') }}",
         "driveId": {
           "__rl": true,
           "mode": "list",
@@ -490,7 +502,8 @@
           "id": "i31uuQiCSKOxbdZu",
           "name": "Google Drive account"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -510,7 +523,8 @@
         0
       ],
       "id": "1db512b8-088d-4c7d-bfd4-8f8670750b58",
-      "name": "Tải File đính kèm"
+      "name": "Tải File đính kèm",
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -728,7 +742,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  channel: ($('Set Header').first().json.channel || 'WEB').toString().toUpperCase(),\n  senderId: $('Set Header').first().json.sender_id ? $('Set Header').first().json.sender_id.toString() : null,\n  name: $('Set Header').first().json.sender_name ?? null,\n  email: $('Set Header').first().json.email ?? null,\n  phone: $('Set Header').first().json.phone ?? null,\n  message: $('Set Header').first().json.text ?? $('Set Header').first().json.message ?? '',\n  externalMessageId: $('Set Header').first().json.external_message_id || null,\n  attachments: $('Set Header').first().json.has_attachment && $('Set Header').first().json.attachment_url\n    ? [{ url: $('Set Header').first().json.attachment_url, fileName: 'attachment', mimeType: 'application/octet-stream' }]\n    : [],\n  ticket_id: $('Set Header').first().json.ticket_id ?? null,\n  ticket_code: $('Set Header').first().json.ticket_code ?? null\n}) }}",
+        "jsonBody": "={{ (() => { const sh = $('Set Header').first().json; let resolvedUrl = sh.attachment_url || null; try {   if ($('Upload file').isExecuted) {     const up = $('Upload file').first()?.json || {};     if (up.webViewLink) resolvedUrl = up.webViewLink;     else if (up.id) resolvedUrl = 'https://drive.google.com/file/d/' + up.id + '/view';   } } catch (e) {} const validUrl = resolvedUrl && String(resolvedUrl).startsWith('http') ? resolvedUrl : null; return JSON.stringify({   channel: (sh.channel || 'WEB').toString().toUpperCase(),   senderId: sh.sender_id ? sh.sender_id.toString() : null,   name: sh.sender_name ?? null,   email: sh.email ?? null,   phone: sh.phone ?? null,   message: sh.text ?? sh.message ?? '',   externalMessageId: sh.external_message_id || null,   attachments: sh.has_attachment && validUrl     ? [{ url: validUrl, fileName: sh.attachment_name || 'attachment', mimeType: sh.attachment_mime || 'application/octet-stream' }]     : [],   ticket_id: sh.ticket_id ?? null,   ticket_code: sh.ticket_code ?? null });})() }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -758,8 +772,18 @@
           "conditions": [
             {
               "id": "1ddb9ec4-ebb2-4218-92cd-c6c5a86e14b7",
-              "leftValue": "={{ $json.duplicate }}",
-              "rightValue": "",
+              "leftValue": "={{ $json.duplicate === true }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "l01-cond-not-wait-resumed",
+              "leftValue": "={{ $json.waitResumed === true }}",
+              "rightValue": false,
               "operator": {
                 "type": "boolean",
                 "operation": "false",
@@ -920,7 +944,7 @@
             "channel": "={{ $('Set Header').first().json.channel }}",
             "message": "={{ $('Set Header').first().json.message }}",
             "is_new_ticket": "={{ $json.newTicket }}",
-            "attachment_url": "={{ $('kiểm tra File đính kèm').item.json.attachment_url }}"
+            "attachment_url": "={{ (() => { const sh = $('Set Header').first().json; let resolvedUrl = sh.attachment_url || null; try {   if ($('Upload file').isExecuted) {     const up = $('Upload file').first()?.json || {};     if (up.webViewLink) resolvedUrl = up.webViewLink;     else if (up.id) resolvedUrl = 'https://drive.google.com/file/d/' + up.id + '/view';   } } catch (e) {} return resolvedUrl && String(resolvedUrl).startsWith('http') ? resolvedUrl : null;})() }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -1044,7 +1068,7 @@
           "name": "Telegram account"
         }
       },
-      "disabled": true
+      "disabled": false
     },
     {
       "parameters": {
@@ -1155,6 +1179,131 @@
       "position": [
         -848,
         -192
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "l01-cond-tg-file",
+              "leftValue": "={{ ($json.channel || '').toUpperCase() === 'TELEGRAM' && Boolean($json.attachment_url) && !String($json.attachment_url).startsWith('http') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "l01-if-tg-file-node",
+      "name": "IF - Tệp từ Telegram?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        544,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "get",
+        "fileId": "={{ $json.attachment_url }}",
+        "download": true
+      },
+      "id": "l01-tg-get-file-node",
+      "name": "Telegram - Tải File đính kèm",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        704,
+        -176
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "0LI2dFdVJM6rrl0k",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "l01-cond-new-ticket-ack",
+              "leftValue": "={{ $('HTTP Request1').first().json.newTicket === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "l01-if-new-ticket-ack",
+      "name": "IF - Gửi xác nhận Ticket mới?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1776,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "l01-cond-wait-resumed-log",
+              "leftValue": "={{ $json.waitResumed === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "l01-if-wait-resumed",
+      "name": "IF - Đã đánh thức Wait?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        416
       ]
     }
   ],
@@ -1309,7 +1458,7 @@
       "main": [
         [
           {
-            "node": "Tải File đính kèm",
+            "node": "IF - Tệp từ Telegram?",
             "type": "main",
             "index": 0
           }
@@ -1345,7 +1494,7 @@
         ],
         [
           {
-            "node": "Cập nhật Ticket & Ghi nhận bổ sung",
+            "node": "IF - Đã đánh thức Wait?",
             "type": "main",
             "index": 0
           }
@@ -1389,7 +1538,7 @@
       "main": [
         [
           {
-            "node": "Switch1",
+            "node": "IF - Gửi xác nhận Ticket mới?",
             "type": "main",
             "index": 0
           }
@@ -1423,6 +1572,65 @@
             "index": 0
           }
         ]
+      ]
+    },
+    "IF - Tệp từ Telegram?": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Tải File đính kèm",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tải File đính kèm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram - Tải File đính kèm": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Gửi xác nhận Ticket mới?": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Insert Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Đã đánh thức Wait?": {
+      "main": [
+        [
+          {
+            "node": "Insert Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   },

@@ -1127,26 +1127,79 @@
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "INSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ($1, 'AI', 'WEB', 'Yêu cầu của Quý khách đã được tiếp nhận và chuyển đến chuyên viên hỗ trợ. Đội ngũ CSKH sẽ phản hồi trong thời gian sớm nhất.', 'Yêu cầu của Quý khách đã được tiếp nhận và chuyển đến chuyên viên hỗ trợ. Đội ngũ CSKH sẽ phản hồi trong thời gian sớm nhất.', 'vi', 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));",
+        "workflowId": {
+          "__rl": true,
+          "value": "32krQtebw3IPuaJI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/32krQtebw3IPuaJI",
+          "cachedResultName": "L15_Outbound_Dispatcher – Cổng gửi tin ra ngoài"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ Number($('Code - Chuẩn bị chuyển người').first()?.json?.ticket_id || $('MySQL - Lấy ticket & khách').first()?.json?.id || 0) }}",
+            "content": "Yêu cầu của Quý khách đã được tiếp nhận và chuyển đến chuyên viên hỗ trợ. Đội ngũ CSKH sẽ phản hồi trong thời gian sớm nhất.",
+            "sender_type": "AI",
+            "needs_translation": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sender_type",
+              "displayName": "sender_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "needs_translation",
+              "displayName": "needs_translation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
         "options": {
-          "queryReplacement": "={{ [ Number($('Code - Chuẩn bị chuyển người').first()?.json?.ticket_id || $('MySQL - Lấy ticket & khách').first()?.json?.id || 0) ] }}"
+          "waitForSubWorkflow": false
         }
       },
       "id": "2116847c-c562-48fb-a40a-1a8c9ea1f3f8",
-      "name": "MySQL - Thông báo khách chờ hỗ trợ",
-      "type": "n8n-nodes-base.mySql",
-      "typeVersion": 2.5,
+      "name": "Execute Workflow - Gọi L15 (Thông báo chờ hỗ trợ)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
       "position": [
         -8064,
         2352
-      ],
-      "credentials": {
-        "mySql": {
-          "id": "sRWvZ8HDAQebbIOB",
-          "name": "MySQL account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -1661,14 +1714,14 @@
       "main": [
         [
           {
-            "node": "MySQL - Thông báo khách chờ hỗ trợ",
+            "node": "Execute Workflow - Gọi L15 (Thông báo chờ hỗ trợ)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "MySQL - Thông báo khách chờ hỗ trợ": {
+    "Execute Workflow - Gọi L15 (Thông báo chờ hỗ trợ)": {
       "main": [
         [
           {

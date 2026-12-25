@@ -94,6 +94,7 @@ public class OutboundDispatcherService {
     private Map<String, Object> toOutboundMap(Message m) {
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", m.getId());
+        item.put("messageId", m.getId());
 
         Ticket t = m.getTicket();
         item.put("ticketId", t != null ? t.getId() : null);
