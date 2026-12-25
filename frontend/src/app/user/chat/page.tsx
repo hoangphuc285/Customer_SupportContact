@@ -1,7 +1,6 @@
 'use client';
 import { API_BASE, getAuthHeaders } from '@/utils/api';
 
-import GeminiLiveVoice from "@/components/GeminiLiveVoice";
 import SupportMascot from "@/components/SupportMascot";
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -705,11 +704,6 @@ export default function UserPortalChatPage() {
                             </div>
                         )}
                         <div ref={messagesEndRef} />
-                    </div>
-
-                    {/* GEMINI LIVE VOICE */}
-                    <div className="px-4 py-2 bg-slate-100/60 border-t border-[#EAECEF]">
-                        <GeminiLiveVoice conversationId={conversationId} customerId={userAccount?.customerId} />
                     </div>
 
                     {/* KHUNG NHẬP TIN NHẮN */}

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { API_BASE } from '@/utils/api';
+import { API_BASE, saveAuthTokens } from '@/utils/api';
 import {
     ShieldCheck,
     Mail,
@@ -88,10 +88,7 @@ export default function StaffLoginPage() {
                 throw new Error(`Tài khoản "${email}" là tài khoản Khách hàng (${rawRole}), không có quyền vào Cổng CSKH.`);
             }
             const token = data.accessToken || data.token;
-            if (token) {
-                localStorage.setItem('jwt_token', token);
-                localStorage.setItem('agent_token', token);
-            }
+            saveAuthTokens(token, data.refreshToken);
             const storageUser = {
                 ...accountData,
                 id: accountData.staffId ?? accountData.accountId ?? accountData.id ?? data.id,

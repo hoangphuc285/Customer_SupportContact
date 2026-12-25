@@ -1,5 +1,6 @@
 import React from 'react';
 import { Inter } from 'next/font/google';
+import AuthFetchProvider from '@/components/AuthFetchProvider';
 import './globals.css';
 
 const inter = Inter({
@@ -21,6 +22,7 @@ export default function RootLayout({
     return (
         <html lang="vi" className={inter.variable}>
             <body className={`${inter.className} antialiased font-sans`}>
+                <AuthFetchProvider />
                 {children}
             </body>
         </html>

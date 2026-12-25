@@ -25,7 +25,7 @@ git clone <repo-url>
 cd CD2
 cp .env.example .env
 ```
-Mở `.env` và điền `GEMINI_API_KEY` (nếu dùng AI Voice / tích hợp Gemini từ Backend). **Không commit file `.env` lên Git.**
+Mở `.env` và điền `GEMINI_API_KEY` (nếu dùng tích hợp Gemini từ Backend). **Không commit file `.env` lên Git.**
 
 ### Bước 2: Khởi chạy toàn bộ hệ thống bằng Docker Compose
 ```bash
@@ -149,7 +149,7 @@ Sau đó các thành viên chỉ cần `git pull` rồi chạy lại Cách 1 ho�
 - `/user/warranty` — Đăng ký bảo hành (chọn trực tiếp từ thiết bị / số Serial của bạn)
 - `/user/complaint` — Gửi khiếu nại (chọn từ đơn hàng hoặc vé hỗ trợ)
 - `/user/new` — Gửi phiếu yêu cầu hỗ trợ tổng hợp
-- `/user/chat` — Live Chat & AI Voice 24/7
+- `/user/chat` — Live Chat AI 24/7
 - `/user/tickets` — Theo dõi tiến trình vé hỗ trợ
 - `/user/notifications` — Thông báo chủ động & bật/tắt nhận tin
 - `/user/faq` — Thư viện chính sách & hỏi đáp

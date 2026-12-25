@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
+import { clearAuthSession } from '@/utils/api';
 
 export default function StaffHeader() {
     const router = useRouter();
@@ -34,9 +35,7 @@ export default function StaffHeader() {
 
     const handleLogout = () => {
         if (confirm('Bạn có chắc muốn đăng xuất khỏi Cổng CSKH Nội bộ?')) {
-            localStorage.removeItem('user_account');
-            localStorage.removeItem('user_info');
-            sessionStorage.removeItem('support_chat_id');
+            clearAuthSession();
             router.push('/staff/login');
         }
     };

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
+import { clearAuthSession } from '@/utils/api';
 import { 
     MessageSquare, 
     Search, 
@@ -43,9 +44,7 @@ export default function SupportHeader() {
 
     const handleLogout = () => {
         if (confirm('Bạn có chắc chắn muốn đăng xuất?')) {
-            localStorage.removeItem('user_account');
-            localStorage.removeItem('user_info');
-            sessionStorage.removeItem('support_chat_id');
+            clearAuthSession();
             localStorage.removeItem('customer_ticket_history');
             setUser(null);
             router.push('/support/login');

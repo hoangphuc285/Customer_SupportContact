@@ -22,7 +22,7 @@ import {
     Globe,
     ShieldCheck,
 } from 'lucide-react';
-import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
+import { API_BASE, clearAuthSession, getAuthHeaders, getAuthToken } from '@/utils/api';
 import { WorkspaceShell, WorkspaceNavGroup, WorkspaceSwitchLink } from '@/components/workspace/WorkspaceShell';
 
 const DEPT_LABELS: Record<string, string> = {
@@ -167,12 +167,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
 
     const handleLogout = () => {
         if (confirm('Bạn có chắc chắn muốn đăng xuất khỏi Cổng CSKH?')) {
-            localStorage.removeItem('user_account');
-            localStorage.removeItem('user_info');
-            localStorage.removeItem('agent_token');
-            localStorage.removeItem('jwt_token');
-            localStorage.removeItem('user_role');
-            sessionStorage.removeItem('support_chat_id');
+            clearAuthSession();
             router.push('/staff/login');
         }
     };

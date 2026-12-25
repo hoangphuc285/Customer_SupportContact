@@ -791,7 +791,7 @@ export default function LandingHomePage() {
                                     </div>
                                     <div>
                                         <div className="font-semibold text-slate-900">
-                                            Live Chat &amp; AI Voice 24/7
+                                            Live Chat AI 24/7
                                         </div>
                                         <div className="text-[12.5px] text-slate-500">
                                             Tra cứu đơn hàng &amp; giải đáp chính sách tức thì

@@ -1,5 +1,5 @@
 'use client';
-import { API_BASE } from '@/utils/api';
+import { API_BASE, saveAuthTokens } from '@/utils/api';
 
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
@@ -105,11 +105,7 @@ export default function RegisterPage() {
                     userAccount.id = userAccount.accountId;
                 }
                 const token = data.accessToken || data.token;
-
-                if (token) {
-                    localStorage.setItem('jwt_token', token);
-                    localStorage.setItem('agent_token', token);
-                }
+                saveAuthTokens(token, data.refreshToken);
 
                 localStorage.setItem('user_account', JSON.stringify(userAccount));
                 localStorage.setItem('user_info', JSON.stringify(userAccount));
