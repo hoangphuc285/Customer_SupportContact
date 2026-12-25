@@ -69,7 +69,9 @@ public class AdminService {
             item.put("email", s.getEmail());
             item.put("role", s.getRole() != null ? s.getRole().name() : "AGENT");
             item.put("active", s.isActive());
+            item.put("onDuty", s.isOnDuty());
             item.put("currentLoad", s.getCurrentLoad());
+            item.put("maxLoad", s.getMaxLoad());
             item.put("telegramChatId", s.getTelegramChatId());
             item.put("createdAt", s.getCreatedAt() != null ? s.getCreatedAt().toString() : Instant.now().toString());
 
@@ -133,9 +135,53 @@ public class AdminService {
             String deptCode = body.get("departmentCode").trim();
             departments.findByCode(deptCode).ifPresent(s::setDepartment);
         }
+        if (body.containsKey("maxLoad") && body.get("maxLoad") != null && !body.get("maxLoad").isBlank()) {
+            int maxLoad = parseMaxLoad(body.get("maxLoad"));
+            s.setMaxLoad(maxLoad);
+        }
+        if (body.containsKey("onDuty") && body.get("onDuty") != null && !body.get("onDuty").isBlank()) {
+            s.setOnDuty(Boolean.parseBoolean(body.get("onDuty").trim()));
+        }
 
         staffRepo.save(s);
         return Map.of("success", true, "message", "Cập nhật thông tin nhân sự thành công!");
+    }
+
+    public Map<String, Object> updateStaffCapacity(Long id, Map<String, Object> body) {
+        Staff s = staffRepo.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy nhân viên ID=" + id));
+        if (body == null || (!body.containsKey("onDuty") && !body.containsKey("maxLoad"))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Cần truyền ít nhất một trong hai trường onDuty hoặc maxLoad");
+        }
+        if (body.containsKey("onDuty") && body.get("onDuty") != null) {
+            s.setOnDuty(Boolean.parseBoolean(String.valueOf(body.get("onDuty")).trim()));
+        }
+        if (body.containsKey("maxLoad") && body.get("maxLoad") != null) {
+            s.setMaxLoad(parseMaxLoad(body.get("maxLoad")));
+        }
+        staffRepo.save(s);
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("success", true);
+        res.put("id", s.getId());
+        res.put("fullName", s.getFullName());
+        res.put("onDuty", s.isOnDuty());
+        res.put("currentLoad", s.getCurrentLoad());
+        res.put("maxLoad", s.getMaxLoad());
+        res.put("message", "Đã cập nhật trạng thái trực & tải tối đa cho " + s.getFullName());
+        return res;
+    }
+
+    private int parseMaxLoad(Object raw) {
+        try {
+            int val = Integer.parseInt(String.valueOf(raw).trim());
+            if (val < 1 || val > 100) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "maxLoad phải nằm trong khoảng 1 đến 100");
+            }
+            return val;
+        } catch (NumberFormatException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "maxLoad phải là số nguyên hợp lệ (1–100)");
+        }
     }
 
     // ==========================================

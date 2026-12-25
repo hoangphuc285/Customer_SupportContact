@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { API_BASE, getAuthHeaders, getAuthToken } from '@/utils/api';
 import StatusBadge from '@/components/user/StatusBadge';
+import EvidenceUploadInput from '@/components/user/EvidenceUploadInput';
 import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import {
     PortalOrder,
@@ -662,35 +663,43 @@ function UserOrdersHubContent() {
                                         {supplementTarget?.code === r.refundCode && (
                                             <form
                                                 onSubmit={handleSupplementSubmit}
-                                                className="mt-2 p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row gap-2"
+                                                className="mt-2 p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5"
                                             >
-                                                <input
-                                                    type={supplementTarget.kind === 'evidence' ? 'url' : 'text'}
-                                                    required
-                                                    value={supplementValue}
-                                                    onChange={(e) => setSupplementValue(e.target.value)}
-                                                    placeholder={
-                                                        supplementTarget.kind === 'order'
-                                                            ? 'Nhập mã đơn hàng (vd: DH-1026)...'
-                                                            : 'Dán link ảnh bằng chứng (https://...)...'
-                                                    }
-                                                    className="flex-1 px-3 py-2 bg-white border border-amber-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                                                />
-                                                <div className="flex items-center gap-2">
-                                                    <button
-                                                        type="submit"
-                                                        disabled={supplementSubmitting}
-                                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                                                    >
-                                                        <Send size={13} />
-                                                        <span>{supplementSubmitting ? 'Đang gửi...' : 'Gửi'}</span>
-                                                    </button>
+                                                {supplementTarget.kind === 'evidence' ? (
+                                                    <EvidenceUploadInput
+                                                        id={`supplement-evidence-${r.id}`}
+                                                        value={supplementValue}
+                                                        onChange={setSupplementValue}
+                                                        accent="emerald"
+                                                        compact
+                                                        required
+                                                        placeholder="Hoặc dán link ảnh bằng chứng (https://...)..."
+                                                    />
+                                                ) : (
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={supplementValue}
+                                                        onChange={(e) => setSupplementValue(e.target.value)}
+                                                        placeholder="Nhập mã đơn hàng (vd: DH-1026)..."
+                                                        className="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                                                    />
+                                                )}
+                                                <div className="flex items-center justify-end gap-2">
                                                     <button
                                                         type="button"
                                                         onClick={() => setSupplementTarget(null)}
                                                         className="px-3 py-2 rounded-lg bg-white border border-[#EAECEF] text-[#5C606C] text-xs font-semibold cursor-pointer"
                                                     >
                                                         Hủy
+                                                    </button>
+                                                    <button
+                                                        type="submit"
+                                                        disabled={supplementSubmitting || !supplementValue.trim()}
+                                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                                    >
+                                                        <Send size={13} />
+                                                        <span>{supplementSubmitting ? 'Đang gửi...' : 'Gửi bổ sung'}</span>
                                                     </button>
                                                 </div>
                                             </form>

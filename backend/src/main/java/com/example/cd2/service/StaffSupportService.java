@@ -287,11 +287,20 @@ public class StaffSupportService {
     // ==========================================
     @Transactional(readOnly = true)
     public Map<String, Object> generateAiDraft(Long id, String rawNote) {
-        Ticket t = tickets.findById(id).orElse(null);
-        String custName = (t != null && t.getCustomer() != null && t.getCustomer().getFullName() != null)
+        return generateAiDraft(id, rawNote, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> generateAiDraft(Long id, String rawNote, AccountPrincipal principal) {
+        Ticket t = tickets.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy Ticket id=" + id));
+        if (principal != null) {
+            assertCanViewTicket(t, principal);
+        }
+        String custName = (t.getCustomer() != null && t.getCustomer().getFullName() != null)
                 ? t.getCustomer().getFullName() : "quý khách";
-        String ticketCode = (t != null) ? t.getTicketCode() : "TK-" + id;
-        String subject = (t != null && t.getSubject() != null) ? t.getSubject() : "yêu cầu hỗ trợ";
+        String ticketCode = t.getTicketCode() != null ? t.getTicketCode() : "TK-" + id;
+        String subject = t.getSubject() != null ? t.getSubject() : "yêu cầu hỗ trợ";
 
         String draft = "Kính gửi " + custName + ",\n\n"
                 + "Bộ phận Chăm sóc Khách hàng đã tiếp nhận và tiến hành xử lý yêu cầu #" + ticketCode + " liên quan đến: " + subject + ".\n\n"
@@ -309,10 +318,21 @@ public class StaffSupportService {
     // 6. SEND RESOLUTION & STAFF RESPONSE (L13)
     // ==========================================
     public Map<String, Object> sendResolution(Long id, String resolution, String agentName) {
-        Ticket t = tickets.findById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy Ticket id=" + id));
+        return sendResolution(id, resolution, agentName, null);
+    }
+
+    public Map<String, Object> sendResolution(Long id, String resolution, String agentName, AccountPrincipal principal) {
+        Ticket t = tickets.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy Ticket id=" + id));
+        if (principal != null) {
+            assertCanViewTicket(t, principal);
+        }
 
         Staff staff = null;
-        if (agentName != null) {
+        if (principal != null && principal.getStaffId() != null) {
+            staff = staffRepo.findById(principal.getStaffId()).orElse(null);
+        }
+        if (staff == null && agentName != null) {
             staff = staffRepo.findByEmail(agentName).orElse(null);
         }
         if (staff == null && t.getAssignee() != null) {
@@ -332,12 +352,16 @@ public class StaffSupportService {
         t.setResolvedAt(Instant.now());
         tickets.save(t);
 
+        String actorName = (principal != null && principal.getUsername() != null)
+                ? principal.getUsername()
+                : (agentName != null ? agentName : "Chuyên viên CSKH");
+
         AuditLog log = new AuditLog();
         log.setWorkflow("L08_Resolution");
         log.setEntityType("ticket");
         log.setEntityId(id);
         log.setAction("GIẢI QUYẾT TICKET");
-        log.setActor(agentName != null ? agentName : "Chuyên viên CSKH");
+        log.setActor(actorName);
         log.setDetail(Map.of("resolution", resolution));
         auditLogs.save(log);
 
@@ -361,6 +385,10 @@ public class StaffSupportService {
      * Luồng L13: Tiếp nhận phản hồi nghiệp vụ từ Nhân viên, biên tập AI và gửi khách hàng (Telegram/Email)
      */
     public Map<String, Object> processStaffResponse(Map<String, Object> req) {
+        return processStaffResponse(req, null);
+    }
+
+    public Map<String, Object> processStaffResponse(Map<String, Object> req, AccountPrincipal principal) {
         Long ticketId = null;
         if (req.get("ticket_id") != null) {
             ticketId = Long.valueOf(req.get("ticket_id").toString());
@@ -378,8 +406,14 @@ public class StaffSupportService {
         Ticket t = tickets.findById(targetTicketId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy Ticket id=" + targetTicketId));
 
+        if (principal != null) {
+            assertCanViewTicket(t, principal);
+        }
+
         Long staffId = null;
-        if (req.get("staff_id") != null) {
+        if (principal != null && principal.getStaffId() != null) {
+            staffId = principal.getStaffId();
+        } else if (req.get("staff_id") != null) {
             staffId = Long.valueOf(req.get("staff_id").toString());
         } else if (req.get("staffId") != null) {
             staffId = Long.valueOf(req.get("staffId").toString());
@@ -483,9 +517,16 @@ public class StaffSupportService {
      * Luồng L14: Tự động phân chia phòng ban và điều phối nhân viên qua n8n AI
      */
     public Map<String, Object> autoRouteDepartment(Long ticketId, Map<String, Object> extraParams) {
+        return autoRouteDepartment(ticketId, extraParams, null);
+    }
+
+    public Map<String, Object> autoRouteDepartment(Long ticketId, Map<String, Object> extraParams, AccountPrincipal principal) {
         final Long targetTicketId = ticketId;
         Ticket t = tickets.findById(targetTicketId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy Ticket id=" + targetTicketId));
+        if (principal != null) {
+            assertCanViewTicket(t, principal);
+        }
 
         List<Message> msgs = messages.findByTicketIdOrderByCreatedAtAsc(t.getId());
         String content = !msgs.isEmpty() ? msgs.get(0).getContentOriginal() : (t.getSubject() != null ? t.getSubject() : "");
@@ -768,8 +809,76 @@ public class StaffSupportService {
     }
 
     // ==========================================
-    // 11. STAFF & KB
+    // 11. STAFF DUTY STATUS, LIST & KB
     // ==========================================
+    private Optional<Staff> resolveStaffForPrincipal(AccountPrincipal principal) {
+        if (principal == null) return Optional.empty();
+        if (principal.getStaffId() != null) {
+            Optional<Staff> byId = staffRepo.findById(principal.getStaffId());
+            if (byId.isPresent()) return byId;
+        }
+        if (principal.getUsername() != null && !principal.getUsername().isBlank()) {
+            return staffRepo.findByEmail(principal.getUsername());
+        }
+        return Optional.empty();
+    }
+
+    private Map<String, Object> toDutyPayload(Staff s) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("hasStaffProfile", true);
+        m.put("staffId", s.getId());
+        m.put("fullName", s.getFullName());
+        m.put("email", s.getEmail());
+        m.put("onDuty", s.isOnDuty());
+        m.put("active", s.isActive());
+        m.put("currentLoad", s.getCurrentLoad());
+        m.put("maxLoad", s.getMaxLoad());
+        m.put("departmentCode", s.getDepartment() != null ? s.getDepartment().getCode() : null);
+        m.put("departmentName", s.getDepartment() != null ? s.getDepartment().getName() : null);
+        return m;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getMyDutyStatus(AccountPrincipal principal) {
+        if (principal == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        }
+        return resolveStaffForPrincipal(principal)
+                .map(this::toDutyPayload)
+                .orElseGet(() -> {
+                    Map<String, Object> empty = new LinkedHashMap<>();
+                    empty.put("hasStaffProfile", false);
+                    empty.put("onDuty", false);
+                    empty.put("currentLoad", 0);
+                    empty.put("maxLoad", 0);
+                    return empty;
+                });
+    }
+
+    public Map<String, Object> updateMyDutyStatus(boolean onDuty, AccountPrincipal principal) {
+        if (principal == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
+        }
+        Staff s = resolveStaffForPrincipal(principal)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Tài khoản này chưa được gắn hồ sơ nhân viên"));
+        s.setOnDuty(onDuty);
+        staffRepo.save(s);
+
+        AuditLog log = new AuditLog();
+        log.setWorkflow("STAFF_DUTY");
+        log.setEntityType("staff");
+        log.setEntityId(s.getId());
+        log.setAction(onDuty ? "ON_DUTY" : "OFF_DUTY");
+        log.setActor(principal.getUsername() != null ? principal.getUsername() : s.getEmail());
+        log.setDetail(Map.of("onDuty", onDuty, "currentLoad", s.getCurrentLoad(), "maxLoad", s.getMaxLoad()));
+        auditLogs.save(log);
+
+        Map<String, Object> res = toDutyPayload(s);
+        res.put("success", true);
+        res.put("message", onDuty ? "Đã chuyển sang trạng thái Đang trực" : "Đã chuyển sang trạng thái Tạm bận");
+        return res;
+    }
+
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getStaffList() {
         return staffRepo.findAll(Sort.by(Sort.Direction.DESC, "id")).stream().map(s -> {
@@ -779,6 +888,8 @@ public class StaffSupportService {
             m.put("email", s.getEmail());
             m.put("role", s.getRole() != null ? s.getRole().name() : "AGENT");
             m.put("currentLoad", s.getCurrentLoad());
+            m.put("maxLoad", s.getMaxLoad());
+            m.put("onDuty", s.isOnDuty());
             m.put("department", s.getDepartment() != null ? s.getDepartment().getName() : "Bộ phận CSKH");
             return m;
         }).collect(Collectors.toList());

@@ -736,7 +736,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO sync_state (name, last_sync_at, last_status, last_error, created_at, updated_at)\nVALUES ('shop_orders', IF($1 = 1, NOW(6), '2020-01-01 00:00:00.000000'), $2, $3, NOW(6), NOW(6))\nON DUPLICATE KEY UPDATE\n  last_sync_at = IF($4 = 1, NOW(6), last_sync_at),\n  last_status = $5,\n  last_error = $6,\n  updated_at = NOW(6);",
+        "query": "INSERT INTO sync_state (name, last_sync_at, last_status, last_error, created_at, updated_at)\nVALUES ('shop_orders', IF($1 = 1, UTC_TIMESTAMP(6), '2020-01-01 00:00:00.000000'), $2, $3, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))\nON DUPLICATE KEY UPDATE\n  last_sync_at = IF($4 = 1, UTC_TIMESTAMP(6), last_sync_at),\n  last_status = $5,\n  last_error = $6,\n  updated_at = UTC_TIMESTAMP(6);",
         "options": {
           "queryReplacement": "={{ [$json.update_sync_state ? 1 : 0, $json.sync_status, $json.sourceError || ($json.errors && $json.errors.length ? JSON.stringify($json.errors).slice(0, 500) : null), $json.update_sync_state ? 1 : 0, $json.sync_status, $json.sourceError || ($json.errors && $json.errors.length ? JSON.stringify($json.errors).slice(0, 500) : null)] }}"
         }
@@ -759,7 +759,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (workflow, entity_type, entity_id, action, actor, detail, created_at, updated_at)\nVALUES ('L17_Shop_Data_Sync', 'sync_state', 1, 'SYNC_COMPLETED', 'SYSTEM',\n        JSON_OBJECT('mode', $1, 'status', $2, 'created', $3, 'updated', $4, 'skipped', $5, 'failed', $6, 'rejected', $7, 'durationMs', $8),\n        NOW(6), NOW(6));",
+        "query": "INSERT INTO audit_logs (workflow, entity_type, entity_id, action, actor, detail, created_at, updated_at)\nVALUES ('L17_Shop_Data_Sync', 'sync_state', 1, 'SYNC_COMPLETED', 'SYSTEM',\n        JSON_OBJECT('mode', $1, 'status', $2, 'created', $3, 'updated', $4, 'skipped', $5, 'failed', $6, 'rejected', $7, 'durationMs', $8),\n        UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));",
         "options": {
           "queryReplacement": "={{ [$('Code · Tổng hợp kết quả').first().json.mode, $('Code · Tổng hợp kết quả').first().json.sync_status, $('Code · Tổng hợp kết quả').first().json.created, $('Code · Tổng hợp kết quả').first().json.updated, $('Code · Tổng hợp kết quả').first().json.skipped, $('Code · Tổng hợp kết quả').first().json.failed, $('Code · Tổng hợp kết quả').first().json.rejected_count, $('Code · Tổng hợp kết quả').first().json.duration_ms] }}"
         }

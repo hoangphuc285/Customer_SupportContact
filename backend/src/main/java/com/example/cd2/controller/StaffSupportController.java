@@ -55,19 +55,21 @@ public class StaffSupportController {
 
     @PostMapping("/agent/tickets/{id}/generate-ai-draft")
     public ResponseEntity<Map<String, Object>> generateAiDraft(
+            @AuthenticationPrincipal AccountPrincipal principal,
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, String> body) {
         String rawNote = (body != null) ? body.get("rawAgentNote") : null;
-        return ResponseEntity.ok(service.generateAiDraft(id, rawNote));
+        return ResponseEntity.ok(service.generateAiDraft(id, rawNote, principal));
     }
 
     @PostMapping("/agent/tickets/{id}/send-resolution")
     public ResponseEntity<Map<String, Object>> sendResolution(
+            @AuthenticationPrincipal AccountPrincipal principal,
             @PathVariable Long id,
             @RequestBody Map<String, String> body) {
         String resolution = (body != null) ? (body.get("finalResolution") != null ? body.get("finalResolution") : body.get("resolution")) : "";
         String agentName = (body != null) ? body.get("agentName") : null;
-        return ResponseEntity.ok(service.sendResolution(id, resolution, agentName));
+        return ResponseEntity.ok(service.sendResolution(id, resolution, agentName, principal));
     }
 
     /**
@@ -75,8 +77,9 @@ public class StaffSupportController {
      */
     @PostMapping({"/staff/response", "/agent/response", "/tickets/response"})
     public ResponseEntity<Map<String, Object>> processStaffResponse(
+            @AuthenticationPrincipal AccountPrincipal principal,
             @RequestBody Map<String, Object> body) {
-        return ResponseEntity.ok(service.processStaffResponse(body));
+        return ResponseEntity.ok(service.processStaffResponse(body, principal));
     }
 
     /**
@@ -84,11 +87,12 @@ public class StaffSupportController {
      */
     @PostMapping({"/staff/tickets/{id}/resolve", "/agent/tickets/{id}/resolve"})
     public ResponseEntity<Map<String, Object>> resolveTicketWithL13(
+            @AuthenticationPrincipal AccountPrincipal principal,
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, Object> body) {
         Map<String, Object> req = (body != null) ? new HashMap<>(body) : new HashMap<>();
         req.put("ticket_id", id);
-        return ResponseEntity.ok(service.processStaffResponse(req));
+        return ResponseEntity.ok(service.processStaffResponse(req, principal));
     }
 
     @PostMapping("/agent/tickets/{id}/assign")
@@ -110,9 +114,10 @@ public class StaffSupportController {
             "/portal/departments/assign/{id}"
     })
     public ResponseEntity<Map<String, Object>> autoRouteTicket(
+            @AuthenticationPrincipal AccountPrincipal principal,
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, Object> body) {
-        return ResponseEntity.ok(service.autoRouteDepartment(id, body));
+        return ResponseEntity.ok(service.autoRouteDepartment(id, body, principal));
     }
 
     /**
@@ -133,6 +138,7 @@ public class StaffSupportController {
      */
     @PostMapping({"/staff/department-assign", "/agent/department-assign"})
     public ResponseEntity<Map<String, Object>> triggerDepartmentAssign(
+            @AuthenticationPrincipal AccountPrincipal principal,
             @RequestBody Map<String, Object> body) {
         Long ticketId = null;
         if (body.get("ticket_id") != null) {
@@ -143,7 +149,7 @@ public class StaffSupportController {
         if (ticketId == null) {
             throw new com.example.cd2.exception.ApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "Thiếu ticket_id");
         }
-        return ResponseEntity.ok(service.autoRouteDepartment(ticketId, body));
+        return ResponseEntity.ok(service.autoRouteDepartment(ticketId, body, principal));
     }
 
     // ==========================================
@@ -189,8 +195,26 @@ public class StaffSupportController {
     }
 
     // ==========================================
-    // 6. STAFF LIST & KB
+    // 6. STAFF LIST, DUTY STATUS & KB
     // ==========================================
+    @GetMapping("/staff/me/duty")
+    public ResponseEntity<Map<String, Object>> getMyDutyStatus(
+            @AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(service.getMyDutyStatus(principal));
+    }
+
+    @PatchMapping("/staff/me/duty")
+    public ResponseEntity<Map<String, Object>> updateMyDutyStatus(
+            @AuthenticationPrincipal AccountPrincipal principal,
+            @RequestBody Map<String, Object> body) {
+        if (body == null || !body.containsKey("onDuty") || body.get("onDuty") == null) {
+            throw new com.example.cd2.exception.ApiException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Thiếu trường onDuty (true/false)");
+        }
+        boolean onDuty = Boolean.parseBoolean(String.valueOf(body.get("onDuty")));
+        return ResponseEntity.ok(service.updateMyDutyStatus(onDuty, principal));
+    }
+
     @GetMapping("/staff/list")
     public ResponseEntity<List<Map<String, Object>>> getStaffList() {
         return ResponseEntity.ok(service.getStaffList());

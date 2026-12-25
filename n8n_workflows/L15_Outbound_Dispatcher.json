@@ -371,7 +371,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, delivery_status, delivery_attempts, approved_by_human, created_at, updated_at)\nSELECT $1, $2, t.channel, $3, $4, 'vi', 'PENDING', 0, 1, NOW(6), NOW(6)\nFROM tickets t WHERE t.id = $5;",
+        "query": "INSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, delivery_status, delivery_attempts, approved_by_human, created_at, updated_at)\nSELECT $1, $2, t.channel, $3, $4, 'vi', 'PENDING', 0, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6)\nFROM tickets t WHERE t.id = $5;",
         "options": {
           "queryReplacement": "={{ [$json.ticket_id, $json.sender_type, $json.content, $json.content, $json.ticket_id] }}"
         }
@@ -496,7 +496,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE messages SET delivery_status = 'CANCELLED', updated_at = NOW(6) WHERE id = $1;",
+        "query": "UPDATE messages SET delivery_status = 'CANCELLED', updated_at = UTC_TIMESTAMP(6) WHERE id = $1;",
         "options": {
           "queryReplacement": "={{ [$json.message_id] }}"
         }

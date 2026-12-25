@@ -152,7 +152,7 @@
       "alwaysOutputData": true,
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT COUNT(*) AS recent_count\nFROM audit_logs\nWHERE actor = 'L00'\n  AND action = 'ERROR'\n  AND created_at >= DATE_SUB(NOW(6), INTERVAL 10 MINUTE)\n  AND JSON_UNQUOTE(JSON_EXTRACT(detail, '$.workflow_name')) = $1\n  AND JSON_UNQUOTE(JSON_EXTRACT(detail, '$.node_name')) = $2;",
+        "query": "SELECT COUNT(*) AS recent_count\nFROM audit_logs\nWHERE actor = 'L00'\n  AND action = 'ERROR'\n  AND created_at >= DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 10 MINUTE)\n  AND JSON_UNQUOTE(JSON_EXTRACT(detail, '$.workflow_name')) = $1\n  AND JSON_UNQUOTE(JSON_EXTRACT(detail, '$.node_name')) = $2;",
         "options": {
           "queryReplacement": "={{ [$json.workflow_name, $json.node_name] }}"
         }
@@ -175,7 +175,7 @@
       },
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (actor, action, entity_type, entity_id, detail, created_at, updated_at) VALUES ('L00', 'ERROR', 'WORKFLOW', 0, $1, NOW(6), NOW(6));",
+        "query": "INSERT INTO audit_logs (actor, action, entity_type, entity_id, detail, created_at, updated_at) VALUES ('L00', 'ERROR', 'WORKFLOW', 0, $1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));",
         "options": {
           "queryReplacement": "={{ [JSON.stringify({ workflow_name: $(\"Code – Che dữ liệu nhạy cảm\").first().json.workflow_name, node_name: $(\"Code – Che dữ liệu nhạy cảm\").first().json.node_name, error_type: $(\"Code – Che dữ liệu nhạy cảm\").first().json.error_type, severity: $(\"Code – Che dữ liệu nhạy cảm\").first().json.severity, execution_id: $(\"Code – Che dữ liệu nhạy cảm\").first().json.execution_id, message: $(\"Code – Che dữ liệu nhạy cảm\").first().json.safe_message })] }}"
         }
@@ -524,7 +524,7 @@
       },
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO health_checks (component, status, latency_ms, checked_at, message) VALUES ($1, $2, $3, NOW(6), $4);",
+        "query": "INSERT INTO health_checks (component, status, latency_ms, checked_at, message) VALUES ($1, $2, $3, UTC_TIMESTAMP(6), $4);",
         "options": {
           "queryReplacement": "={{ [$json.component, $json.status, $json.latency_ms, $json.message] }}"
         }
@@ -625,7 +625,7 @@
       "alwaysOutputData": true,
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT JSON_UNQUOTE(JSON_EXTRACT(detail, '$.workflow_name')) AS workflow_name,\n       JSON_UNQUOTE(JSON_EXTRACT(detail, '$.error_type')) AS error_type,\n       COUNT(*) AS error_count\nFROM audit_logs\nWHERE actor = 'L00' AND action = 'ERROR'\n  AND created_at >= DATE_SUB(NOW(6), INTERVAL 24 HOUR)\nGROUP BY workflow_name, error_type\nORDER BY error_count DESC;",
+        "query": "SELECT JSON_UNQUOTE(JSON_EXTRACT(detail, '$.workflow_name')) AS workflow_name,\n       JSON_UNQUOTE(JSON_EXTRACT(detail, '$.error_type')) AS error_type,\n       COUNT(*) AS error_count\nFROM audit_logs\nWHERE actor = 'L00' AND action = 'ERROR'\n  AND created_at >= DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 24 HOUR)\nGROUP BY workflow_name, error_type\nORDER BY error_count DESC;",
         "options": {}
       }
     },

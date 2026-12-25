@@ -450,7 +450,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id AS sla_id, category, priority, resolution_minutes, DATE_ADD(NOW(), INTERVAL resolution_minutes MINUTE) AS calculated_due_at FROM sla_rules WHERE category = 'COMPLAINT' AND priority = '{{ $json.priority }}' UNION SELECT id AS sla_id, category, priority, resolution_minutes, DATE_ADD(NOW(), INTERVAL resolution_minutes MINUTE) AS calculated_due_at FROM sla_rules WHERE category = 'DEFAULT' AND priority = '{{ $json.priority }}' LIMIT 1;",
+        "query": "SELECT id AS sla_id, category, priority, resolution_minutes, DATE_ADD(UTC_TIMESTAMP(), INTERVAL resolution_minutes MINUTE) AS calculated_due_at FROM sla_rules WHERE category = 'COMPLAINT' AND priority = '{{ $json.priority }}' UNION SELECT id AS sla_id, category, priority, resolution_minutes, DATE_ADD(UTC_TIMESTAMP(), INTERVAL resolution_minutes MINUTE) AS calculated_due_at FROM sla_rules WHERE category = 'DEFAULT' AND priority = '{{ $json.priority }}' LIMIT 1;",
         "options": {}
       },
       "id": "9a93e8db-8338-4e8a-9d37-af14008679bf",
@@ -484,7 +484,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO complaints (complaint_code, description, due_at, severity, status, type, department_id, order_id, ticket_id, resolution, root_cause, created_at, updated_at) \nVALUES (\n  '{{ $json.complaint_code }}', \n  '{{ $json.description }}', \n  '{{ $json.due_at }}', \n  '{{ $json.severity }}', \n  'WAITING_DEPARTMENT', \n  '{{ $json.complaint_type }}', \n  {{ $json.department_id }}, \n  {{ $json.order_id ? $json.order_id : \"NULL\" }}, \n  {{ $json.ticket_id }}, \n  '{{ ($json.suggested_resolution || \"\").replace(/'/g, \"\\\\'\") }}', \n  '{{ ($json.suggested_root_cause || \"\").replace(/'/g, \"\\\\'\") }}', \n  NOW(), \n  NOW()\n);\nUPDATE tickets SET status = 'PENDING_APPROVAL', updated_at = NOW() WHERE id = {{ $json.ticket_id }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) \nVALUES (\n  {{ $json.ticket_id }},\n  'AI',\n  'WEB',\n  'Khiếu nại của Quý khách đã được hệ thống tiếp nhận chính thức với mã: {{ $json.complaint_code }}. Bộ phận {{ $json.department_name }} đang xử lý sự cố. Thời hạn phản hồi dự kiến: {{ $json.due_at }}. Chúng tôi sẽ sớm cập nhật giải pháp cụ thể đến Quý khách.',\n  'Khiếu nại của Quý khách đã được hệ thống tiếp nhận chính thức với mã: {{ $json.complaint_code }}. Bộ phận {{ $json.department_name }} đang xử lý sự cố. Thời hạn phản hồi dự kiến: {{ $json.due_at }}. Chúng tôi sẽ sớm cập nhật giải pháp cụ thể đến Quý khách.',\n  'vi',\n  0,\n  NOW(),\n  NOW()\n);",
+        "query": "INSERT INTO complaints (complaint_code, description, due_at, severity, status, type, department_id, order_id, ticket_id, resolution, root_cause, created_at, updated_at) \nVALUES (\n  '{{ $json.complaint_code }}', \n  '{{ $json.description }}', \n  '{{ $json.due_at }}', \n  '{{ $json.severity }}', \n  'WAITING_DEPARTMENT', \n  '{{ $json.complaint_type }}', \n  {{ $json.department_id }}, \n  {{ $json.order_id ? $json.order_id : \"NULL\" }}, \n  {{ $json.ticket_id }}, \n  '{{ ($json.suggested_resolution || \"\").replace(/'/g, \"\\\\'\") }}', \n  '{{ ($json.suggested_root_cause || \"\").replace(/'/g, \"\\\\'\") }}', \n  UTC_TIMESTAMP(), \n  UTC_TIMESTAMP()\n);\nUPDATE tickets SET status = 'PENDING_APPROVAL', updated_at = UTC_TIMESTAMP() WHERE id = {{ $json.ticket_id }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) \nVALUES (\n  {{ $json.ticket_id }},\n  'AI',\n  'WEB',\n  'Khiếu nại của Quý khách đã được hệ thống tiếp nhận chính thức với mã: {{ $json.complaint_code }}. Bộ phận {{ $json.department_name }} đang xử lý sự cố. Thời hạn phản hồi dự kiến: {{ $json.due_at }}. Chúng tôi sẽ sớm cập nhật giải pháp cụ thể đến Quý khách.',\n  'Khiếu nại của Quý khách đã được hệ thống tiếp nhận chính thức với mã: {{ $json.complaint_code }}. Bộ phận {{ $json.department_name }} đang xử lý sự cố. Thời hạn phản hồi dự kiến: {{ $json.due_at }}. Chúng tôi sẽ sớm cập nhật giải pháp cụ thể đến Quý khách.',\n  'vi',\n  0,\n  UTC_TIMESTAMP(),\n  UTC_TIMESTAMP()\n);",
         "options": {}
       },
       "id": "203ddc5e-75e4-4d8c-a707-5cbb01e2a020",
@@ -505,7 +505,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET department_id = {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.department_id }}, due_at = '{{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.due_at }}', priority = '{{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.priority }}', updated_at = NOW() WHERE id = {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.ticket_id }};",
+        "query": "UPDATE tickets SET department_id = {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.department_id }}, due_at = '{{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.due_at }}', priority = '{{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.priority }}', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.ticket_id }};",
         "options": {}
       },
       "id": "64de82bd-e775-47bc-b8a6-1c96894ba4c1",
@@ -690,7 +690,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE complaints SET status = 'RESOLVED', resolution = '{{ ($('Wait - Chờ phản hồi phòng ban').first()?.json?.body?.resolution || $('Basic LLM Chain - Soạn giải pháp gửi khách').first()?.json?.text || \"Đã giải quyết theo quy trình\").replace(/'/g, \"\\\\'\") }}', root_cause = '{{ ($('Wait - Chờ phản hồi phòng ban').first()?.json?.body?.root_cause || $('Information Extractor').first()?.json?.output?.complaint_target || \"Nguyên nhân kỹ thuật/vận hành\").replace(/'/g, \"\\\\'\") }}', resolved_at = NOW(), updated_at = NOW() WHERE complaint_code = '{{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.complaint_code }}';",
+        "query": "UPDATE complaints SET status = 'RESOLVED', resolution = '{{ ($('Wait - Chờ phản hồi phòng ban').first()?.json?.body?.resolution || $('Basic LLM Chain - Soạn giải pháp gửi khách').first()?.json?.text || \"Đã giải quyết theo quy trình\").replace(/'/g, \"\\\\'\") }}', root_cause = '{{ ($('Wait - Chờ phản hồi phòng ban').first()?.json?.body?.root_cause || $('Information Extractor').first()?.json?.output?.complaint_target || \"Nguyên nhân kỹ thuật/vận hành\").replace(/'/g, \"\\\\'\") }}', resolved_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE complaint_code = '{{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json.complaint_code }}';",
         "options": {}
       },
       "id": "c79d0ab0-d77b-44ba-a16b-4da9f8805477",
@@ -711,7 +711,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET status = 'RESOLVED', resolved_at = NOW(6), csat_due_at = DATE_ADD(NOW(6), INTERVAL 1 HOUR), updated_at = NOW(6) WHERE id = {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json?.ticket_id }};",
+        "query": "UPDATE tickets SET status = 'RESOLVED', resolved_at = UTC_TIMESTAMP(6), csat_due_at = DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 1 HOUR), updated_at = UTC_TIMESTAMP(6) WHERE id = {{ $('Chuẩn bị dữ liệu Complaint Case').first()?.json?.ticket_id }};",
         "options": {}
       },
       "id": "85e17fb1-2568-497a-a2b6-271feed31604",

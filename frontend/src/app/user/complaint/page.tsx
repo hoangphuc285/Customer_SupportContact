@@ -27,6 +27,7 @@ import {
 import { API_BASE, getAuthHeaders } from '@/utils/api';
 import OrderPicker from '@/components/user/OrderPicker';
 import StatusBadge from '@/components/user/StatusBadge';
+import EvidenceUploadInput from '@/components/user/EvidenceUploadInput';
 import { EditorialPageHeader } from '@/components/user/EditorialHeader';
 import {
     COMPLAINT_STATUS_LABEL,
@@ -509,8 +510,8 @@ function ComplaintFormContent() {
                                     />
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="space-y-1.5">
+                                <div className="space-y-4">
+                                    <div className="space-y-1.5 sm:max-w-xs">
                                         <label htmlFor="complaint-phone" className="block text-xs font-semibold text-slate-700">
                                             Số điện thoại phản hồi <span className="text-rose-600">*</span>
                                         </label>
@@ -527,15 +528,15 @@ function ComplaintFormContent() {
 
                                     <div className="space-y-1.5">
                                         <label htmlFor="complaint-evidence" className="block text-xs font-semibold text-slate-700">
-                                            Link bằng chứng (tùy chọn)
+                                            Ảnh / PDF bằng chứng (tùy chọn)
                                         </label>
-                                        <input
+                                        <EvidenceUploadInput
                                             id="complaint-evidence"
-                                            type="url"
                                             value={evidenceUrl}
-                                            onChange={(e) => setEvidenceUrl(e.target.value)}
-                                            placeholder="Dán link ảnh chụp màn hình, hóa đơn..."
-                                            className="w-full px-3.5 py-2.5 bg-[#FCFCFD] border border-[#EAECEF] rounded-xl text-sm text-[#0F1115] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-colors"
+                                            onChange={setEvidenceUrl}
+                                            accent="rose"
+                                            placeholder="Hoặc dán link ảnh chụp màn hình, hóa đơn..."
+                                            helperText="Tải trực tiếp ảnh (JPG, PNG, WEBP, GIF) hoặc PDF tối đa 5 MB để xác minh khiếu nại."
                                         />
                                     </div>
                                 </div>

@@ -307,7 +307,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO messages (\n  ticket_id, \n  sender_type, \n  channel, \n  content_original, \n  content_translated, \n  language, \n  approved_by_human, \n  created_at, \n  updated_at\n) \nVALUES (\n  {{ $('Code - Xác định cấp phê duyệt').first().json.ticket_id || 0 }},\n  'AI',\n  'WEB',\n  {{ \n    JSON.stringify(\n      `🎉 Chúc mừng Quý khách! Yêu cầu hoàn tiền mã ${$('Code - Xác định cấp phê duyệt').first().json.refund_code || ''} cho đơn hàng ${$('Code - Xác định cấp phê duyệt').first().json.order_code || ''} với số tiền ${Number($('Code - Xác định cấp phê duyệt').first().json.final_refund_amount || 0).toLocaleString('vi-VN')} VNĐ đã được xử lý THÀNH CÔNG.\\n\\nTiền sẽ hoàn về tài khoản gốc trong vòng 24-48 giờ làm việc.`\n    ) \n  }},\n  {{ \n    JSON.stringify(\n      `🎉 Chúc mừng Quý khách! Yêu cầu hoàn tiền mã ${$('Code - Xác định cấp phê duyệt').first().json.refund_code || ''} cho đơn hàng ${$('Code - Xác định cấp phê duyệt').first().json.order_code || ''} với số tiền ${Number($('Code - Xác định cấp phê duyệt').first().json.final_refund_amount || 0).toLocaleString('vi-VN')} VNĐ đã được xử lý THÀNH CÔNG.\\n\\nTiền sẽ hoàn về tài khoản gốc trong vòng 24-48 giờ làm việc.`\n    ) \n  }},\n  'vi',\n  0,\n  NOW(6),\n  NOW(6)\n);",
+        "query": "INSERT INTO messages (\n  ticket_id, \n  sender_type, \n  channel, \n  content_original, \n  content_translated, \n  language, \n  approved_by_human, \n  created_at, \n  updated_at\n) \nVALUES (\n  {{ $('Code - Xác định cấp phê duyệt').first().json.ticket_id || 0 }},\n  'AI',\n  'WEB',\n  {{ \n    JSON.stringify(\n      `🎉 Chúc mừng Quý khách! Yêu cầu hoàn tiền mã ${$('Code - Xác định cấp phê duyệt').first().json.refund_code || ''} cho đơn hàng ${$('Code - Xác định cấp phê duyệt').first().json.order_code || ''} với số tiền ${Number($('Code - Xác định cấp phê duyệt').first().json.final_refund_amount || 0).toLocaleString('vi-VN')} VNĐ đã được xử lý THÀNH CÔNG.\\n\\nTiền sẽ hoàn về tài khoản gốc trong vòng 24-48 giờ làm việc.`\n    ) \n  }},\n  {{ \n    JSON.stringify(\n      `🎉 Chúc mừng Quý khách! Yêu cầu hoàn tiền mã ${$('Code - Xác định cấp phê duyệt').first().json.refund_code || ''} cho đơn hàng ${$('Code - Xác định cấp phê duyệt').first().json.order_code || ''} với số tiền ${Number($('Code - Xác định cấp phê duyệt').first().json.final_refund_amount || 0).toLocaleString('vi-VN')} VNĐ đã được xử lý THÀNH CÔNG.\\n\\nTiền sẽ hoàn về tài khoản gốc trong vòng 24-48 giờ làm việc.`\n    ) \n  }},\n  'vi',\n  0,\n  UTC_TIMESTAMP(6),\n  UTC_TIMESTAMP(6)\n);",
         "options": {}
       },
       "id": "353351fd-a29d-441f-b5a3-2345797e2d5c",
@@ -328,7 +328,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE refunds SET status = 'REJECTED', updated_at = NOW() WHERE refund_code = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}';\nUPDATE tickets SET status = 'CLOSED', updated_at = NOW() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, 'STAFF', 'WEB', 'Yêu cầu hoàn tiền mã {{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã bị Từ chối sau khi thẩm định.', 'Yêu cầu hoàn tiền mã {{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã bị Từ chối sau khi thẩm định.', 'vi', 0, NOW(), NOW());",
+        "query": "UPDATE refunds SET status = 'REJECTED', updated_at = UTC_TIMESTAMP() WHERE refund_code = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}';\nUPDATE tickets SET status = 'CLOSED', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, 'STAFF', 'WEB', 'Yêu cầu hoàn tiền mã {{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã bị Từ chối sau khi thẩm định.', 'Yêu cầu hoàn tiền mã {{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }} đã bị Từ chối sau khi thẩm định.', 'vi', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());",
         "options": {}
       },
       "id": "c79c6086-d416-4761-9ae0-b45a071a4331",
@@ -402,7 +402,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO refunds (amount, approval_level, approved_at, evidence_url, fraud_flag, paid_at, payment_ref, reason, refund_code, status, approved_by_id, order_id, ticket_id, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.final_refund_amount }}, '{{ $('Code - Xác định cấp phê duyệt').first()?.json.approval_level }}', NULL, '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.evidence_url || \"\").replace(/'/g, \"\\\\'\") }}', {{ $('Code - Xác định cấp phê duyệt').first()?.json.fraud_flag ? 1 : 0 }}, NULL, NULL, '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.reason || \"Yêu cầu hoàn tiền\").replace(/'/g, \"\\\\'\") }}', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}', 'PENDING_APPROVAL', NULL, {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }}, {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, NOW(), NOW()) ON DUPLICATE KEY UPDATE status = 'PENDING_APPROVAL', approval_level = VALUES(approval_level), amount = VALUES(amount), evidence_url = VALUES(evidence_url), updated_at = NOW();\nUPDATE tickets SET status = 'PENDING_APPROVAL', updated_at = NOW() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, 'AI', 'WEB', 'Yêu cầu hoàn tiền đã được chuyển đến Hàng chờ phê duyệt của Nhân viên CSKH.', 'Yêu cầu hoàn tiền đã được chuyển đến Hàng chờ phê duyệt của Nhân viên CSKH.', 'vi', 0, NOW(), NOW());",
+        "query": "INSERT INTO refunds (amount, approval_level, approved_at, evidence_url, fraud_flag, paid_at, payment_ref, reason, refund_code, status, approved_by_id, order_id, ticket_id, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.final_refund_amount }}, '{{ $('Code - Xác định cấp phê duyệt').first()?.json.approval_level }}', NULL, '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.evidence_url || \"\").replace(/'/g, \"\\\\'\") }}', {{ $('Code - Xác định cấp phê duyệt').first()?.json.fraud_flag ? 1 : 0 }}, NULL, NULL, '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.reason || \"Yêu cầu hoàn tiền\").replace(/'/g, \"\\\\'\") }}', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}', 'PENDING_APPROVAL', NULL, {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }}, {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, UTC_TIMESTAMP(), UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status = 'PENDING_APPROVAL', approval_level = VALUES(approval_level), amount = VALUES(amount), evidence_url = VALUES(evidence_url), updated_at = UTC_TIMESTAMP();\nUPDATE tickets SET status = 'PENDING_APPROVAL', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, 'AI', 'WEB', 'Yêu cầu hoàn tiền đã được chuyển đến Hàng chờ phê duyệt của Nhân viên CSKH.', 'Yêu cầu hoàn tiền đã được chuyển đến Hàng chờ phê duyệt của Nhân viên CSKH.', 'vi', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());",
         "options": {}
       },
       "id": "0c3c09ac-636f-4e6d-8c2d-fd4cde6bb927",
@@ -423,7 +423,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = NOW() WHERE id = {{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }}, 'AI', 'WEB', 'Yêu cầu hoàn tiền lỗi sản phẩm cần hình ảnh hoặc video bằng chứng. Quý khách vui lòng tải lên hình ảnh sản phẩm để tiếp tục thẩm định.', 'Yêu cầu hoàn tiền lỗi sản phẩm cần hình ảnh hoặc video bằng chứng. Quý khách vui lòng tải lên hình ảnh sản phẩm để tiếp tục thẩm định.', 'vi', 0, NOW(), NOW());",
+        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }}, 'AI', 'WEB', 'Yêu cầu hoàn tiền lỗi sản phẩm cần hình ảnh hoặc video bằng chứng. Quý khách vui lòng tải lên hình ảnh sản phẩm để tiếp tục thẩm định.', 'Yêu cầu hoàn tiền lỗi sản phẩm cần hình ảnh hoặc video bằng chứng. Quý khách vui lòng tải lên hình ảnh sản phẩm để tiếp tục thẩm định.', 'vi', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());",
         "options": {}
       },
       "id": "9622f51b-f524-4535-8a1b-e1a72b6c14ad",
@@ -444,7 +444,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = NOW() WHERE id = {{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }}, 'AI', 'WEB', 'Để tiến hành hoàn tiền, Quý khách vui lòng cung cấp Mã đơn hàng (ví dụ: DH-1001).', 'Để tiến hành hoàn tiền, Quý khách vui lòng cung cấp Mã đơn hàng (ví dụ: DH-1001).', 'vi', 0, NOW(), NOW());",
+        "query": "UPDATE tickets SET status = 'PENDING_CUSTOMER', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }};\nINSERT INTO messages (ticket_id, sender_type, channel, content_original, content_translated, language, approved_by_human, created_at, updated_at) VALUES ({{ $('Code - Chuẩn hóa đầu vào Refund').first()?.json?.ticket_id || $('Execute Workflow Trigger').first()?.json?.ticket_id || 0 }}, 'AI', 'WEB', 'Để tiến hành hoàn tiền, Quý khách vui lòng cung cấp Mã đơn hàng (ví dụ: DH-1001).', 'Để tiến hành hoàn tiền, Quý khách vui lòng cung cấp Mã đơn hàng (ví dụ: DH-1001).', 'vi', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP());",
         "options": {}
       },
       "id": "832b58e9-492c-4755-8be7-76d26437bdfa",
@@ -478,7 +478,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (action, actor, detail, entity_id, entity_type, workflow, created_at, updated_at) VALUES ('REFUND_COMPLETED', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.approval_level }}', JSON_OBJECT('refund_code', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}', 'amount', {{ $('Code - Xác định cấp phê duyệt').first()?.json.final_refund_amount }}, 'payment_ref', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.payment_ref }}', 'order_id', {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }}), {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }}, 'refund', 'L09_Refund', NOW(), NOW());",
+        "query": "INSERT INTO audit_logs (action, actor, detail, entity_id, entity_type, workflow, created_at, updated_at) VALUES ('REFUND_COMPLETED', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.approval_level }}', JSON_OBJECT('refund_code', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}', 'amount', {{ $('Code - Xác định cấp phê duyệt').first()?.json.final_refund_amount }}, 'payment_ref', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.payment_ref }}', 'order_id', {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }}), {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }}, 'refund', 'L09_Refund', UTC_TIMESTAMP(), UTC_TIMESTAMP());",
         "options": {}
       },
       "id": "eff36e30-da35-488b-8bd8-32a356cf649d",
@@ -499,7 +499,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE tickets SET status = 'RESOLVED', resolved_at = NOW(), updated_at = NOW() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};",
+        "query": "UPDATE tickets SET status = 'RESOLVED', resolved_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }};",
         "options": {}
       },
       "id": "e23c4ac4-074e-463b-9a6b-30c286ff461c",
@@ -520,7 +520,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE orders SET status = 'REFUNDED', updated_at = NOW() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }};",
+        "query": "UPDATE orders SET status = 'REFUNDED', updated_at = UTC_TIMESTAMP() WHERE id = {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }};",
         "options": {}
       },
       "id": "ab3e0b02-f044-413d-b386-c12fe2a805d7",
@@ -541,7 +541,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE refunds SET status = 'PAID', payment_ref = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.payment_ref }}', paid_at = NOW(), updated_at = NOW() WHERE refund_code = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}';",
+        "query": "UPDATE refunds SET status = 'PAID', payment_ref = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.payment_ref }}', paid_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE refund_code = '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}';",
         "options": {}
       },
       "id": "2dcde5fb-426a-42ef-9568-d93bc574c0de",
@@ -590,7 +590,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO refunds (amount, approval_level, approved_at, evidence_url, fraud_flag, paid_at, payment_ref, reason, refund_code, status, approved_by_id, order_id, ticket_id, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.final_refund_amount }}, '{{ $('Code - Xác định cấp phê duyệt').first()?.json.approval_level }}', NOW(), '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.evidence_url || \"\").replace(/'/g, \"\\\\'\") }}', {{ $('Code - Xác định cấp phê duyệt').first()?.json.fraud_flag ? 1 : 0 }}, NULL, NULL, '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.reason || \"Yêu cầu hoàn tiền\").replace(/'/g, \"\\\\'\") }}', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}', 'APPROVED', {{ $('Code - Xác định cấp phê duyệt').first()?.json.approved_by_id || \"NULL\" }}, {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }}, {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, NOW(), NOW()) ON DUPLICATE KEY UPDATE status = 'APPROVED', approval_level = VALUES(approval_level), amount = VALUES(amount), approved_at = NOW(), updated_at = NOW();",
+        "query": "INSERT INTO refunds (amount, approval_level, approved_at, evidence_url, fraud_flag, paid_at, payment_ref, reason, refund_code, status, approved_by_id, order_id, ticket_id, created_at, updated_at) VALUES ({{ $('Code - Xác định cấp phê duyệt').first()?.json.final_refund_amount }}, '{{ $('Code - Xác định cấp phê duyệt').first()?.json.approval_level }}', UTC_TIMESTAMP(), '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.evidence_url || \"\").replace(/'/g, \"\\\\'\") }}', {{ $('Code - Xác định cấp phê duyệt').first()?.json.fraud_flag ? 1 : 0 }}, NULL, NULL, '{{ ($('Code - Xác định cấp phê duyệt').first()?.json.reason || \"Yêu cầu hoàn tiền\").replace(/'/g, \"\\\\'\") }}', '{{ $('Code - Xác định cấp phê duyệt').first()?.json.refund_code }}', 'APPROVED', {{ $('Code - Xác định cấp phê duyệt').first()?.json.approved_by_id || \"NULL\" }}, {{ $('Code - Xác định cấp phê duyệt').first()?.json.order_id }}, {{ $('Code - Xác định cấp phê duyệt').first()?.json.ticket_id }}, UTC_TIMESTAMP(), UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status = 'APPROVED', approval_level = VALUES(approval_level), amount = VALUES(amount), approved_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP();",
         "options": {}
       },
       "id": "273d2d7b-36e1-4593-bc47-dda10df321c6",
@@ -687,7 +687,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT COUNT(r.id) AS refund_count_90d, COALESCE(SUM(r.amount), 0) AS total_refunded_90d, CASE WHEN COUNT(r.id) >= 2 THEN 1 ELSE 0 END AS fraud_flag FROM refunds r JOIN orders o ON r.order_id = o.id WHERE o.customer_id = {{ $json.customer_id }} AND r.status IN ('APPROVED', 'PAID') AND r.created_at >= DATE_SUB(NOW(), INTERVAL 90 DAY);",
+        "query": "SELECT COUNT(r.id) AS refund_count_90d, COALESCE(SUM(r.amount), 0) AS total_refunded_90d, CASE WHEN COUNT(r.id) >= 2 THEN 1 ELSE 0 END AS fraud_flag FROM refunds r JOIN orders o ON r.order_id = o.id WHERE o.customer_id = {{ $json.customer_id }} AND r.status IN ('APPROVED', 'PAID') AND r.created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 90 DAY);",
         "options": {}
       },
       "id": "f6a4af71-a9bc-41d0-b679-8152e110bc5f",

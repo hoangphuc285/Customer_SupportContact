@@ -3,6 +3,7 @@ package com.example.cd2.controller;
 import com.example.cd2.dto.MeResponse;
 import com.example.cd2.dto.StaffCreateRequest;
 import com.example.cd2.service.AdminService;
+import com.example.cd2.service.GeminiKeyPoolService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,9 +17,11 @@ import java.util.Map;
 public class AdminController {
 
     private final AdminService adminService;
+    private final GeminiKeyPoolService geminiKeyPool;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, GeminiKeyPoolService geminiKeyPool) {
         this.adminService = adminService;
+        this.geminiKeyPool = geminiKeyPool;
     }
 
     // ==========================================
@@ -67,6 +70,13 @@ public class AdminController {
         return ResponseEntity.ok(adminService.toggleStaffStatus(id));
     }
 
+    @PatchMapping("/staff/{id}/capacity")
+    public ResponseEntity<Map<String, Object>> updateCapacity(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(adminService.updateStaffCapacity(id, body));
+    }
+
     // ==========================================
     // 3. SLA RULES CRUD
     // ==========================================
@@ -91,5 +101,19 @@ public class AdminController {
     public ResponseEntity<Void> deleteSlaRule(@PathVariable Long id) {
         adminService.deleteSlaRule(id);
         return ResponseEntity.noContent().build();
+    }
+
+    // ==========================================
+    // 4. GEMINI KEY POOL MONITOR & COOLDOWN RESET
+    // ==========================================
+    @GetMapping("/gemini-pool")
+    public ResponseEntity<Map<String, Object>> getGeminiKeyPoolStatus() {
+        return ResponseEntity.ok(geminiKeyPool.getStatusSnapshot());
+    }
+
+    @PostMapping("/gemini-pool/reset")
+    public ResponseEntity<Map<String, Object>> resetGeminiKeyPoolCooldowns() {
+        geminiKeyPool.resetAllCooldowns();
+        return ResponseEntity.ok(geminiKeyPool.getStatusSnapshot());
     }
 }

@@ -202,7 +202,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT \n  'ORDER_LATE' AS event_type,\n  o.id AS ref_id,\n  o.customer_id,\n  NULL AS ticket_id,\n  'WEB' AS channel,\n  CONCAT('ORDER_LATE:', o.id) AS dedupe_key,\n  c.full_name AS customer_name,\n  c.email AS customer_email,\n  c.phone AS customer_phone,\n  COALESCE(c.notify_opt_out, 0) AS notify_opt_out,\n  c.preferred_language,\n  o.order_code,\n  o.status AS order_status,\n  o.expected_delivery_at,\n  o.ordered_at\nFROM orders o\nJOIN customers c ON o.customer_id = c.id\nWHERE o.status IN ('PENDING', 'SHIPPING')\n  AND (\n    (o.expected_delivery_at IS NOT NULL AND o.expected_delivery_at < NOW())\n    OR (o.expected_delivery_at IS NULL AND o.ordered_at < DATE_SUB(NOW(), INTERVAL 3 DAY))\n  )\n  AND NOT EXISTS (\n    SELECT 1 FROM notifications n WHERE n.dedupe_key = CONCAT('ORDER_LATE:', o.id)\n  )\nORDER BY o.updated_at DESC\nLIMIT 20;",
+        "query": "SELECT \n  'ORDER_LATE' AS event_type,\n  o.id AS ref_id,\n  o.customer_id,\n  NULL AS ticket_id,\n  'WEB' AS channel,\n  CONCAT('ORDER_LATE:', o.id) AS dedupe_key,\n  c.full_name AS customer_name,\n  c.email AS customer_email,\n  c.phone AS customer_phone,\n  COALESCE(c.notify_opt_out, 0) AS notify_opt_out,\n  c.preferred_language,\n  o.order_code,\n  o.status AS order_status,\n  o.expected_delivery_at,\n  o.ordered_at\nFROM orders o\nJOIN customers c ON o.customer_id = c.id\nWHERE o.status IN ('PENDING', 'SHIPPING')\n  AND (\n    (o.expected_delivery_at IS NOT NULL AND o.expected_delivery_at < UTC_TIMESTAMP())\n    OR (o.expected_delivery_at IS NULL AND o.ordered_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 3 DAY))\n  )\n  AND NOT EXISTS (\n    SELECT 1 FROM notifications n WHERE n.dedupe_key = CONCAT('ORDER_LATE:', o.id)\n  )\nORDER BY o.updated_at DESC\nLIMIT 20;",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",
@@ -223,7 +223,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT \n  'WARRANTY_STATUS' AS event_type,\n  wc.id AS ref_id,\n  COALESCE(w.customer_id, t.customer_id) AS customer_id,\n  wc.ticket_id,\n  'WEB' AS channel,\n  CONCAT('WARRANTY_STATUS:', wc.id, ':', wc.status) AS dedupe_key,\n  c.full_name AS customer_name,\n  c.email AS customer_email,\n  c.phone AS customer_phone,\n  COALESCE(c.notify_opt_out, 0) AS notify_opt_out,\n  c.preferred_language,\n  wc.case_code,\n  wc.status AS warranty_status,\n  wc.issue_description\nFROM warranty_cases wc\nLEFT JOIN warranties w ON wc.warranty_id = w.id\nLEFT JOIN tickets t ON wc.ticket_id = t.id\nJOIN customers c ON c.id = COALESCE(w.customer_id, t.customer_id)\nWHERE wc.status IN ('RECEIVED', 'REPAIRING', 'COMPLETED')\n  AND NOT EXISTS (\n    SELECT 1 FROM notifications n WHERE n.dedupe_key = CONCAT('WARRANTY_STATUS:', wc.id, ':', wc.status)\n  )\nORDER BY wc.updated_at DESC\nLIMIT 20;",
+        "query": "SELECT \n  'WARRANTY_STATUS' AS event_type,\n  wc.id AS ref_id,\n  COALESCE(t.customer_id, w.customer_id) AS customer_id,\n  wc.ticket_id,\n  'WEB' AS channel,\n  CONCAT('WARRANTY_STATUS:', wc.id, ':', wc.status) AS dedupe_key,\n  c.full_name AS customer_name,\n  c.email AS customer_email,\n  c.phone AS customer_phone,\n  COALESCE(c.notify_opt_out, 0) AS notify_opt_out,\n  c.preferred_language,\n  wc.case_code,\n  wc.status AS warranty_status,\n  wc.issue_description\nFROM warranty_cases wc\nLEFT JOIN warranties w ON wc.warranty_id = w.id\nLEFT JOIN tickets t ON wc.ticket_id = t.id\nJOIN customers c ON c.id = COALESCE(t.customer_id, w.customer_id)\nWHERE wc.status IN ('RECEIVED', 'REPAIRING', 'COMPLETED')\n  AND NOT EXISTS (\n    SELECT 1 FROM notifications n WHERE n.dedupe_key = CONCAT('WARRANTY_STATUS:', wc.id, ':', wc.status)\n  )\nORDER BY wc.updated_at DESC\nLIMIT 20;",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",
@@ -244,7 +244,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT \n  'REFUND_RESULT' AS event_type,\n  r.id AS ref_id,\n  COALESCE(o.customer_id, t.customer_id) AS customer_id,\n  r.ticket_id,\n  'WEB' AS channel,\n  CONCAT('REFUND_RESULT:', r.id, ':', r.status) AS dedupe_key,\n  c.full_name AS customer_name,\n  c.email AS customer_email,\n  c.phone AS customer_phone,\n  COALESCE(c.notify_opt_out, 0) AS notify_opt_out,\n  c.preferred_language,\n  r.refund_code,\n  r.status AS refund_status,\n  r.amount,\n  r.payment_ref,\n  r.reason\nFROM refunds r\nLEFT JOIN orders o ON r.order_id = o.id\nLEFT JOIN tickets t ON r.ticket_id = t.id\nJOIN customers c ON c.id = COALESCE(o.customer_id, t.customer_id)\nWHERE r.status IN ('PAID', 'REJECTED')\n  AND NOT EXISTS (\n    SELECT 1 FROM notifications n WHERE n.dedupe_key = CONCAT('REFUND_RESULT:', r.id, ':', r.status)\n  )\nORDER BY r.updated_at DESC\nLIMIT 20;",
+        "query": "SELECT \n  'REFUND_RESULT' AS event_type,\n  r.id AS ref_id,\n  COALESCE(t.customer_id, o.customer_id) AS customer_id,\n  r.ticket_id,\n  'WEB' AS channel,\n  CONCAT('REFUND_RESULT:', r.id, ':', r.status) AS dedupe_key,\n  c.full_name AS customer_name,\n  c.email AS customer_email,\n  c.phone AS customer_phone,\n  COALESCE(c.notify_opt_out, 0) AS notify_opt_out,\n  c.preferred_language,\n  r.refund_code,\n  r.status AS refund_status,\n  r.amount,\n  r.payment_ref,\n  r.reason\nFROM refunds r\nLEFT JOIN orders o ON r.order_id = o.id\nLEFT JOIN tickets t ON r.ticket_id = t.id\nJOIN customers c ON c.id = COALESCE(t.customer_id, o.customer_id)\nWHERE r.status IN ('PAID', 'REJECTED')\n  AND NOT EXISTS (\n    SELECT 1 FROM notifications n WHERE n.dedupe_key = CONCAT('REFUND_RESULT:', r.id, ':', r.status)\n  )\nORDER BY r.updated_at DESC\nLIMIT 20;",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",
@@ -305,7 +305,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT IGNORE INTO notifications (\n  customer_id, ticket_id, event_type, ref_id, channel, status, dedupe_key, title, content, is_read, created_at, updated_at\n) VALUES (\n  {{ $json.customer_id }},\n  {{ $json.ticket_id ? $json.ticket_id : 'NULL' }},\n  '{{ $json.event_type }}',\n  '{{ $json.ref_id }}',\n  '{{ $json.channel || \"WEB\" }}',\n  'PENDING',\n  '{{ $json.dedupe_key }}',\n  'Thông báo tiến độ dịch vụ',\n  'Đang cập nhật nội dung...',\n  0,\n  NOW(6),\n  NOW(6)\n);",
+        "query": "INSERT IGNORE INTO notifications (\n  customer_id, ticket_id, event_type, ref_id, channel, status, dedupe_key, title, content, is_read, created_at, updated_at\n) VALUES (\n  {{ $json.customer_id }},\n  {{ $json.ticket_id ? $json.ticket_id : 'NULL' }},\n  '{{ $json.event_type }}',\n  '{{ $json.ref_id }}',\n  '{{ $json.channel || \"WEB\" }}',\n  'PENDING',\n  '{{ $json.dedupe_key }}',\n  'Thông báo tiến độ dịch vụ',\n  'Đang cập nhật nội dung...',\n  0,\n  UTC_TIMESTAMP(6),\n  UTC_TIMESTAMP(6)\n);",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",
@@ -368,7 +368,7 @@
           "conditions": [
             {
               "id": "quiet_hours_check",
-              "leftValue": "={{ (function() { const h = parseInt(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', hour: 'numeric', hour12: false }).format(new Date())); return (h >= 21 || h < 8) ? 1 : 0; })() }}",
+              "leftValue": "={{ (function() { const ev = String($json.event_type || '').toUpperCase(); if (ev === 'REFUND_RESULT' || ev === 'WARRANTY_STATUS') return 0; const h = parseInt(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', hour: 'numeric', hour12: false }).format(new Date())); return (h >= 21 || h < 8) ? 1 : 0; })() }}",
               "rightValue": 1,
               "operator": {
                 "type": "number",
@@ -534,7 +534,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE notifications SET status = 'SENT', title = $1, content = $2, sent_at = NOW(6), updated_at = NOW(6) WHERE dedupe_key = $3;",
+        "query": "UPDATE notifications SET status = 'SENT', title = $1, content = $2, sent_at = UTC_TIMESTAMP(6), updated_at = UTC_TIMESTAMP(6) WHERE dedupe_key = $3;",
         "options": {
           "queryReplacement": "={{ [ $json.title || 'Thông báo tiến độ dịch vụ', $json.content || 'Nội dung thông báo', $json.dedupe_key ] }}"
         }
@@ -557,7 +557,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO audit_logs (workflow, entity_type, entity_id, action, actor, detail, created_at, updated_at)\nVALUES (\n  'L21_Proactive_Notification',\n  'proactive_notification',\n  {{ $('Loop Over Items').last()?.json?.ref_id ? $('Loop Over Items').last().json.ref_id : 0 }},\n  'PROACTIVE_NOTIFICATION_SENT',\n  'N8N_WORKFLOW',\n  JSON_OBJECT('event_type', '{{ $('Loop Over Items').last()?.json?.event_type }}', 'dedupe_key', '{{ $('Loop Over Items').last()?.json?.dedupe_key }}', 'status', 'SENT'),\n  NOW(6),\n  NOW(6)\n);",
+        "query": "INSERT INTO audit_logs (workflow, entity_type, entity_id, action, actor, detail, created_at, updated_at)\nVALUES (\n  'L21_Proactive_Notification',\n  'proactive_notification',\n  {{ $('Loop Over Items').last()?.json?.ref_id ? $('Loop Over Items').last().json.ref_id : 0 }},\n  'PROACTIVE_NOTIFICATION_SENT',\n  'N8N_WORKFLOW',\n  JSON_OBJECT('event_type', '{{ $('Loop Over Items').last()?.json?.event_type }}', 'dedupe_key', '{{ $('Loop Over Items').last()?.json?.dedupe_key }}', 'status', 'SENT'),\n  UTC_TIMESTAMP(6),\n  UTC_TIMESTAMP(6)\n);",
         "options": {}
       },
       "type": "n8n-nodes-base.mySql",

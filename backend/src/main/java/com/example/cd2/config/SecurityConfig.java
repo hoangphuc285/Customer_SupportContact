@@ -91,11 +91,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                         "/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
+                // Internal Gemini Key Failover Proxy (controller verifies N8N_API_KEY or configured Gemini key)
+                .requestMatchers("/api/gemini-proxy/**").permitAll()
                 .requestMatchers("/api/payments/**").hasAnyRole("N8N", "ADMIN")
                 .requestMatchers("/api/n8n/**").hasRole("N8N")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                // Public Help Center read-only & guest live-chat endpoints (ChatController enforces JWT or HMAC chatToken)
-                .requestMatchers(HttpMethod.GET, "/api/portal/kb-documents", "/api/portal/stats").permitAll()
+                // Public Help Center read-only, uploaded evidence files & guest live-chat endpoints
+                .requestMatchers(HttpMethod.GET, "/api/portal/kb-documents", "/api/portal/stats", "/api/uploads/**").permitAll()
                 .requestMatchers("/api/chat/start", "/api/chat/send", "/api/chat/history/**", "/api/chat/escalate").permitAll()
                 .requestMatchers("/api/chat/staff/**", "/api/chat/message").hasAnyRole("ADMIN", "MANAGER", "TEAM_LEAD", "AGENT", "TECHNICIAN", "LEGAL", "N8N")
                 // Internal operations & legacy route aliases protected by staff roles / N8N API key
