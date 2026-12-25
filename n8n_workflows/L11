@@ -641,8 +641,11 @@
         "fromEmail": "qa-system@support.local",
         "toEmail": "tiennamx15@gmail.com",
         "subject": "=📊 [BÁO CÁO QA ĐỊNH KỲ] Tổng hợp chất lượng hỗ trợ CSKH - VKU Store",
-        "emailFormat": "text",
-        "options": {}
+        "emailFormat": "html",
+        "options": {
+          "appendAttribution": false
+        },
+        "html": "=<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:0 auto;padding:20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px\"><h2 style=\"color:#1e3a8a;margin-top:0\">📊 Báo cáo Đánh giá Chất lượng Hỗ trợ (QA - L11)</h2><table style=\"width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;margin-bottom:16px\"><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\"><b>Số ticket đã chấm:</b> {{ $(\"Code - Gom số liệu đánh giá QA & Thống kê lỗi\").first()?.json?.total_sampled ?? 0 }}</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\"><b>Điểm QA trung bình:</b> <b style=\"color:#2563eb\">{{ $(\"Code - Gom số liệu đánh giá QA & Thống kê lỗi\").first()?.json?.average_score ?? 0 }}/100</b></td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">Tỷ lệ Đạt (PASS): <b style=\"color:#047857\">{{ $(\"Code - Gom số liệu đánh giá QA & Thống kê lỗi\").first()?.json?.pass_rate ?? 100 }}%</b></td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">Cần cải thiện: <b style=\"color:#b45309\">{{ $(\"Code - Gom số liệu đánh giá QA & Thống kê lỗi\").first()?.json?.needs_improvement_count ?? 0 }}</b></td></tr><tr><td style=\"padding:8px 12px\">Không đạt (FAIL): <b style=\"color:#b91c1c\">{{ $(\"Code - Gom số liệu đánh giá QA & Thống kê lỗi\").first()?.json?.fail_count ?? 0 }}</b></td><td style=\"padding:8px 12px\">Vi phạm nghiêm trọng: <b style=\"color:#b91c1c\">{{ $(\"Code - Gom số liệu đánh giá QA & Thống kê lỗi\").first()?.json?.critical_violation_count ?? 0 }}</b></td></tr></table><div style=\"background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:16px;white-space:pre-line;line-height:1.6;color:#1f2937\">{{ $json.text || \"Đã hoàn tất phiên đánh giá QA định kỳ.\" }}</div></div>"
       },
       "id": "87399e96-0766-41ee-94e7-3e49244fb14a",
       "name": "Gmail / Email - Báo cáo QA hằng tuần cho Supervisor",

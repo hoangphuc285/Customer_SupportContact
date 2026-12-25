@@ -229,7 +229,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT \n  t.id AS ticket_id,\n  t.ticket_code,\n  t.status,\n  t.priority,\n  COALESCE(t.category, t.intent, 'DEFAULT') AS category,\n  t.due_at,\n  t.created_at,\n  t.updated_at,\n  t.first_response_at,\n  t.assignee_id,\n  t.customer_id,\n  t.department_id,\n  COALESCE(t.last_alert_level, 0) AS last_alert_level,\n  t.sla_breached,\n  c.full_name AS customer_name,\n  c.email AS customer_email,\n  COALESCE(c.telegram_id, '7919420845') AS customer_telegram_id,\n  s.full_name AS assignee_name,\n  s.email AS assignee_email,\n  COALESCE(s.telegram_chat_id, '7919420845') AS assignee_telegram_id,\n  s.current_load AS assignee_current_load,\n  COALESCE(sr.resolution_minutes, sr_def.resolution_minutes, 1440) AS sla_resolution_minutes,\n  COALESCE(sr.first_response_minutes, sr_def.first_response_minutes, 60) AS sla_first_response_minutes,\n  COALESCE(sr.category, sr_def.category, 'DEFAULT') AS matched_sla_category\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nLEFT JOIN staff s ON t.assignee_id = s.id\nLEFT JOIN sla_rules sr ON (sr.category = COALESCE(t.category, t.intent) AND sr.priority = t.priority)\nLEFT JOIN sla_rules sr_def ON (sr_def.category = 'DEFAULT' AND sr_def.priority = t.priority)\nWHERE t.status NOT IN ('CLOSED', 'RESOLVED')\nORDER BY FIELD(t.priority,'P1','P2','P3','P4'), t.due_at ASC LIMIT 10;",
+        "query": "SELECT \n  t.id AS ticket_id,\n  t.ticket_code,\n  t.subject,\n  t.status,\n  t.priority,\n  COALESCE(t.category, t.intent, 'DEFAULT') AS category,\n  t.due_at,\n  t.created_at,\n  t.updated_at,\n  t.first_response_at,\n  t.assignee_id,\n  t.customer_id,\n  t.department_id,\n  COALESCE(t.last_alert_level, 0) AS last_alert_level,\n  t.sla_breached,\n  c.full_name AS customer_name,\n  c.email AS customer_email,\n  COALESCE(c.telegram_id, '7919420845') AS customer_telegram_id,\n  s.full_name AS assignee_name,\n  s.email AS assignee_email,\n  COALESCE(s.telegram_chat_id, '7919420845') AS assignee_telegram_id,\n  s.current_load AS assignee_current_load,\n  COALESCE(sr.resolution_minutes, sr_def.resolution_minutes, 1440) AS sla_resolution_minutes,\n  COALESCE(sr.first_response_minutes, sr_def.first_response_minutes, 60) AS sla_first_response_minutes,\n  COALESCE(sr.category, sr_def.category, 'DEFAULT') AS matched_sla_category\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nLEFT JOIN staff s ON t.assignee_id = s.id\nLEFT JOIN sla_rules sr ON (sr.category = COALESCE(t.category, t.intent) AND sr.priority = t.priority)\nLEFT JOIN sla_rules sr_def ON (sr_def.category = 'DEFAULT' AND sr_def.priority = t.priority)\nWHERE t.status NOT IN ('CLOSED', 'RESOLVED')\nORDER BY FIELD(t.priority,'P1','P2','P3','P4'), t.due_at ASC LIMIT 10;",
         "options": {}
       },
       "id": "bf2997e9-fdf4-4965-af5b-29d182ccaf37",
@@ -294,6 +294,15 @@
                       "operation": "equals"
                     },
                     "id": "cond-level-2"
+                  },
+                  {
+                    "leftValue": "={{ $json.should_alert }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "equals"
+                    },
+                    "id": "cond-should-alert-2"
                   }
                 ],
                 "combinator": "and"
@@ -316,6 +325,15 @@
                       "operation": "equals"
                     },
                     "id": "cond-level-3"
+                  },
+                  {
+                    "leftValue": "={{ $json.should_alert }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "equals"
+                    },
+                    "id": "cond-should-alert-3"
                   }
                 ],
                 "combinator": "and"
@@ -338,6 +356,15 @@
                       "operation": "equals"
                     },
                     "id": "cond-level-4"
+                  },
+                  {
+                    "leftValue": "={{ $json.should_alert }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "equals"
+                    },
+                    "id": "cond-should-alert-4"
                   }
                 ],
                 "combinator": "and"
@@ -385,7 +412,11 @@
         "fromEmail": "support@support.local",
         "toEmail": "tiennamx15@gmail.com",
         "subject": "=[SLA BREACH 100%] Cảnh báo quá hạn Ticket {{ $json.ticket_code }}",
-        "options": {}
+        "options": {
+          "appendAttribution": false
+        },
+        "emailFormat": "html",
+        "html": "=<div style=\"font-family:Arial,sans-serif;max-width:640px;margin:0 auto;padding:20px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px\"><h2 style=\"color:#b45309;margin-top:0\">⚠️ Cảnh báo quá hạn SLA (Mức 100%–150%)</h2><p>Hệ thống giám sát SLA LotusCare phát hiện ticket đã chạm/vượt ngưỡng cam kết xử lý:</p><table style=\"width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb\"><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold;width:38%\">Mã Ticket</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\"><b>#{{ $json.ticket_code }}</b></td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold\">Tiêu đề</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">{{ $json.subject || \"Yêu cầu hỗ trợ khách hàng\" }}</td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold\">Khách hàng</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">{{ $json.customer_name || \"Khách hàng\" }} ({{ $json.customer_email || \"N/A\" }})</td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold\">Ưu tiên / Phân loại</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">{{ $json.priority }} / {{ $json.category }}</td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold\">Mức SLA đã dùng</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;color:#b45309;font-weight:bold\">{{ $json.percent_used }}% ({{ $json.alert_level_name }})</td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold\">Thời gian xử lý</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">{{ $json.business_minutes }} phút / Cam kết {{ $json.sla_resolution_minutes }} phút</td></tr><tr><td style=\"padding:8px 12px;font-weight:bold\">Người phụ trách</td><td style=\"padding:8px 12px\">{{ $json.assignee_name || \"Chưa phân công\" }}{{ $json.assignee_email ? \" (\" + $json.assignee_email + \")\" : \"\" }}</td></tr></table><p style=\"margin-top:16px;color:#374151\">Vui lòng kiểm tra và điều phối xử lý gấp trên Cổng Nhân viên LotusCare. Mốc cam kết mới dự kiến: <b>{{ $json.new_promised_at }}</b>.</p></div>"
       },
       "id": "bb2896d5-6fd5-420e-b945-8b787b177bfa",
       "name": "Slack / Email - Báo Trưởng nhóm (Mức 100%)",
@@ -408,7 +439,11 @@
         "fromEmail": "support@support.local",
         "toEmail": "tiennamx15@gmail.com",
         "subject": "=[SLA CRITICAL >150%] Vi phạm nghiêm trọng Ticket {{ $json.ticket_code }}",
-        "options": {}
+        "options": {
+          "appendAttribution": false
+        },
+        "emailFormat": "html",
+        "html": "=<div style=\"font-family:Arial,sans-serif;max-width:640px;margin:0 auto;padding:20px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px\"><h2 style=\"color:#b91c1c;margin-top:0\">🚨 VI PHẠM SLA NGHIÊM TRỌNG (&gt;150%)</h2><p>Ticket sau đã vượt quá 150% thời gian cam kết SLA và cần Quản lý can thiệp ngay lập tức:</p><table style=\"width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb\"><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold;width:38%\">Mã Ticket</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\"><b>#{{ $json.ticket_code }}</b></td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold\">Tiêu đề</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">{{ $json.subject || \"Yêu cầu hỗ trợ khách hàng\" }}</td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold\">Khách hàng</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">{{ $json.customer_name || \"Khách hàng\" }} ({{ $json.customer_email || \"N/A\" }})</td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold\">Ưu tiên / Phân loại</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">{{ $json.priority }} / {{ $json.category }}</td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold\">Mức SLA đã dùng</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;color:#b91c1c;font-weight:bold\">{{ $json.percent_used }}% ({{ $json.alert_level_name }})</td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:bold\">Thời gian xử lý</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">{{ $json.business_minutes }} phút / Cam kết {{ $json.sla_resolution_minutes }} phút</td></tr><tr><td style=\"padding:8px 12px;font-weight:bold\">Người phụ trách</td><td style=\"padding:8px 12px\">{{ $json.assignee_name || \"Chưa phân công\" }}{{ $json.assignee_email ? \" (\" + $json.assignee_email + \")\" : \"\" }}</td></tr></table><p style=\"margin-top:16px;color:#374151\">Hệ thống đã đánh dấu <b>SLA Breached</b> và gửi thông báo xin lỗi tới khách hàng với mốc cam kết mới: <b>{{ $json.new_promised_at }}</b>. Đề nghị Quản lý rà soát và xử lý khẩn.</p></div>"
       },
       "id": "674b1ffd-88d9-4987-ba5f-439466f6c5e6",
       "name": "Gmail / Email - Báo Quản lý (Mức >150%)",
@@ -477,6 +512,15 @@
                 "operation": "equals"
               },
               "id": "cond-sla-breached"
+            },
+            {
+              "leftValue": "={{ Boolean($('Code - Tính % SLA và giờ làm việc').first()?.json.should_alert) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "id": "cond-should-alert-breach"
             }
           ],
           "combinator": "and"
@@ -613,7 +657,11 @@
         "fromEmail": "support@support.local",
         "toEmail": "tiennamx15@gmail.com",
         "subject": "=[BÁO CÁO GIÁM SÁT SLA] Tổng kết tình hình xử lý Ticket",
-        "options": {}
+        "options": {
+          "appendAttribution": false
+        },
+        "emailFormat": "html",
+        "html": "=<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:0 auto;padding:20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px\"><h2 style=\"color:#1e3a8a;margin-top:0\">📊 Báo cáo Giám sát SLA LotusCare</h2><table style=\"width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;margin-bottom:16px\"><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\"><b>Tổng ticket đang mở:</b> {{ $(\"Code - Tổng hợp số liệu giám sát SLA\").first()?.json?.total_tickets ?? 0 }}</td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\"><b>Tỷ lệ tuân thủ SLA:</b> <span style=\"color:#047857;font-weight:bold\">{{ $(\"Code - Tổng hợp số liệu giám sát SLA\").first()?.json?.sla_compliance_rate ?? 100 }}%</span></td></tr><tr><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">An toàn (&lt;80%): <b>{{ $(\"Code - Tổng hợp số liệu giám sát SLA\").first()?.json?.safe_count ?? 0 }}</b></td><td style=\"padding:8px 12px;border-bottom:1px solid #e5e7eb\">Cảnh báo (80–100%): <b style=\"color:#b45309\">{{ $(\"Code - Tổng hợp số liệu giám sát SLA\").first()?.json?.warning_80_count ?? 0 }}</b></td></tr><tr><td style=\"padding:8px 12px\">Quá hạn (100–150%): <b style=\"color:#c2410c\">{{ $(\"Code - Tổng hợp số liệu giám sát SLA\").first()?.json?.breached_100_count ?? 0 }}</b></td><td style=\"padding:8px 12px\">Nghiêm trọng (&gt;150%): <b style=\"color:#b91c1c\">{{ $(\"Code - Tổng hợp số liệu giám sát SLA\").first()?.json?.critical_150_count ?? 0 }}</b></td></tr></table><div style=\"background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:16px;white-space:pre-line;line-height:1.6;color:#1f2937\">{{ $json.text || \"Không có nhận xét bổ sung từ AI trong kỳ quét này.\" }}</div></div>"
       },
       "id": "42f2f252-7993-470c-941f-6038bb7e9ffe",
       "name": "Gmail / Email - Báo cáo tổng hợp SLA cho Supervisor",
