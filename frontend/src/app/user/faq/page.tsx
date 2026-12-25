@@ -1,23 +1,13 @@
 'use client';
-import { API_BASE } from '@/utils/api';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
-import { EditorialPageHeader } from '@/components/user/EditorialHeader';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { 
-    Search, 
-    BookOpen, 
-    HelpCircle, 
-    ShieldCheck, 
-    ArrowRight, 
-    ChevronDown, 
-    Sparkles, 
-    Database, 
-    Layers, 
-    ExternalLink, 
-    MessageSquare, 
-    Filter,
+import { useSearchParams } from 'next/navigation';
+import { API_BASE, getAuthHeaders } from '@/utils/api';
+import {
+    Plus,
+    Minus,
+    ArrowRight,
     RefreshCw,
     Shield,
     RotateCcw,
@@ -29,11 +19,8 @@ import {
     FileText,
     Copy,
     Check,
-    Clock,
     AlertCircle,
-    User,
-    Phone,
-    Mail
+    BookOpen,
 } from 'lucide-react';
 
 interface KbDocument {
@@ -52,225 +39,321 @@ interface KbDocument {
 }
 
 type ModalActionType = 'WARRANTY' | 'REFUND' | 'COMPLAINT' | 'SHIPPING';
+type FaqCategory = 'ALL' | 'ORDER' | 'REFUND' | 'WARRANTY' | 'TICKET';
+
+interface FaqItem {
+    id: string;
+    category: Exclude<FaqCategory, 'ALL'>;
+    question: string;
+    answer: string;
+    actionHref?: string;
+    actionLabel?: string;
+}
+
+const FAQ_TABS: { key: FaqCategory; label: string }[] = [
+    { key: 'ALL', label: 'Tất cả' },
+    { key: 'ORDER', label: 'Đơn hàng' },
+    { key: 'REFUND', label: 'Hoàn tiền' },
+    { key: 'WARRANTY', label: 'Bảo hành' },
+    { key: 'TICKET', label: 'Phiếu & Tài khoản' },
+];
+
+const FAQ_ITEMS: FaqItem[] = [
+    {
+        id: 'track-ticket',
+        category: 'TICKET',
+        question: 'Làm sao để theo dõi phiếu hỗ trợ?',
+        answer: 'Vào mục "Phiếu của tôi" và nhập mã phiếu (VD: TK-...) để xem tiến trình 5 bước, chuyên viên phụ trách và phản hồi mới nhất theo thời gian thực.',
+        actionHref: '/user/tickets',
+        actionLabel: 'Mở Phiếu của tôi',
+    },
+    {
+        id: 'sla-time',
+        category: 'TICKET',
+        question: 'Bao lâu thì yêu cầu của tôi được phản hồi?',
+        answer: 'Theo cam kết SLA của LotusCare: sự cố khẩn cấp (P1) phản hồi trong 15 phút, yêu cầu ưu tiên cao như hoàn tiền (P2) trong 1 giờ, yêu cầu tiêu chuẩn (P3) trong 24 giờ và mức thấp (P4) trong 48 giờ.',
+    },
+    {
+        id: 'late-order',
+        category: 'ORDER',
+        question: 'Đơn hàng giao chậm, tôi cần làm gì?',
+        answer: 'Truy cập mục "Đơn hàng & Lịch sử" để kiểm tra mã vận đơn hoặc nhắn mã đơn (VD: DH-2103) qua Live Chat 24/7 để bộ phận giao vận hỗ trợ đôn đốc giao gấp.',
+        actionHref: '/user/orders',
+        actionLabel: 'Kiểm tra đơn hàng',
+    },
+    {
+        id: 'refund-time',
+        category: 'REFUND',
+        question: 'Khi nào tôi nhận được tiền hoàn sau khi đổi trả?',
+        answer: 'Khách hàng được đổi trả hoặc hoàn tiền 100% trong vòng 7 ngày nếu sản phẩm lỗi từ nhà sản xuất. Đơn ≤ 500.000đ duyệt tự động khi hợp lệ; tiền hoàn về tài khoản trong 24–48 giờ (tối đa 3–5 ngày làm việc tùy ngân hàng).',
+        actionHref: '/user/refund',
+        actionLabel: 'Gửi yêu cầu hoàn tiền',
+    },
+    {
+        id: 'warranty-serial',
+        category: 'WARRANTY',
+        question: 'Cách kiểm tra thời hạn bảo hành theo số Serial?',
+        answer: 'Mở mục "Bảo hành chính hãng" hoặc tab Bảo hành trong "Đơn hàng & Lịch sử", chọn thiết bị đã mua hoặc nhập số Serial (SN-...) để kiểm tra hạn 12–24 tháng và đăng ký sửa chữa miễn phí vận chuyển 2 chiều.',
+        actionHref: '/user/warranty',
+        actionLabel: 'Đăng ký bảo hành',
+    },
+    {
+        id: 'complaint-process',
+        category: 'TICKET',
+        question: 'Tôi muốn phản ánh chất lượng dịch vụ thì gửi ở đâu?',
+        answer: 'Bạn có thể gửi trực tiếp tại mục "Khiếu nại dịch vụ" kèm mã đơn hàng hoặc mã phiếu liên quan. Yêu cầu sẽ được chuyển thẳng tới bộ phận phụ trách và Ban Quản lý.',
+        actionHref: '/user/complaint',
+        actionLabel: 'Gửi khiếu nại',
+    },
+];
+
+const FALLBACK_KB_DOCS: KbDocument[] = [
+    {
+        id: 1,
+        sourceKey: 'policy-refund-7days',
+        title: 'Chính sách đổi trả & hoàn tiền 7 ngày',
+        category: 'POLICY',
+        version: '1',
+        language: 'vi',
+        chunkCount: 3,
+        status: 'ACTIVE',
+    },
+    {
+        id: 2,
+        sourceKey: 'warranty-policy-rules',
+        title: 'Chính sách bảo hành thiết bị chính hãng',
+        category: 'WARRANTY',
+        version: '1',
+        language: 'vi',
+        chunkCount: 4,
+        status: 'ACTIVE',
+    },
+    {
+        id: 3,
+        sourceKey: 'sla-commitment-rules',
+        title: 'Cam kết thời gian xử lý (SLA)',
+        category: 'SLA',
+        version: '1',
+        language: 'vi',
+        chunkCount: 2,
+        status: 'ACTIVE',
+    },
+    {
+        id: 4,
+        sourceKey: 'complaint-intake-rules',
+        title: 'Quy trình tiếp nhận & xử lý khiếu nại',
+        category: 'COMPLAINT',
+        version: '1',
+        language: 'vi',
+        chunkCount: 3,
+        status: 'ACTIVE',
+    },
+];
+
+function cleanCustomerTitle(rawTitle: string): string {
+    return (rawTitle || '')
+        .replace(/\s*\((?:Luồng|Flow)\s*L\d+[^)]*\)/gi, '')
+        .replace(/\bVKU Store\b/gi, 'LotusCare')
+        .trim();
+}
+
+function getPolicySummary(category: string): { short: string; bullets: string[]; modalTab: ModalActionType; actionLabel: string } {
+    switch ((category || '').toUpperCase()) {
+        case 'POLICY':
+            return {
+                short: 'Đổi trả hoặc hoàn tiền 100% trong 7 ngày nếu lỗi từ nhà sản xuất.',
+                bullets: [
+                    'Áp dụng đổi mới hoặc hoàn tiền 100% trong vòng 7 ngày kể từ ngày nhận hàng đối với lỗi kỹ thuật.',
+                    'Phân cấp duyệt minh bạch: đơn ≤ 500.000đ duyệt tự động khi hợp lệ; > 500.000đ đến 5.000.000đ Trưởng nhóm CSKH duyệt; > 5.000.000đ Quản lý duyệt.',
+                    'Tiền hoàn về tài khoản trong 24–48 giờ (tối đa 3–5 ngày làm việc tùy ngân hàng).',
+                ],
+                modalTab: 'REFUND',
+                actionLabel: 'Gửi yêu cầu đổi trả',
+            };
+        case 'WARRANTY':
+            return {
+                short: 'Bảo hành tiêu chuẩn 12–24 tháng theo số Serial, miễn phí vận chuyển 2 chiều.',
+                bullets: [
+                    'Thời hạn bảo hành từ 12 đến 24 tháng theo từng sản phẩm và số Serial (SN-...).',
+                    'Hỗ trợ 3 hình thức: gửi qua bưu điện, mang trực tiếp đến trạm LotusCare hoặc kỹ thuật viên hỗ trợ tận nơi.',
+                    'Hỗ trợ 100% phí vận chuyển 2 chiều cho thiết bị đủ điều kiện bảo hành.',
+                    'Từ chối bảo hành với thiết bị rơi vỡ, ngấm nước hoặc rách tem bảo hành.',
+                ],
+                modalTab: 'WARRANTY',
+                actionLabel: 'Gửi phiếu bảo hành',
+            };
+        case 'COMPLAINT':
+            return {
+                short: 'Tiếp nhận phản ánh dịch vụ và chuyển thẳng tới Ban Quản lý theo hạn mức SLA.',
+                bullets: [
+                    'Mọi phản ánh về chất lượng phục vụ, giao hàng hoặc sản phẩm được định tuyến tự động đến đúng phòng ban.',
+                    'Khiếu nại mức Khẩn cấp (P1) có thời gian phản hồi mục tiêu ≤ 15 phút và xử lý ≤ 2 giờ.',
+                    'Khách hàng theo dõi đầy đủ tiến trình xử lý tại mục Phiếu của tôi.',
+                ],
+                modalTab: 'COMPLAINT',
+                actionLabel: 'Gửi khiếu nại dịch vụ',
+            };
+        case 'SHIPPING':
+        case 'ORDER_LOOKUP':
+            return {
+                short: 'Tra cứu hành trình giao nhận, mã vận đơn và hỗ trợ giục đơn giao chậm.',
+                bullets: [
+                    'Tra cứu trạng thái đơn hàng và số Serial trực tiếp trong mục Đơn hàng & Lịch sử.',
+                    'Nhắn mã đơn (DH-...) vào Live Chat 24/7 để kiểm tra tiến độ vận chuyển tức thì.',
+                    'Đơn trễ dự kiến sẽ được hệ thống chủ động gửi thông báo cập nhật và đôn đốc giao gấp.',
+                ],
+                modalTab: 'SHIPPING',
+                actionLabel: 'Hỗ trợ đơn hàng',
+            };
+        default:
+            return {
+                short: 'Phản hồi ưu tiên từ 15 phút đến 1 giờ, giải quyết đúng hạn theo mức độ ưu tiên.',
+                bullets: [
+                    'P1 (Khẩn cấp): Phản hồi ≤ 15 phút, giải quyết ≤ 4 giờ (khiếu nại ≤ 2 giờ).',
+                    'P2 (Cao): Phản hồi ≤ 1 giờ, giải quyết ≤ 24 giờ (hoàn tiền ≤ 12 giờ).',
+                    'P3 (Trung bình): Phản hồi ≤ 24 giờ, giải quyết ≤ 72 giờ.',
+                    'P4 (Thấp): Phản hồi ≤ 48 giờ, giải quyết ≤ 120 giờ.',
+                ],
+                modalTab: 'SHIPPING',
+                actionLabel: 'Gửi phiếu hỗ trợ',
+            };
+    }
+}
 
 function FaqContent() {
-    const router = useRouter();
     const searchParams = useSearchParams();
 
     const [documents, setDocuments] = useState<KbDocument[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [selectedCategory, setSelectedCategory] = useState('ALL');
-    const [expandedDocId, setExpandedDocId] = useState<number | null>(null);
+    const [loadingDocs, setLoadingDocs] = useState(true);
+    const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
+    const [activeCategory, setActiveCategory] = useState<FaqCategory>('ALL');
+    const [openFaqId, setOpenFaqId] = useState<string | null>(FAQ_ITEMS[0].id);
+    const [selectedDoc, setSelectedDoc] = useState<KbDocument | null>(null);
 
-    // Modal state
+    // Quick Request Modal state (preserves ?action=WARRANTY|REFUND|COMPLAINT|SHIPPING)
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [activeTab, setActiveTab] = useState<ModalActionType>('WARRANTY');
+    const [activeModalTab, setActiveModalTab] = useState<ModalActionType>('WARRANTY');
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [submitSuccess, setSubmitSuccess] = useState<any | null>(null);
     const [copiedCode, setCopiedCode] = useState(false);
-
-    // User state
     const [user, setUser] = useState<any>(null);
 
-    // Form inputs: Bảo hành
     const [warrantyForm, setWarrantyForm] = useState({
         serialNumber: '',
         serviceType: 'SEND_IN',
         issueDescription: '',
     });
-
-    // Form inputs: Đổi trả
     const [refundForm, setRefundForm] = useState({
         orderCode: '',
         amount: '',
         reason: 'Sản phẩm lỗi kỹ thuật trong 7 ngày',
         evidenceUrl: '',
     });
-
-    // Form inputs: Khiếu nại
     const [complaintForm, setComplaintForm] = useState({
         type: 'STAFF',
         severity: 'MAJOR',
         departmentCode: 'AUTO',
         description: '',
     });
-
-    // Form inputs: Vận chuyển
     const [shippingForm, setShippingForm] = useState({
         orderCode: '',
         subject: 'Hỗ trợ kiểm tra tiến độ giao hàng',
         content: '',
     });
 
-    // Đọc thông tin user từ localStorage
     useEffect(() => {
         try {
             const saved = localStorage.getItem('user_account') || localStorage.getItem('user_info');
-            if (saved) {
-                const parsed = JSON.parse(saved);
-                setUser(parsed);
-            }
-        } catch (e) {
-            console.error('Lỗi đọc user:', e);
+            if (saved) setUser(JSON.parse(saved));
+        } catch {
+            // ignore
         }
     }, []);
 
-    // Danh mục tương ứng với hệ thống KB
-    const categoryLabels: Record<string, { label: string; color: string; actionType?: ModalActionType; actionTitle?: string }> = {
-        POLICY: { 
-            label: 'Chính sách Đổi trả', 
-            color: 'bg-[#F4F3FF] text-[#4C30DC] border-[#DDD6FE]',
-            actionType: 'REFUND',
-            actionTitle: 'Gửi Yêu Cầu Đổi Trả'
-        },
-        WARRANTY: { 
-            label: 'Bảo hành Thiết bị', 
-            color: 'bg-amber-50 text-amber-700 border-amber-200',
-            actionType: 'WARRANTY',
-            actionTitle: 'Gửi Phiếu Bảo Hành'
-        },
-        SHIPPING: { 
-            label: 'Vận chuyển & Đơn hàng', 
-            color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-            actionType: 'SHIPPING',
-            actionTitle: 'Hỗ Trợ Giao Hàng'
-        },
-        COMPLAINT: { 
-            label: 'Quy trình Khiếu nại', 
-            color: 'bg-rose-50 text-rose-700 border-rose-200',
-            actionType: 'COMPLAINT',
-            actionTitle: 'Gửi Khiếu Nại Dịch Vụ'
-        },
-        SLA: { label: 'Tiêu chuẩn SLA', color: 'bg-purple-50 text-purple-700 border-purple-200' },
-        ORDER_LOOKUP: { label: 'Tra cứu Mã đơn & Serial', color: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
-    };
-
-    // Tự động mở modal nếu có URL query param action
     useEffect(() => {
+        const q = searchParams.get('q');
+        if (q !== null) setSearchQuery(q);
+
         const actionParam = searchParams.get('action');
         if (actionParam) {
             const upper = actionParam.toUpperCase();
             if (upper === 'WARRANTY' || upper === 'BAOHANH') {
-                setActiveTab('WARRANTY');
+                setActiveModalTab('WARRANTY');
                 setIsModalOpen(true);
             } else if (upper === 'REFUND' || upper === 'DOITRA') {
-                setActiveTab('REFUND');
+                setActiveModalTab('REFUND');
                 setIsModalOpen(true);
             } else if (upper === 'COMPLAINT' || upper === 'KHIEUNAI') {
-                setActiveTab('COMPLAINT');
+                setActiveModalTab('COMPLAINT');
                 setIsModalOpen(true);
             } else if (upper === 'SHIPPING' || upper === 'DONHANG') {
-                setActiveTab('SHIPPING');
+                setActiveModalTab('SHIPPING');
                 setIsModalOpen(true);
             }
         }
     }, [searchParams]);
 
-    // Tải danh sách bài viết từ backend CSDL kb_documents
-    const fetchKbDocuments = async () => {
-        setLoading(true);
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setSelectedDoc(null);
+                setIsModalOpen(false);
+            }
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, []);
+
+    const fetchKbDocuments = useCallback(async () => {
+        setLoadingDocs(true);
         try {
             const res = await fetch(`${API_BASE}/api/portal/kb-documents`);
             if (res.ok) {
                 const data = await res.json();
                 if (Array.isArray(data) && data.length > 0) {
-                    setDocuments(data);
-                } else {
-                    fallbackDocs();
+                    const existingCategories = new Set(
+                        data.map((d: KbDocument) => (d.category || '').toUpperCase())
+                    );
+                    const supplementary = FALLBACK_KB_DOCS.filter(
+                        (fallback) => !existingCategories.has(fallback.category.toUpperCase())
+                    ).map((fallback, idx) => ({ ...fallback, id: -100 - idx }));
+                    setDocuments([...data, ...supplementary]);
+                    return;
                 }
-            } else {
-                fallbackDocs();
             }
+            setDocuments(FALLBACK_KB_DOCS);
         } catch {
-            fallbackDocs();
+            setDocuments(FALLBACK_KB_DOCS);
         } finally {
-            setLoading(false);
+            setLoadingDocs(false);
         }
-    };
-
-    const fallbackDocs = () => {
-        setDocuments([
-            {
-                id: 1,
-                sourceKey: 'policy-refund-7days',
-                title: 'Chính sách Đổi trả & Hoàn tiền 7 ngày',
-                category: 'POLICY',
-                version: '1',
-                language: 'vi',
-                chunkCount: 3,
-                vectorCollection: 'support_kb',
-                status: 'ACTIVE',
-                lastIngestedAt: new Date().toISOString(),
-            },
-            {
-                id: 2,
-                sourceKey: 'warranty-policy-rules',
-                title: 'Quy định Bảo hành thiết bị và Tiếp nhận sửa chữa',
-                category: 'WARRANTY',
-                version: '1',
-                language: 'vi',
-                chunkCount: 4,
-                vectorCollection: 'support_kb',
-                status: 'ACTIVE',
-                lastIngestedAt: new Date().toISOString(),
-            },
-            {
-                id: 3,
-                sourceKey: 'shipping-tracking-guide',
-                title: 'Hướng dẫn Tra cứu Tiến độ Giao hàng & Vận chuyển',
-                category: 'SHIPPING',
-                version: '1',
-                language: 'vi',
-                chunkCount: 2,
-                vectorCollection: 'support_kb',
-                status: 'ACTIVE',
-                lastIngestedAt: new Date().toISOString(),
-            },
-            {
-                id: 4,
-                sourceKey: 'complaint-intake-rules',
-                title: 'Quy trình Tiếp nhận và Xử lý Khiếu nại Dịch vụ CSKH',
-                category: 'COMPLAINT',
-                version: '1',
-                language: 'vi',
-                chunkCount: 3,
-                vectorCollection: 'support_kb',
-                status: 'ACTIVE',
-                lastIngestedAt: new Date().toISOString(),
-            },
-        ]);
-    };
+    }, []);
 
     useEffect(() => {
         fetchKbDocuments();
-    }, []);
+    }, [fetchKbDocuments]);
 
-    // Mở modal theo loại
     const handleOpenModal = (tab: ModalActionType) => {
-        setActiveTab(tab);
+        setSelectedDoc(null);
+        setActiveModalTab(tab);
         setSubmitError(null);
         setSubmitSuccess(null);
         setIsModalOpen(true);
     };
 
-    // Xử lý gửi biểu mẫu
     const handleSubmitForm = async (e: React.FormEvent) => {
         e.preventDefault();
         setSubmitting(true);
         setSubmitError(null);
 
-        const customerId = user?.customerId || user?.id || 2;
-        const token = localStorage.getItem('jwt_token') || localStorage.getItem('agent_token');
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const customerId = user?.customerId || user?.id;
+        const headers = getAuthHeaders(true);
 
         try {
-            if (activeTab === 'WARRANTY') {
+            if (activeModalTab === 'WARRANTY') {
                 if (!warrantyForm.serialNumber.trim()) {
-                    setSubmitError('Vui lòng nhập số Serial thiết bị');
-                    setSubmitting(false);
+                    setSubmitError('Vui lòng nhập số Serial thiết bị.');
                     return;
                 }
                 const res = await fetch(`${API_BASE}/api/portal/warranties/claims`, {
@@ -280,33 +363,29 @@ function FaqContent() {
                         serialNumber: warrantyForm.serialNumber.trim(),
                         issueDescription: warrantyForm.issueDescription.trim() || 'Yêu cầu bảo hành thiết bị',
                         serviceType: warrantyForm.serviceType,
-                        customerId: Number(customerId),
+                        ...(customerId ? { customerId: Number(customerId) } : {}),
                     }),
                 });
+                const data = await res.json().catch(() => ({}));
                 if (res.ok) {
-                    const data = await res.json();
                     setSubmitSuccess({
-                        type: 'WARRANTY',
                         code: data.caseCode || 'WR-CLAIM',
                         ticketCode: data.ticketCode,
-                        title: 'Phiếu Bảo Hành Tiếp Nhận Thành Công',
-                        staffName: data.staffName || 'Kỹ thuật viên phòng dịch vụ',
-                        description: `Thiết bị Serial ${warrantyForm.serialNumber} đã được hệ thống phân công kỹ thuật viên kiểm tra xử lý.`,
+                        title: 'Đã tiếp nhận phiếu bảo hành',
+                        staffName: data.staffName || 'Kỹ thuật viên LotusCare',
+                        description: `Thiết bị Serial ${warrantyForm.serialNumber} đã được phân công kiểm tra và xử lý.`,
                     });
                 } else {
-                    const err = await res.json().catch(() => ({}));
-                    setSubmitError(err.message || 'Lỗi khi gửi yêu cầu bảo hành');
+                    setSubmitError(data.message || data.error || 'Vui lòng đăng nhập để gửi yêu cầu bảo hành.');
                 }
-            } else if (activeTab === 'REFUND') {
+            } else if (activeModalTab === 'REFUND') {
                 if (!refundForm.orderCode.trim()) {
-                    setSubmitError('Vui lòng nhập mã đơn hàng');
-                    setSubmitting(false);
+                    setSubmitError('Vui lòng nhập mã đơn hàng.');
                     return;
                 }
                 const parsedAmount = refundForm.amount.trim() ? Number(refundForm.amount) : undefined;
                 if (parsedAmount !== undefined && (!Number.isFinite(parsedAmount) || parsedAmount <= 0)) {
-                    setSubmitError('Số tiền đề xuất hoàn phải lớn hơn 0 hoặc để trống để hệ thống lấy theo tổng giá trị đơn.');
-                    setSubmitting(false);
+                    setSubmitError('Số tiền đề xuất hoàn phải lớn hơn 0 hoặc để trống.');
                     return;
                 }
                 const res = await fetch(`${API_BASE}/api/portal/refunds`, {
@@ -317,27 +396,24 @@ function FaqContent() {
                         ...(parsedAmount !== undefined ? { amount: parsedAmount } : {}),
                         reason: refundForm.reason.trim(),
                         evidenceUrl: refundForm.evidenceUrl.trim(),
-                        customerId: Number(customerId),
+                        ...(customerId ? { customerId: Number(customerId) } : {}),
                     }),
                 });
+                const data = await res.json().catch(() => ({}));
                 if (res.ok) {
-                    const data = await res.json();
                     setSubmitSuccess({
-                        type: 'REFUND',
                         code: data.refundCode || 'REF-REQ',
                         ticketCode: data.ticketCode,
-                        title: 'Yêu Cầu Đổi Trả / Hoàn Tiền Đã Tiếp Nhận',
+                        title: 'Đã tiếp nhận yêu cầu đổi trả & hoàn tiền',
                         staffName: data.staffName || 'Bộ phận Kế toán & CSKH',
-                        description: `Hệ thống tiếp nhận yêu cầu đổi trả đơn hàng #${refundForm.orderCode}. Cấp phê duyệt: ${data.approvalLevel || 'Tự động'}.`,
+                        description: `Yêu cầu đổi trả đơn hàng #${refundForm.orderCode} đã được tạo thành công.`,
                     });
                 } else {
-                    const err = await res.json().catch(() => ({}));
-                    setSubmitError(err.message || 'Lỗi khi gửi yêu cầu đổi trả');
+                    setSubmitError(data.message || data.error || 'Vui lòng đăng nhập để gửi yêu cầu hoàn tiền.');
                 }
-            } else if (activeTab === 'COMPLAINT') {
+            } else if (activeModalTab === 'COMPLAINT') {
                 if (!complaintForm.description.trim()) {
-                    setSubmitError('Vui lòng nhập nội dung khiếu nại chi tiết');
-                    setSubmitting(false);
+                    setSubmitError('Vui lòng nhập nội dung khiếu nại chi tiết.');
                     return;
                 }
                 const res = await fetch(`${API_BASE}/api/portal/complaints`, {
@@ -348,459 +424,471 @@ function FaqContent() {
                         departmentCode: complaintForm.departmentCode === 'AUTO' ? null : complaintForm.departmentCode,
                         severity: complaintForm.severity,
                         type: complaintForm.type,
-                        customerId: Number(customerId),
+                        ...(customerId ? { customerId: Number(customerId) } : {}),
                     }),
                 });
+                const data = await res.json().catch(() => ({}));
                 if (res.ok) {
-                    const data = await res.json();
                     setSubmitSuccess({
-                        type: 'COMPLAINT',
                         code: data.complaintCode || 'CP-INTAKE',
                         ticketCode: data.ticketCode,
-                        title: 'Khiếu Nại Đã Được Chuyển Ban Quản Trị',
+                        title: 'Đã tiếp nhận khiếu nại dịch vụ',
                         staffName: data.staffName || 'Trưởng nhóm CSKH',
-                        description: `Khiếu nại mức độ [${data.severity || complaintForm.severity}] đã được tiếp nhận. Đích danh chuyên viên phụ trách và cam kết hạn xử lý SLA.`,
+                        description: 'Khiếu nại của bạn đã được chuyển tới bộ phận chuyên trách theo cam kết SLA.',
                     });
                 } else {
-                    const err = await res.json().catch(() => ({}));
-                    setSubmitError(err.message || 'Lỗi khi gửi khiếu nại');
+                    setSubmitError(data.message || data.error || 'Vui lòng đăng nhập để gửi khiếu nại.');
                 }
-            } else if (activeTab === 'SHIPPING') {
+            } else {
                 const res = await fetch(`${API_BASE}/api/portal/tickets`, {
                     method: 'POST',
                     headers,
                     body: JSON.stringify({
                         subject: shippingForm.subject.trim() || `Hỗ trợ đơn hàng #${shippingForm.orderCode}`,
-                        content: shippingForm.content.trim() || `Khách hàng cần kiểm tra đơn hàng #${shippingForm.orderCode}`,
-                        customerId: Number(customerId),
+                        content: shippingForm.content.trim() || `Cần kiểm tra tiến độ đơn hàng #${shippingForm.orderCode}`,
+                        ...(customerId ? { customerId: Number(customerId) } : {}),
                     }),
                 });
+                const data = await res.json().catch(() => ({}));
                 if (res.ok) {
-                    const data = await res.json();
                     setSubmitSuccess({
-                        type: 'SHIPPING',
                         code: data.ticketCode || 'TK-SHIP',
                         ticketCode: data.ticketCode,
-                        title: 'Yêu Cầu Hỗ Trợ Đơn Hàng Đã Gửi',
+                        title: 'Đã gửi yêu cầu hỗ trợ đơn hàng',
                         staffName: data.assignee || data.assigneeName || 'Điều phối viên giao vận',
-                        description: `Phiếu hỗ trợ đã được tạo cho đơn hàng #${shippingForm.orderCode}. Bộ phận vận chuyển sẽ kiểm tra lộ trình ngay.`,
+                        description: `Phiếu hỗ trợ cho đơn hàng #${shippingForm.orderCode} đã được tiếp nhận.`,
                     });
                 } else {
-                    const err = await res.json().catch(() => ({}));
-                    setSubmitError(err.message || 'Lỗi khi gửi yêu cầu hỗ trợ đơn hàng');
+                    setSubmitError(data.message || data.error || 'Vui lòng đăng nhập để gửi yêu cầu hỗ trợ.');
                 }
             }
         } catch (err: any) {
-            setSubmitError(err.message || 'Lỗi kết nối máy chủ');
+            setSubmitError(err?.message || 'Lỗi kết nối máy chủ.');
         } finally {
             setSubmitting(false);
         }
     };
 
     const handleCopyCode = (code: string) => {
-        navigator.clipboard.writeText(code);
+        navigator.clipboard?.writeText(code);
         setCopiedCode(true);
-        setTimeout(() => setCopiedCode(false), 2000);
+        setTimeout(() => setCopiedCode(false), 1800);
     };
 
-    // Lọc theo search & category
-    const filteredDocs = documents.filter((doc) => {
-        const matchesQuery = 
-            !searchQuery || 
-            (doc.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (doc.sourceKey || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (doc.category || '').toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesCategory = selectedCategory === 'ALL' || doc.category === selectedCategory;
-        return matchesQuery && matchesCategory;
+    const q = searchQuery.trim().toLowerCase();
+
+    const filteredFaqs = FAQ_ITEMS.filter((item) => {
+        const matchCat = activeCategory === 'ALL' || item.category === activeCategory;
+        const matchQ = !q || item.question.toLowerCase().includes(q) || item.answer.toLowerCase().includes(q);
+        return matchCat && matchQ;
     });
 
-    const availableCategories = ['ALL', ...Array.from(new Set(documents.map(d => d.category).filter(Boolean)))];
+    const filteredDocs = documents.filter((doc) => {
+        if (!q) return true;
+        const cleanTitle = cleanCustomerTitle(doc.title).toLowerCase();
+        const summary = getPolicySummary(doc.category).short.toLowerCase();
+        return cleanTitle.includes(q) || summary.includes(q) || (doc.category || '').toLowerCase().includes(q);
+    });
+
+    const handleSearchSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        const el = document.getElementById('faq-main-content');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
 
     return (
-        <div className="pb-14">
-            <EditorialPageHeader
-                crumb="Trợ giúp & FAQ"
-                badge="Thư viện tri thức LotusCare"
-                badgeIcon={Database}
-                title="Trung tâm trợ giúp &"
-                accentTitle="câu hỏi thường gặp."
-                description="Tìm kiếm tài liệu chính sách, hướng dẫn kỹ thuật hoặc gửi trực tiếp yêu cầu đổi trả, bảo hành và khiếu nại."
-            />
+        <div>
+            {/* DARK NAVY SEARCH HEADER — EXACT IMAGE 2 STYLE */}
+            <section className="bg-[#0B1C34] py-14 sm:py-16 px-4">
+                <div className="max-w-3xl mx-auto text-center">
+                    <h1 className="text-[28px] sm:text-[38px] font-extrabold text-white tracking-[-0.025em] leading-tight">
+                        Câu hỏi thường gặp &amp; Chính sách
+                    </h1>
+                    <p className="text-[14.5px] sm:text-[15.5px] text-slate-300 mt-2.5">
+                        Tìm câu trả lời nhanh hoặc tra cứu chính sách chính thức từ thư viện tri thức LotusCare
+                    </p>
 
-            <div className="px-6 sm:px-10 lg:px-14 pt-8 space-y-6">
-                {/* Ô TÌM KIẾM BÀI VIẾT */}
-                <div className="relative max-w-2xl">
-                    <Search size={16} className="text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Nhập từ khóa tìm kiếm (bảo hành, hoàn tiền 7 ngày, tra cứu đơn...)"
-                        className="w-full h-11 pl-10 pr-16 bg-white border border-[#E5E7EB] rounded-xl text-[13.5px] text-[#0F1115] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B3DF5] focus:ring-2 focus:ring-[#5B3DF5]/15 transition-colors"
-                    />
-                    {searchQuery && (
+                    <form
+                        onSubmit={handleSearchSubmit}
+                        className="max-w-[620px] mx-auto mt-7 bg-white rounded-xl p-1.5 pl-4 sm:pl-5 flex items-center gap-2 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.45)]"
+                    >
+                        <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            aria-label="Tìm kiếm câu hỏi thường gặp và chính sách"
+                            placeholder="Nhập từ khóa: đơn hàng, hoàn tiền, bảo hành, khiếu nại..."
+                            className="flex-1 min-w-0 bg-transparent text-[14px] text-[#0B1B34] placeholder:text-slate-400 focus:outline-none py-2"
+                        />
+                        {searchQuery && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchQuery('')}
+                                aria-label="Xóa từ khóa"
+                                className="p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                            >
+                                <X size={16} />
+                            </button>
+                        )}
                         <button
-                            type="button"
-                            onClick={() => setSearchQuery('')}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-1 text-[12px] text-[#6B707B] hover:text-[#0F1115] font-medium cursor-pointer"
+                            type="submit"
+                            className="px-5 sm:px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold transition-colors shrink-0 cursor-pointer"
                         >
-                            Xóa
+                            Tìm kiếm
                         </button>
-                    )}
+                    </form>
                 </div>
+            </section>
 
-            {/* ======================================================== */}
-            {/* THANH CHỌN DANH MỤC (PILL TABS THEO KB_DOCUMENTS)       */}
-            {/* ======================================================== */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                <span className="text-xs font-bold text-slate-500 shrink-0 flex items-center gap-1 mr-1">
-                    <Filter size={13} /> Danh mục:
-                </span>
-                {availableCategories.map((cat) => {
-                    const isSelected = selectedCategory === cat;
-                    const catInfo = categoryLabels[cat] || { label: cat, color: 'bg-slate-100 text-slate-700' };
-                    return (
-                        <button
-                            key={cat}
-                            type="button"
-                            onClick={() => setSelectedCategory(cat)}
-                            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
-                                isSelected
-                                    ? 'bg-[#5B3DF5] text-white shadow-sm'
-                                    : 'bg-white border border-[#EAECEF] text-[#5C606C] hover:border-slate-300'
-                            }`}
-                        >
-                            {cat === 'ALL' ? 'Tất cả bài viết' : catInfo.label}
-                        </button>
-                    );
-                })}
-            </div>
+            {/* 2-COLUMN FAQ & POLICIES BODY */}
+            <section id="faq-main-content" className="bg-[#F4F7FB] py-12 sm:py-16">
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+                        {/* LEFT COLUMN: FAQ ACCORDION */}
+                        <div className="lg:col-span-7">
+                            <h2 className="text-[22px] font-extrabold text-[#0B1B34] tracking-[-0.015em]">
+                                Câu hỏi thường gặp
+                            </h2>
 
-            {/* ======================================================== */}
-            {/* BANNER HÀNH ĐỘNG NGỮ CẢNH KHI CHỌN 1 DANH MỤC CỤ THỂ */}
-            {/* ======================================================== */}
-            {selectedCategory !== 'ALL' && (
-                <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
-                    <div className="space-y-1 text-center sm:text-left">
-                        <div className="inline-flex items-center gap-1.5 text-xs text-indigo-300 font-bold">
-                            <Sparkles size={13} />
-                            <span>Thao tác nhanh cho danh mục này</span>
+                            {/* Filter Pills */}
+                            <div className="flex flex-wrap items-center gap-2 mt-4 mb-5">
+                                {FAQ_TABS.map((tab) => {
+                                    const active = activeCategory === tab.key;
+                                    return (
+                                        <button
+                                            key={tab.key}
+                                            type="button"
+                                            onClick={() => setActiveCategory(tab.key)}
+                                            className={`px-4 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
+                                                active
+                                                    ? 'bg-[#2563EB] text-white shadow-xs'
+                                                    : 'bg-white text-[#475569] hover:text-[#0B1B34] border border-slate-200/80 hover:border-slate-300'
+                                            }`}
+                                        >
+                                            {tab.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {filteredFaqs.length === 0 ? (
+                                <div className="bg-white rounded-xl border border-slate-200/80 p-8 text-center space-y-3">
+                                    <p className="text-[14.5px] font-bold text-[#0B1B34]">
+                                        Không tìm thấy câu hỏi phù hợp với &ldquo;{searchQuery}&rdquo;
+                                    </p>
+                                    <p className="text-[13px] text-[#64748B]">
+                                        Thử từ khóa khác hoặc mở Live Chat 24/7 để Trợ lý AI giải đáp ngay.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSearchQuery('');
+                                            setActiveCategory('ALL');
+                                        }}
+                                        className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#0B1B34] cursor-pointer"
+                                    >
+                                        Xem tất cả câu hỏi
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="space-y-3">
+                                    {filteredFaqs.map((item) => {
+                                        const isOpen = openFaqId === item.id;
+                                        return (
+                                            <div
+                                                key={item.id}
+                                                className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] hover:border-slate-300/90 transition-colors"
+                                            >
+                                                <button
+                                                    type="button"
+                                                    aria-expanded={isOpen}
+                                                    onClick={() => setOpenFaqId(isOpen ? null : item.id)}
+                                                    className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left cursor-pointer"
+                                                >
+                                                    <span className="text-[14.5px] font-bold text-[#0B1B34]">
+                                                        {item.question}
+                                                    </span>
+                                                    <span className="text-[#2563EB] shrink-0">
+                                                        {isOpen ? <Minus size={17} /> : <Plus size={17} />}
+                                                    </span>
+                                                </button>
+
+                                                {isOpen && (
+                                                    <div className="px-5 sm:px-6 pb-5 pt-0 space-y-2.5">
+                                                        <p className="text-[13.5px] text-[#526077] leading-relaxed">
+                                                            {item.answer}
+                                                        </p>
+                                                        {item.actionHref && item.actionLabel && (
+                                                            <Link
+                                                                href={item.actionHref}
+                                                                className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#2563EB] hover:text-[#1D4ED8]"
+                                                            >
+                                                                <span>{item.actionLabel}</span>
+                                                                <ArrowRight size={13.5} />
+                                                            </Link>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
-                        <h4 className="font-semibold text-sm sm:text-base text-white">
-                            {selectedCategory === 'WARRANTY' && 'Bạn muốn gửi yêu cầu bảo hành hoặc sửa chữa thiết bị?'}
-                            {selectedCategory === 'POLICY' && 'Bạn muốn yêu cầu đổi sản phẩm mới hoặc hoàn tiền trong 7 ngày?'}
-                            {selectedCategory === 'COMPLAINT' && 'Bạn muốn khiếu nại chất lượng dịch vụ hoặc thái độ nhân viên?'}
-                            {selectedCategory === 'SHIPPING' && 'Bạn cần hỗ trợ tra cứu lộ trình vận chuyển và giao nhận?'}
-                            {selectedCategory === 'SLA' && 'Cam kết SLA dịch vụ và kiểm tra thời hạn xử lý phiếu'}
-                            {selectedCategory === 'ORDER_LOOKUP' && 'Tra cứu trực tiếp mã vận đơn hoặc số serial thiết bị'}
-                        </h4>
-                        <p className="text-xs text-slate-300">
-                            Hệ thống tiếp nhận trực tiếp và phân công xử lý theo quy trình tự động.
-                        </p>
-                    </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                        {selectedCategory === 'WARRANTY' && (
+                        {/* RIGHT COLUMN: POLICIES FROM BACKEND KB_DOCUMENTS */}
+                        <div className="lg:col-span-5">
+                            <div className="flex items-center justify-between gap-3">
+                                <h2 className="text-[22px] font-extrabold text-[#0B1B34] tracking-[-0.015em]">
+                                    Chính sách
+                                </h2>
+                                <button
+                                    type="button"
+                                    onClick={fetchKbDocuments}
+                                    disabled={loadingDocs}
+                                    className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] cursor-pointer disabled:opacity-50"
+                                >
+                                    <RefreshCw size={13} className={loadingDocs ? 'animate-spin' : ''} />
+                                    <span>Tải lại</span>
+                                </button>
+                            </div>
+
+                            {loadingDocs ? (
+                                <div className="space-y-3.5 mt-4">
+                                    {[1, 2, 3, 4].map((n) => (
+                                        <div
+                                            key={n}
+                                            className="bg-white rounded-xl border border-slate-200/80 p-5 animate-pulse space-y-2.5"
+                                        >
+                                            <div className="h-4 w-2/3 bg-slate-200 rounded" />
+                                            <div className="h-3.5 w-full bg-slate-100 rounded" />
+                                            <div className="h-3.5 w-24 bg-slate-200 rounded" />
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="space-y-3.5 mt-4">
+                                    {(filteredDocs.length > 0 ? filteredDocs : documents).map((doc) => {
+                                        const info = getPolicySummary(doc.category);
+                                        const cleanTitle = cleanCustomerTitle(doc.title);
+
+                                        return (
+                                            <div
+                                                key={doc.id}
+                                                className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)] hover:border-blue-200 transition-colors"
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <h3 className="text-[15px] font-bold text-[#0B1B34] leading-snug">
+                                                        {cleanTitle}
+                                                    </h3>
+                                                    <span className="text-[11px] font-semibold text-[#64748B] bg-[#F4F7FB] px-2 py-0.5 rounded shrink-0">
+                                                        v{doc.version || '1'}
+                                                    </span>
+                                                </div>
+                                                <p className="text-[13.5px] text-[#526077] leading-relaxed mt-1.5">
+                                                    {info.short}
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSelectedDoc(doc)}
+                                                    className="mt-3 inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors cursor-pointer"
+                                                >
+                                                    <span>Xem chi tiết</span>
+                                                    <ArrowRight size={14} />
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* SOFT BLUE BOTTOM CALLOUT — EXACT IMAGE 2 STYLE */}
+            <section className="bg-[#E3ECFD] py-12 px-4 text-center">
+                <div className="max-w-xl mx-auto">
+                    <h2 className="text-[20px] sm:text-[22px] font-extrabold text-[#0B1B34] tracking-[-0.015em]">
+                        Chưa tìm thấy câu trả lời?
+                    </h2>
+                    <p className="text-[13.5px] text-[#526077] mt-1.5">
+                        Gửi phiếu hỗ trợ để được chuyên viên tiếp nhận hoặc tạo nhanh yêu cầu đổi trả, bảo hành.
+                    </p>
+                    <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                        <Link
+                            href="/user/new"
+                            className="inline-flex items-center justify-center px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold shadow-sm transition-colors"
+                        >
+                            Gửi phiếu hỗ trợ
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={() => handleOpenModal('WARRANTY')}
+                            className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-[#2563EB] border border-slate-200/80 text-[14px] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors cursor-pointer"
+                        >
+                            Gửi yêu cầu nhanh
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            {/* POLICY DETAIL MODAL */}
+            {selectedDoc && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="kb-policy-title"
+                    onClick={() => setSelectedDoc(null)}
+                    className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden animate-scale-in"
+                    >
+                        <div className="px-6 py-5 bg-[#0B1C34] text-white flex items-start justify-between gap-4">
+                            <div>
+                                <div className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-blue-300 uppercase tracking-wider">
+                                    <BookOpen size={13} />
+                                    <span>Chính sách LotusCare · v{selectedDoc.version || '1'}</span>
+                                </div>
+                                <h3 id="kb-policy-title" className="text-[18px] font-bold mt-1">
+                                    {cleanCustomerTitle(selectedDoc.title)}
+                                </h3>
+                            </div>
                             <button
                                 type="button"
-                                onClick={() => handleOpenModal('WARRANTY')}
-                                className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
+                                onClick={() => setSelectedDoc(null)}
+                                aria-label="Đóng cửa sổ"
+                                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
                             >
-                                <Shield size={14} />
-                                <span>Gửi Phiếu Bảo Hành</span>
+                                <X size={17} />
                             </button>
-                        )}
-                        {selectedCategory === 'POLICY' && (
-                            <button
-                                type="button"
-                                onClick={() => handleOpenModal('REFUND')}
-                                className="px-4 py-2.5 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
-                            >
-                                <RotateCcw size={14} />
-                                <span>Gửi Yêu Cầu Đổi Trả</span>
-                            </button>
-                        )}
-                        {selectedCategory === 'COMPLAINT' && (
-                            <button
-                                type="button"
-                                onClick={() => handleOpenModal('COMPLAINT')}
-                                className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
-                            >
-                                <AlertTriangle size={14} />
-                                <span>Gửi Khiếu Nại Dịch Vụ</span>
-                            </button>
-                        )}
-                        {selectedCategory === 'SHIPPING' && (
-                            <button
-                                type="button"
-                                onClick={() => handleOpenModal('SHIPPING')}
-                                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
-                            >
-                                <Truck size={14} />
-                                <span>Gửi Yêu Cầu Hỗ Trợ Đơn</span>
-                            </button>
-                        )}
-                        {(selectedCategory === 'SLA' || selectedCategory === 'ORDER_LOOKUP') && (
-                            <button
-                                type="button"
-                                onClick={() => handleOpenModal('WARRANTY')}
-                                className="px-4 py-2.5 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
-                            >
-                                <Send size={14} />
-                                <span>Gửi Yêu Cầu Hỗ Trợ</span>
-                            </button>
-                        )}
+                        </div>
+
+                        <div className="p-6 space-y-4">
+                            {(() => {
+                                const info = getPolicySummary(selectedDoc.category);
+                                return (
+                                    <>
+                                        <p className="text-[14px] text-[#526077] leading-relaxed">{info.short}</p>
+                                        <ul className="space-y-2.5">
+                                            {info.bullets.map((line) => (
+                                                <li
+                                                    key={line}
+                                                    className="flex items-start gap-2.5 text-[13.5px] text-[#0B1B34] leading-relaxed"
+                                                >
+                                                    <CheckCircle2 size={16} className="text-[#2563EB] shrink-0 mt-0.5" />
+                                                    <span>{line}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+
+                                        <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                                            <span className="text-[12px] text-[#64748B]">
+                                                {selectedDoc.lastIngestedAt
+                                                    ? `Cập nhật: ${new Date(selectedDoc.lastIngestedAt).toLocaleDateString('vi-VN')}`
+                                                    : 'Áp dụng hiện hành'}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenModal(info.modalTab)}
+                                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+                                            >
+                                                <span>{info.actionLabel}</span>
+                                                <ArrowRight size={14} />
+                                            </button>
+                                        </div>
+                                    </>
+                                );
+                            })()}
+                        </div>
                     </div>
                 </div>
             )}
 
-            {/* DANH SÁCH BÀI VIẾT CHÍNH SÁCH & HƯỚNG DẪN */}
-            <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span>Hiển thị <strong>{filteredDocs.length}</strong> bài viết hướng dẫn</span>
-                    <button
-                        type="button"
-                        onClick={fetchKbDocuments}
-                        className="flex items-center gap-1 text-[#5B3DF5] hover:text-indigo-800 font-semibold cursor-pointer"
-                    >
-                        <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-                        <span>Tải lại</span>
-                    </button>
-                </div>
-
-                {loading ? (
-                    <div className="bg-white rounded-2xl border border-[#EAECEF] p-8 text-center text-xs text-slate-400 space-y-2">
-                        <RefreshCw size={20} className="animate-spin mx-auto text-[#5B3DF5]" />
-                        <p>Đang tải danh sách bài viết hướng dẫn...</p>
-                    </div>
-                ) : filteredDocs.length === 0 ? (
-                    <div className="bg-white rounded-2xl border border-[#EAECEF] p-8 text-center space-y-2">
-                        <BookOpen size={32} className="mx-auto text-slate-300" />
-                        <p className="text-xs font-bold text-slate-700">Không tìm thấy bài viết nào phù hợp</p>
-                        <p className="text-[11px] text-slate-400">Thử tìm kiếm với từ khóa khác hoặc mở chat để được hỗ trợ</p>
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-1 gap-3">
-                        {filteredDocs.map((doc) => {
-                            const isExpanded = expandedDocId === doc.id;
-                            const catInfo = categoryLabels[doc.category] || { label: doc.category, color: 'bg-slate-100 text-slate-700 border-[#EAECEF]' };
-
-                            return (
-                                <div
-                                    key={doc.id}
-                                    className="bg-white rounded-2xl border border-[#EAECEF] overflow-hidden shadow-xs hover:border-indigo-300 transition"
-                                >
-                                    <div
-                                        onClick={() => setExpandedDocId(isExpanded ? null : doc.id)}
-                                        className="p-4 sm:p-5 flex items-start justify-between gap-4 cursor-pointer"
-                                    >
-                                        <div className="space-y-1.5 flex-1">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${catInfo.color}`}>
-                                                    {catInfo.label}
-                                                </span>
-                                                <span className="px-1.5 py-0.5 bg-slate-100 text-[#5C606C] font-semibold rounded text-[10px]">
-                                                    Phiên bản {doc.version}
-                                                </span>
-                                            </div>
-
-                                            <h3 className="font-bold text-sm sm:text-base text-[#0F1115] leading-snug hover:text-[#5B3DF5] transition">
-                                                {doc.title}
-                                            </h3>
-
-                                            <p className="text-xs text-slate-500 line-clamp-2">
-                                                Tài liệu hướng dẫn chính thức của LotusCare. Nhấn để xem tóm tắt chính sách và gửi yêu cầu hỗ trợ nhanh.
-                                            </p>
-                                        </div>
-
-                                        <ChevronDown
-                                            size={20}
-                                            className={`text-slate-400 shrink-0 transition-transform duration-200 mt-1 ${
-                                                isExpanded ? 'rotate-180 text-[#5B3DF5]' : ''
-                                            }`}
-                                        />
-                                    </div>
-
-                                    {/* CHI TIẾT TÀI LIỆU KHI MỞ RỘNG */}
-                                    {isExpanded && (
-                                        <div className="px-5 pb-5 pt-2 border-t border-[#F0F1F3] bg-[#FCFCFD] space-y-3 text-xs text-slate-700">
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] p-3 rounded-xl bg-white border border-[#EAECEF]">
-                                                <div>
-                                                    <span className="text-slate-500 block">Danh mục:</span>
-                                                    <strong className="text-slate-800">{catInfo.label}</strong>
-                                                </div>
-                                                <div>
-                                                    <span className="text-slate-500 block">Phiên bản:</span>
-                                                    <strong className="text-[#4C30DC]">v{doc.version}</strong>
-                                                </div>
-                                                <div>
-                                                    <span className="text-slate-500 block">Ngôn ngữ:</span>
-                                                    <strong className="text-slate-800 uppercase">{doc.language || 'vi'}</strong>
-                                                </div>
-                                            </div>
-
-                                            <div className="bg-white p-3.5 rounded-xl border border-[#EAECEF] space-y-2">
-                                                <div className="flex items-center gap-1.5 text-[#4C30DC] font-bold text-xs">
-                                                    <Sparkles size={14} />
-                                                    <span>Tóm tắt chính sách áp dụng:</span>
-                                                </div>
-                                                <p className="text-[#5C606C] leading-relaxed">
-                                                    {doc.category === 'POLICY' && (
-                                                        'Khách hàng có quyền yêu cầu hoàn tiền hoặc đổi mới sản phẩm lỗi kỹ thuật trong vòng 7 ngày kể từ khi nhận hàng (tùy chính sách áp dụng theo từng đơn). Hệ thống phân cấp duyệt: Đơn ≤ 500.000đ được duyệt tự động sau khi kiểm tra hợp lệ; đơn > 500.000đ đến 5.000.000đ duyệt bởi Trưởng nhóm CSKH; đơn > 5.000.000đ duyệt bởi Quản lý.'
-                                                    )}
-                                                    {doc.category === 'WARRANTY' && (
-                                                        'Thời hạn bảo hành 12 – 24 tháng theo số Serial thiết bị. Khách hàng có 3 hình thức tiếp nhận: Gửi qua bưu điện, mang trực tiếp đến trạm bảo hành LotusCare, hoặc kỹ thuật viên hỗ trợ tận nơi. Bạn có thể xem số serial trong mục Đơn hàng của tôi.'
-                                                    )}
-                                                    {doc.category === 'SHIPPING' && (
-                                                        'Bạn chỉ cần cung cấp mã đơn hàng trong mục Đơn hàng của tôi hoặc qua cửa sổ Chat hỗ trợ để nhân viên kiểm tra trạng thái giao hàng và hỗ trợ xử lý kịp thời.'
-                                                    )}
-                                                    {doc.category === 'COMPLAINT' && (
-                                                        'Phản ánh chất lượng dịch vụ được chuyển trực tiếp đến bộ phận phụ trách và Ban Quản lý. Khiếu nại mức Khẩn cấp (P1) có thời gian phản hồi mục tiêu ≤ 15 phút và xử lý mục tiêu ≤ 2 giờ.'
-                                                    )}
-                                                    {doc.category === 'SLA' && (
-                                                        'Thời gian phản hồi / giải quyết mục tiêu theo quy tắc SLA của hệ thống: P1 (Khẩn cấp) phản hồi ≤ 15 phút, giải quyết ≤ 4 giờ (khiếu nại ≤ 2 giờ); P2 (Cao) phản hồi ≤ 1 giờ, giải quyết ≤ 24 giờ (hoàn tiền ≤ 12 giờ); P3 (Trung bình) phản hồi ≤ 24 giờ, giải quyết ≤ 72 giờ; P4 (Thấp) phản hồi ≤ 48 giờ, giải quyết ≤ 120 giờ.'
-                                                    )}
-                                                    {doc.category === 'ORDER_LOOKUP' && (
-                                                        'Bạn có thể tra cứu trực tiếp bằng mã đơn hàng hoặc số Serial thiết bị qua cửa sổ Chat hỗ trợ hoặc tại trang Đơn hàng của tôi sau khi đăng nhập.'
-                                                    )}
-                                                </p>
-                                            </div>
-
-                                            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-                                                <span className="text-[10px] text-slate-400">
-                                                    Cập nhật lúc: {doc.lastIngestedAt ? new Date(doc.lastIngestedAt).toLocaleString('vi-VN') : 'Mới đây'}
-                                                </span>
-                                                
-                                                {/* NÚT THAO TÁC TRỰC TIẾP TỪ BÀI VIẾT */}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        const targetType: ModalActionType = 
-                                                            doc.category === 'WARRANTY' ? 'WARRANTY' :
-                                                            doc.category === 'POLICY' ? 'REFUND' :
-                                                            doc.category === 'COMPLAINT' ? 'COMPLAINT' : 'SHIPPING';
-                                                        handleOpenModal(targetType);
-                                                    }}
-                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F4F3FF] hover:bg-indigo-100 text-[#4C30DC] font-bold text-xs transition cursor-pointer"
-                                                >
-                                                    <span>Gửi yêu cầu theo chính sách này</span>
-                                                    <ArrowRight size={13} />
-                                                </button>
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
-            </div>
-
-            {/* CALLOUT ACTION BOX */}
-            <div className="p-5 rounded-2xl bg-[#F4F3FF] border border-indigo-100 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="space-y-1 text-center sm:text-left">
-                    <h4 className="font-bold text-sm text-indigo-950">Chưa tìm thấy giải đáp cho vấn đề của bạn?</h4>
-                    <p className="text-xs text-[#4C30DC]">Chat ngay với Trợ lý AI ở góc phải hoặc gửi Phiếu hỗ trợ mới để được giải quyết.</p>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Link
-                        href="/user/chat"
-                        className="px-4 py-2 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-bold text-xs transition flex items-center gap-1.5 shadow-xs"
-                    >
-                        <MessageSquare size={14} />
-                        <span>Mở Live Chat AI</span>
-                    </Link>
-                    <button
-                        type="button"
-                        onClick={() => handleOpenModal('WARRANTY')}
-                        className="px-4 py-2 rounded-xl bg-white border border-[#DDD6FE] text-[#4C30DC] hover:bg-[#F4F3FF] font-bold text-xs transition cursor-pointer"
-                    >
-                        <span>Gửi Yêu Cầu Mới</span>
-                    </button>
-                </div>
-            </div>
-
-            {/* ======================================================== */}
-            {/* POPUP MODAL CHỌN VÀ GỬI BẢO HÀNH / ĐỔI TRẢ / KHIẾU NẠI   */}
-            {/* ======================================================== */}
+            {/* QUICK SERVICE REQUEST MODAL (4 TABS: WARRANTY / REFUND / COMPLAINT / SHIPPING) */}
             {isModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-                    <div 
-                        className="bg-white rounded-[18px] shadow-2xl w-full max-w-xl overflow-hidden border border-[#EAECEF] flex flex-col max-h-[90vh]"
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    onClick={() => setIsModalOpen(false)}
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-[2px]"
+                >
+                    <div
+                        className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        {/* MODAL HEADER */}
-                        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                        <div className="px-6 py-4 bg-[#0B1C34] text-white flex items-center justify-between shrink-0">
                             <div>
-                                <h3 className="font-semibold text-base sm:text-lg flex items-center gap-2">
-                                    <Sparkles size={18} className="text-amber-400" />
-                                    <span>Gửi Yêu Cầu Dịch Vụ Khách Hàng</span>
-                                </h3>
-                                <p className="text-xs text-slate-300 mt-0.5">
-                                    Chọn loại yêu cầu bên dưới để hệ thống chuyển đến bộ phận chuyên trách
+                                <h3 className="font-bold text-[17px]">Gửi yêu cầu dịch vụ khách hàng</h3>
+                                <p className="text-[12.5px] text-slate-300 mt-0.5">
+                                    Chọn loại yêu cầu để hệ thống chuyển thẳng tới bộ phận phụ trách
                                 </p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setIsModalOpen(false)}
-                                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer"
+                                aria-label="Đóng biểu mẫu"
+                                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer"
                             >
                                 <X size={16} />
                             </button>
                         </div>
 
-                        {/* SUCCESS SCREEN */}
                         {submitSuccess ? (
                             <div className="p-6 sm:p-8 text-center space-y-4 overflow-y-auto">
-                                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-                                    <CheckCircle2 size={36} />
+                                <div className="w-14 h-14 rounded-full bg-emerald-50 border border-emerald-200 text-[#10B981] flex items-center justify-center mx-auto">
+                                    <CheckCircle2 size={30} />
                                 </div>
 
                                 <div className="space-y-1">
-                                    <h4 className="text-lg font-semibold text-[#0F1115]">{submitSuccess.title}</h4>
-                                    <p className="text-xs text-[#5C606C] max-w-md mx-auto">{submitSuccess.description}</p>
+                                    <h4 className="text-[18px] font-bold text-[#0B1B34]">{submitSuccess.title}</h4>
+                                    <p className="text-[13.5px] text-[#526077] max-w-md mx-auto">
+                                        {submitSuccess.description}
+                                    </p>
                                 </div>
 
-                                <div className="p-4 rounded-2xl bg-[#FCFCFD] border border-[#EAECEF] space-y-2 text-left max-w-md mx-auto">
+                                <div className="p-4 rounded-xl bg-[#F4F7FB] border border-slate-200/80 space-y-2 text-left max-w-md mx-auto text-[13px]">
                                     <div className="flex items-center justify-between">
-                                        <span className="text-xs text-slate-500">Mã hồ sơ:</span>
+                                        <span className="text-[#64748B]">Mã hồ sơ</span>
                                         <div className="flex items-center gap-1.5">
-                                            <span className="font-mono font-bold text-sm text-[#5B3DF5]">{submitSuccess.code}</span>
+                                            <span className="font-mono font-bold text-[#2563EB]">{submitSuccess.code}</span>
                                             <button
                                                 type="button"
                                                 onClick={() => handleCopyCode(submitSuccess.code)}
-                                                className="p-1 text-slate-400 hover:text-[#5C606C]"
+                                                className="p-1 text-slate-400 hover:text-[#0B1B34] cursor-pointer"
                                             >
-                                                {copiedCode ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                                                {copiedCode ? (
+                                                    <Check size={14} className="text-[#10B981]" />
+                                                ) : (
+                                                    <Copy size={14} />
+                                                )}
                                             </button>
                                         </div>
                                     </div>
                                     {submitSuccess.ticketCode && (
                                         <div className="flex items-center justify-between">
-                                            <span className="text-xs text-slate-500">Mã vé hỗ trợ (Ticket):</span>
-                                            <span className="font-mono font-bold text-xs text-slate-800">{submitSuccess.ticketCode}</span>
+                                            <span className="text-[#64748B]">Mã phiếu hỗ trợ</span>
+                                            <span className="font-mono font-bold text-[#0B1B34]">
+                                                {submitSuccess.ticketCode}
+                                            </span>
                                         </div>
                                     )}
                                     <div className="flex items-center justify-between">
-                                        <span className="text-xs text-slate-500">Nhân viên phụ trách:</span>
-                                        <span className="font-bold text-xs text-emerald-600">{submitSuccess.staffName}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-xs text-slate-500">Trạng thái:</span>
-                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
-                                            Đã tiếp nhận (Open)
-                                        </span>
+                                        <span className="text-[#64748B]">Phụ trách</span>
+                                        <span className="font-semibold text-[#059669]">{submitSuccess.staffName}</span>
                                     </div>
                                 </div>
 
-                                <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2">
+                                <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
                                     <Link
                                         href={`/user/tickets?q=${encodeURIComponent(submitSuccess.ticketCode || submitSuccess.code)}`}
                                         onClick={() => setIsModalOpen(false)}
-                                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#5B3DF5] hover:bg-[#4C30DC] text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20"
+                                        className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[13.5px] transition flex items-center justify-center gap-1.5"
                                     >
                                         <FileText size={14} />
-                                        <span>Xem Tiến Trình Tại Vé Hỗ Trợ</span>
+                                        <span>Xem tiến trình phiếu</span>
                                     </Link>
                                     <button
                                         type="button"
@@ -808,305 +896,276 @@ function FaqContent() {
                                             setSubmitSuccess(null);
                                             setSubmitError(null);
                                         }}
-                                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                                        className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-[#F4F7FB] hover:bg-slate-200/70 text-[#0B1B34] font-semibold text-[13.5px] transition cursor-pointer"
                                     >
-                                        Gửi Yêu Cầu Khác
+                                        Gửi yêu cầu khác
                                     </button>
                                 </div>
                             </div>
                         ) : (
-                            /* BIỂU MẪU NHẬP LIỆU */
                             <div className="flex flex-col flex-1 overflow-hidden">
-                                {/* TAB HEADER CHỌN LOẠI YÊU CẦU */}
-                                <div className="grid grid-cols-4 border-b border-[#EAECEF] bg-[#FCFCFD] shrink-0">
-                                    <button
-                                        type="button"
-                                        onClick={() => setActiveTab('WARRANTY')}
-                                        className={`py-3 px-2 text-center text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 border-b-2 cursor-pointer ${
-                                            activeTab === 'WARRANTY'
-                                                ? 'border-amber-500 text-amber-700 bg-white'
-                                                : 'border-transparent text-slate-500 hover:text-[#0F1115]'
-                                        }`}
-                                    >
-                                        <Shield size={14} className={activeTab === 'WARRANTY' ? 'text-amber-500' : ''} />
-                                        <span>Bảo Hành</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActiveTab('REFUND')}
-                                        className={`py-3 px-2 text-center text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 border-b-2 cursor-pointer ${
-                                            activeTab === 'REFUND'
-                                                ? 'border-blue-600 text-[#4C30DC] bg-white'
-                                                : 'border-transparent text-slate-500 hover:text-[#0F1115]'
-                                        }`}
-                                    >
-                                        <RotateCcw size={14} className={activeTab === 'REFUND' ? 'text-[#5B3DF5]' : ''} />
-                                        <span>Đổi Trả</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActiveTab('COMPLAINT')}
-                                        className={`py-3 px-2 text-center text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 border-b-2 cursor-pointer ${
-                                            activeTab === 'COMPLAINT'
-                                                ? 'border-rose-600 text-rose-700 bg-white'
-                                                : 'border-transparent text-slate-500 hover:text-[#0F1115]'
-                                        }`}
-                                    >
-                                        <AlertTriangle size={14} className={activeTab === 'COMPLAINT' ? 'text-rose-600' : ''} />
-                                        <span>Khiếu Nại</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActiveTab('SHIPPING')}
-                                        className={`py-3 px-2 text-center text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 border-b-2 cursor-pointer ${
-                                            activeTab === 'SHIPPING'
-                                                ? 'border-emerald-600 text-emerald-700 bg-white'
-                                                : 'border-transparent text-slate-500 hover:text-[#0F1115]'
-                                        }`}
-                                    >
-                                        <Truck size={14} className={activeTab === 'SHIPPING' ? 'text-emerald-600' : ''} />
-                                        <span>Đơn Hàng</span>
-                                    </button>
+                                <div className="grid grid-cols-4 border-b border-slate-200 bg-[#F4F7FB] shrink-0">
+                                    {[
+                                        { key: 'WARRANTY' as const, label: 'Bảo hành', icon: Shield },
+                                        { key: 'REFUND' as const, label: 'Đổi trả', icon: RotateCcw },
+                                        { key: 'COMPLAINT' as const, label: 'Khiếu nại', icon: AlertTriangle },
+                                        { key: 'SHIPPING' as const, label: 'Đơn hàng', icon: Truck },
+                                    ].map((t) => {
+                                        const Icon = t.icon;
+                                        const active = activeModalTab === t.key;
+                                        return (
+                                            <button
+                                                key={t.key}
+                                                type="button"
+                                                onClick={() => setActiveModalTab(t.key)}
+                                                className={`py-3 px-2 text-center text-[12.5px] font-semibold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 border-b-2 cursor-pointer ${
+                                                    active
+                                                        ? 'border-[#2563EB] text-[#2563EB] bg-white'
+                                                        : 'border-transparent text-[#64748B] hover:text-[#0B1B34]'
+                                                }`}
+                                            >
+                                                <Icon size={14} />
+                                                <span>{t.label}</span>
+                                            </button>
+                                        );
+                                    })}
                                 </div>
 
-                                {/* FORM BODY */}
                                 <form onSubmit={handleSubmitForm} className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
                                     {submitError && (
-                                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[13px] flex items-center gap-2">
                                             <AlertCircle size={15} className="shrink-0" />
                                             <span>{submitError}</span>
                                         </div>
                                     )}
 
-                                    {/* TAB 1: BẢO HÀNH */}
-                                    {activeTab === 'WARRANTY' && (
+                                    {activeModalTab === 'WARRANTY' && (
                                         <div className="space-y-3.5">
-                                            <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 text-xs">
-                                                <strong>Chính sách bảo hành:</strong> Tiếp nhận sửa chữa/bảo hành thiết bị theo số Serial. Hệ thống tự động gán kỹ thuật viên phòng Kỹ thuật xử lý.
-                                            </div>
-
                                             <div>
-                                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                                <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
                                                     Số Serial thiết bị <span className="text-rose-500">*</span>
                                                 </label>
                                                 <input
                                                     type="text"
-                                                    value={warrantyForm.serialNumber}
-                                                    onChange={(e) => setWarrantyForm({ ...warrantyForm, serialNumber: e.target.value })}
-                                                    placeholder="Nhập số serial trên thiết bị hoặc trong mục Đơn hàng"
                                                     required
-                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm font-mono focus:outline-none focus:border-amber-500"
+                                                    value={warrantyForm.serialNumber}
+                                                    onChange={(e) =>
+                                                        setWarrantyForm({ ...warrantyForm, serialNumber: e.target.value })
+                                                    }
+                                                    placeholder="VD: SN-LAN-2026-01"
+                                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] font-mono text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                 />
                                             </div>
-
                                             <div>
-                                                <label className="block text-xs font-bold text-slate-700 mb-1">
-                                                    Hình thức tiếp nhận bảo hành
+                                                <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
+                                                    Hình thức tiếp nhận
                                                 </label>
                                                 <select
                                                     value={warrantyForm.serviceType}
-                                                    onChange={(e) => setWarrantyForm({ ...warrantyForm, serviceType: e.target.value })}
-                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-amber-500"
+                                                    onChange={(e) =>
+                                                        setWarrantyForm({ ...warrantyForm, serviceType: e.target.value })
+                                                    }
+                                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                 >
-                                                    <option value="SEND_IN">Gửi qua Bưu điện (Miễn cước VNPost theo hợp đồng)</option>
-                                                    <option value="CARRY_IN">Mang trực tiếp đến Trạm dịch vụ LotusCare</option>
-                                                    <option value="ON_SITE">Kỹ thuật viên hỗ trợ tận nơi (Dành cho thiết bị lớn)</option>
+                                                    <option value="SEND_IN">Gửi qua bưu điện (miễn phí 2 chiều)</option>
+                                                    <option value="CARRY_IN">Mang trực tiếp đến trạm LotusCare</option>
+                                                    <option value="ON_SITE">Kỹ thuật viên hỗ trợ tận nơi</option>
                                                 </select>
                                             </div>
-
                                             <div>
-                                                <label className="block text-xs font-bold text-slate-700 mb-1">
-                                                    Mô tả tình trạng lỗi kỹ thuật
+                                                <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
+                                                    Mô tả lỗi kỹ thuật
                                                 </label>
                                                 <textarea
                                                     rows={3}
                                                     value={warrantyForm.issueDescription}
-                                                    onChange={(e) => setWarrantyForm({ ...warrantyForm, issueDescription: e.target.value })}
-                                                    placeholder="Mô tả hiện tượng lỗi (ví dụ: máy không lên nguồn, rè loa, mất kết nối Bluetooth...)"
-                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-amber-500"
+                                                    onChange={(e) =>
+                                                        setWarrantyForm({ ...warrantyForm, issueDescription: e.target.value })
+                                                    }
+                                                    placeholder="Mô tả tình trạng thiết bị..."
+                                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                 />
                                             </div>
                                         </div>
                                     )}
 
-                                    {/* TAB 2: ĐỔI TRẢ */}
-                                    {activeTab === 'REFUND' && (
+                                    {activeModalTab === 'REFUND' && (
                                         <div className="space-y-3.5">
-                                            <div className="p-3 rounded-xl bg-[#F4F3FF]/80 border border-[#DDD6FE] text-blue-900 text-xs">
-                                                <strong>Chính sách đổi trả:</strong> Áp dụng đổi trả / hoàn tiền trong 7 ngày. Đơn ≤ 500k tự động duyệt, đơn ≤ 5 triệu Trưởng nhóm duyệt, đơn &gt; 5 triệu Giám đốc duyệt.
-                                            </div>
-
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                 <div>
-                                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                                    <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
                                                         Mã đơn hàng <span className="text-rose-500">*</span>
                                                     </label>
                                                     <input
                                                         type="text"
-                                                        value={refundForm.orderCode}
-                                                        onChange={(e) => setRefundForm({ ...refundForm, orderCode: e.target.value })}
-                                                        placeholder="Nhập mã đơn hàng của bạn"
                                                         required
-                                                        className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm font-mono focus:outline-none focus:border-[#5B3DF5]"
+                                                        value={refundForm.orderCode}
+                                                        onChange={(e) =>
+                                                            setRefundForm({ ...refundForm, orderCode: e.target.value })
+                                                        }
+                                                        placeholder="VD: DH-2101"
+                                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] font-mono text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                     />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                                    <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
                                                         Số tiền đề xuất hoàn (VNĐ)
                                                     </label>
                                                     <input
                                                         type="number"
                                                         min={1}
                                                         value={refundForm.amount}
-                                                        onChange={(e) => setRefundForm({ ...refundForm, amount: e.target.value })}
-                                                        placeholder="Để trống để hoàn toàn bộ đơn"
-                                                        className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-[#5B3DF5]"
+                                                        onChange={(e) =>
+                                                            setRefundForm({ ...refundForm, amount: e.target.value })
+                                                        }
+                                                        placeholder="Để trống để hoàn toàn bộ"
+                                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                     />
                                                 </div>
                                             </div>
-
                                             <div>
-                                                <label className="block text-xs font-bold text-slate-700 mb-1">
-                                                    Lý do yêu cầu đổi trả / hoàn tiền
+                                                <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
+                                                    Lý do đổi trả / hoàn tiền
                                                 </label>
                                                 <select
                                                     value={refundForm.reason}
-                                                    onChange={(e) => setRefundForm({ ...refundForm, reason: e.target.value })}
-                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-[#5B3DF5]"
+                                                    onChange={(e) =>
+                                                        setRefundForm({ ...refundForm, reason: e.target.value })
+                                                    }
+                                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                 >
-                                                    <option value="Sản phẩm lỗi kỹ thuật trong 7 ngày">Sản phẩm lỗi kỹ thuật trong 7 ngày</option>
-                                                    <option value="Hàng bể vỡ do quá trình vận chuyển">Hàng bể vỡ do quá trình vận chuyển</option>
-                                                    <option value="Giao sai mẫu mã, chủng loại so với đơn đặt">Giao sai mẫu mã, chủng loại so với đơn đặt</option>
-                                                    <option value="Sản phẩm không đúng với thông số mô tả">Sản phẩm không đúng với thông số mô tả</option>
-                                                    <option value="Khách hàng đổi ý, không có nhu cầu sử dụng">Khách hàng đổi ý, không có nhu cầu sử dụng</option>
+                                                    <option value="Sản phẩm lỗi kỹ thuật trong 7 ngày">
+                                                        Sản phẩm lỗi kỹ thuật trong 7 ngày
+                                                    </option>
+                                                    <option value="Hàng bể vỡ do quá trình vận chuyển">
+                                                        Hàng bể vỡ do quá trình vận chuyển
+                                                    </option>
+                                                    <option value="Giao sai mẫu mã, chủng loại so với đơn đặt">
+                                                        Giao sai mẫu mã, chủng loại so với đơn đặt
+                                                    </option>
+                                                    <option value="Sản phẩm không đúng với thông số mô tả">
+                                                        Sản phẩm không đúng với thông số mô tả
+                                                    </option>
                                                 </select>
                                             </div>
-
                                             <div>
-                                                <label className="block text-xs font-bold text-slate-700 mb-1">
-                                                    Link ảnh / video bằng chứng (nếu có)
+                                                <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
+                                                    Link ảnh / video bằng chứng (tùy chọn)
                                                 </label>
                                                 <input
                                                     type="url"
                                                     value={refundForm.evidenceUrl}
-                                                    onChange={(e) => setRefundForm({ ...refundForm, evidenceUrl: e.target.value })}
+                                                    onChange={(e) =>
+                                                        setRefundForm({ ...refundForm, evidenceUrl: e.target.value })
+                                                    }
                                                     placeholder="https://..."
-                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-[#5B3DF5]"
+                                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                 />
                                             </div>
                                         </div>
                                     )}
 
-                                    {/* TAB 3: KHIẾU NẠI */}
-                                    {activeTab === 'COMPLAINT' && (
+                                    {activeModalTab === 'COMPLAINT' && (
                                         <div className="space-y-3.5">
-                                            <div className="p-3 rounded-xl bg-rose-50/80 border border-rose-200 text-rose-900 text-xs">
-                                                <strong>Quy trình khiếu nại:</strong> Khiếu nại dịch vụ được chuyển thẳng đến Ban Quản trị & Trưởng bộ phận phụ trách. Cam kết phản hồi SLA ≤ 15 phút.
-                                            </div>
-
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                 <div>
-                                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                                    <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
                                                         Phân loại khiếu nại
                                                     </label>
                                                     <select
                                                         value={complaintForm.type}
-                                                        onChange={(e) => setComplaintForm({ ...complaintForm, type: e.target.value })}
-                                                        className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-rose-500"
+                                                        onChange={(e) =>
+                                                            setComplaintForm({ ...complaintForm, type: e.target.value })
+                                                        }
+                                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                     >
                                                         <option value="STAFF">Thái độ phục vụ của nhân viên</option>
-                                                        <option value="DELIVERY">Vận chuyển & Giao hàng chậm trễ</option>
-                                                        <option value="PRODUCT">Chất lượng sản phẩm không đảm bảo</option>
-                                                        <option value="PAYMENT">Vấn đề thanh toán & trừ tiền</option>
+                                                        <option value="DELIVERY">Vận chuyển &amp; giao hàng chậm</option>
+                                                        <option value="PRODUCT">Chất lượng sản phẩm</option>
+                                                        <option value="PAYMENT">Thanh toán &amp; hoàn tiền</option>
                                                         <option value="OTHER">Vấn đề khác</option>
                                                     </select>
                                                 </div>
-
                                                 <div>
-                                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                                    <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
                                                         Mức độ nghiêm trọng
                                                     </label>
                                                     <select
                                                         value={complaintForm.severity}
-                                                        onChange={(e) => setComplaintForm({ ...complaintForm, severity: e.target.value })}
-                                                        className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-rose-500"
+                                                        onChange={(e) =>
+                                                            setComplaintForm({ ...complaintForm, severity: e.target.value })
+                                                        }
+                                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                     >
-                                                        <option value="CRITICAL">P1 - Khẩn cấp (phản hồi ≤ 15p, xử lý ≤ 2h)</option>
-                                                        <option value="MAJOR">P2 - Nghiêm trọng (phản hồi ≤ 1h, xử lý ≤ 12h)</option>
-                                                        <option value="MINOR">P3 - Tiêu chuẩn (phản hồi ≤ 24h, xử lý ≤ 72h)</option>
+                                                        <option value="CRITICAL">Khẩn cấp (P1 · phản hồi ≤ 15p)</option>
+                                                        <option value="MAJOR">Nghiêm trọng (P2 · phản hồi ≤ 1h)</option>
+                                                        <option value="MINOR">Tiêu chuẩn (P3 · phản hồi ≤ 24h)</option>
                                                     </select>
                                                 </div>
                                             </div>
-
                                             <div>
-                                                <label className="block text-xs font-bold text-slate-700 mb-1">
-                                                    Chi tiết sự việc phản ánh <span className="text-rose-500">*</span>
+                                                <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
+                                                    Nội dung phản ánh <span className="text-rose-500">*</span>
                                                 </label>
                                                 <textarea
                                                     rows={3}
-                                                    value={complaintForm.description}
-                                                    onChange={(e) => setComplaintForm({ ...complaintForm, description: e.target.value })}
-                                                    placeholder="Vui lòng cung cấp chi tiết sự việc, thời gian xảy ra, nhân viên hoặc shipper liên quan..."
                                                     required
-                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-rose-500"
+                                                    value={complaintForm.description}
+                                                    onChange={(e) =>
+                                                        setComplaintForm({ ...complaintForm, description: e.target.value })
+                                                    }
+                                                    placeholder="Mô tả chi tiết sự việc cần xử lý..."
+                                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                 />
                                             </div>
                                         </div>
                                     )}
 
-                                    {/* TAB 4: VẬN CHUYỂN */}
-                                    {activeTab === 'SHIPPING' && (
+                                    {activeModalTab === 'SHIPPING' && (
                                         <div className="space-y-3.5">
-                                            <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-emerald-900 text-xs">
-                                                <strong>Hỗ trợ vận chuyển:</strong> Kiểm tra lộ trình đơn hàng, hỗ trợ giục đơn hoặc cập nhật lại địa chỉ nhận hàng kết nối trực tiếp đối tác GHN / GHTK / VNPost.
-                                            </div>
-
                                             <div>
-                                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                                <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
                                                     Mã đơn hàng cần hỗ trợ
                                                 </label>
                                                 <input
                                                     type="text"
                                                     value={shippingForm.orderCode}
-                                                    onChange={(e) => setShippingForm({ ...shippingForm, orderCode: e.target.value })}
-                                                    placeholder="Nhập mã đơn hàng cần kiểm tra"
-                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm font-mono focus:outline-none focus:border-emerald-500"
+                                                    onChange={(e) =>
+                                                        setShippingForm({ ...shippingForm, orderCode: e.target.value })
+                                                    }
+                                                    placeholder="VD: DH-2103"
+                                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] font-mono text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                 />
                                             </div>
-
                                             <div>
-                                                <label className="block text-xs font-bold text-slate-700 mb-1">
-                                                    Nội dung yêu cầu giao vận
+                                                <label className="block text-[12.5px] font-semibold text-[#334155] mb-1">
+                                                    Nội dung yêu cầu
                                                 </label>
                                                 <textarea
                                                     rows={3}
                                                     value={shippingForm.content}
-                                                    onChange={(e) => setShippingForm({ ...shippingForm, content: e.target.value })}
-                                                    placeholder="Ví dụ: Đơn hàng giao trễ 2 ngày, xin kiểm tra vị trí bưu phẩm..."
-                                                    className="w-full px-3 py-2 rounded-xl border border-[#EAECEF] text-xs sm:text-sm focus:outline-none focus:border-emerald-500"
+                                                    onChange={(e) =>
+                                                        setShippingForm({ ...shippingForm, content: e.target.value })
+                                                    }
+                                                    placeholder="Mô tả vấn đề giao hàng bạn gặp phải..."
+                                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] text-[#0B1B34] focus:outline-none focus:border-[#2563EB]"
                                                 />
                                             </div>
                                         </div>
                                     )}
 
-                                    {/* FOOTER NÚT BẤM */}
-                                    <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#F0F1F3]">
+                                    <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
                                         <button
                                             type="button"
                                             onClick={() => setIsModalOpen(false)}
-                                            className="px-4 py-2 rounded-xl text-[#5C606C] hover:bg-slate-100 font-semibold text-xs cursor-pointer"
+                                            className="px-4 py-2 rounded-lg text-[#475569] hover:bg-slate-100 font-semibold text-[13.5px] cursor-pointer"
                                         >
                                             Hủy bỏ
                                         </button>
                                         <button
                                             type="submit"
                                             disabled={submitting}
-                                            className={`px-5 py-2.5 rounded-xl text-white font-bold text-xs transition flex items-center gap-2 shadow-md cursor-pointer ${
-                                                activeTab === 'WARRANTY' ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20' :
-                                                activeTab === 'REFUND' ? 'bg-[#5B3DF5] hover:bg-[#4C30DC] shadow-blue-600/20' :
-                                                activeTab === 'COMPLAINT' ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20' :
-                                                'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
-                                            }`}
+                                            className="px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[13.5px] transition inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
                                         >
                                             {submitting ? (
                                                 <>
@@ -1116,12 +1175,7 @@ function FaqContent() {
                                             ) : (
                                                 <>
                                                     <Send size={14} />
-                                                    <span>
-                                                        {activeTab === 'WARRANTY' && 'Gửi Phiếu Bảo Hành'}
-                                                        {activeTab === 'REFUND' && 'Gửi Yêu Cầu Đổi Trả'}
-                                                        {activeTab === 'COMPLAINT' && 'Gửi Khiếu Nại Dịch Vụ'}
-                                                        {activeTab === 'SHIPPING' && 'Gửi Yêu Cầu Hỗ Trợ Đơn'}
-                                                    </span>
+                                                    <span>Gửi yêu cầu</span>
                                                 </>
                                             )}
                                         </button>
@@ -1132,19 +1186,19 @@ function FaqContent() {
                     </div>
                 </div>
             )}
-            </div>
         </div>
     );
 }
 
 export default function FaqPage() {
     return (
-        <Suspense fallback={
-            <div className="bg-white rounded-[18px] border border-[#EAECEF] p-8 text-center text-xs text-slate-400 space-y-2">
-                <RefreshCw size={24} className="animate-spin mx-auto text-[#5B3DF5]" />
-                <p>Đang tải Trung Tâm Trợ Giúp...</p>
-            </div>
-        }>
+        <Suspense
+            fallback={
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 text-center text-[14px] text-[#64748B]">
+                    Đang tải Trung tâm trợ giúp...
+                </div>
+            }
+        >
             <FaqContent />
         </Suspense>
     );
