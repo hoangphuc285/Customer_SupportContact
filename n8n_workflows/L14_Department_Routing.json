@@ -190,7 +190,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT t.id, t.ticket_code, t.intent, t.sentiment, t.urgency, t.category, t.channel, t.language,\n       t.risk_score, t.status, t.priority, t.assignee_id, t.department_id, t.customer_id,\n       COALESCE(c.vip, 0) AS is_vip, s.on_duty AS current_assignee_on_duty, s.active AS current_assignee_active\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nLEFT JOIN staff s ON t.assignee_id = s.id\nWHERE t.id = $1 LIMIT 1;",
+        "query": "SELECT t.id, t.ticket_code, t.intent, t.sentiment, t.urgency, t.category, t.channel, t.language,\n       t.risk_score, t.status, t.priority, t.assignee_id, t.department_id, t.customer_id,\n       COALESCE(CAST(c.vip AS UNSIGNED), 0) AS is_vip,\n       COALESCE(CAST(s.on_duty AS UNSIGNED), 0) AS current_assignee_on_duty,\n       COALESCE(CAST(s.active AS UNSIGNED), 0) AS current_assignee_active\nFROM tickets t\nLEFT JOIN customers c ON t.customer_id = c.id\nLEFT JOIN staff s ON t.assignee_id = s.id\nWHERE t.id = $1 LIMIT 1;",
         "options": {
           "queryReplacement": "={{ [$json.ticket_id] }}"
         }
@@ -268,7 +268,7 @@
           "conditions": [
             {
               "id": "de91a006-b610-5af3-8405-1bd5afde8e40",
-              "leftValue": "={{ !!$json.assignee_id && Number($json.current_assignee_on_duty || 0) === 1 && Number($json.current_assignee_active || 0) === 1 && $('Code - Nhận tham số').first().json.reason !== 'SLA_REASSIGN' && !$('Code - Nhận tham số').first().json.force_level }}",
+              "leftValue": "={{ !!$json.assignee_id && ((Array.isArray($json.current_assignee_on_duty?.data) ? $json.current_assignee_on_duty.data[0] : Number($json.current_assignee_on_duty)) === 1 || $json.current_assignee_on_duty === true) && ((Array.isArray($json.current_assignee_active?.data) ? $json.current_assignee_active.data[0] : Number($json.current_assignee_active)) === 1 || $json.current_assignee_active === true) && $('Code - Nhận tham số').first().json.reason !== 'SLA_REASSIGN' && !$('Code - Nhận tham số').first().json.force_level }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
