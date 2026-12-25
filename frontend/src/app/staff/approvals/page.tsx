@@ -112,8 +112,12 @@ export default function StaffApprovalsPage() {
                 method: 'POST',
                 headers: getAuthHeaders(),
             });
-            if (res.ok) await fetchApprovals();
-            else alert('Không thể thực hiện phê duyệt.');
+            if (res.ok) {
+                await fetchApprovals();
+            } else {
+                const err = await res.json().catch(() => null);
+                alert(err?.error || err?.message || `Không thể thực hiện phê duyệt (HTTP ${res.status}).`);
+            }
         } catch (err) {
             console.error(err);
         } finally {
@@ -254,6 +258,20 @@ export default function StaffApprovalsPage() {
                                             </span>
                                             <StatusBadge tone="neutral">Đơn: {r.orderCode}</StatusBadge>
                                             <StatusBadge dot tone="warning">Cấp: {r.approvalLevel}</StatusBadge>
+                                            {r.staffName && (
+                                                <StatusBadge tone="blue">
+                                                    Phụ trách: {r.staffName}{r.staffEmail ? ` (${r.staffEmail})` : ''}
+                                                </StatusBadge>
+                                            )}
+                                            {r.ticketId && (
+                                                <Link
+                                                    href={`/staff/tickets/${r.ticketId}`}
+                                                    className="inline-flex items-center gap-1 text-[12px] font-medium text-[#2563EB] hover:underline"
+                                                >
+                                                    <span>Ticket #{r.ticketCode || r.ticketId}</span>
+                                                    <ExternalLink size={11} />
+                                                </Link>
+                                            )}
                                             <span className="text-[12px] text-[#6B7280] ml-auto inline-flex items-center gap-1 tabular-nums">
                                                 <Clock size={12} /> {formatDate(r.createdAt)}
                                             </span>

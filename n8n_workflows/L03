@@ -130,6 +130,10 @@
             },
             {
               "name": "direction"
+            },
+            {
+              "name": "target_lang",
+              "type": "string"
             }
           ]
         }
@@ -400,7 +404,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Bạn là chuyên viên chăm sóc khách hàng quốc tế. Hãy dịch câu trả lời sau đây sang ngôn ngữ của khách hàng (Mã ngôn ngữ đích: {{ $json.target_lang || $json.body?.target_lang || 'en' }}):\n\"\"\"{{ $json.text || $json.content || $json.body?.text }}\"\"\"\n\nYÊU CẦU:\n1. Văn phong lịch sự, trang trọng, chân thành và tôn trọng khách hàng (Customer service polite tone).\n2. GIỮ NGUYÊN các mã định danh: Mã đơn hàng, mã ticket, số serial, số tiền, tên thương hiệu, đường link.\n3. Chỉ trả về nội dung đã dịch sang ngôn ngữ đích.",
+        "text": "=Bạn là chuyên viên chăm sóc khách hàng quốc tế. Hãy dịch câu trả lời sau đây sang ngôn ngữ của khách hàng (Mã ngôn ngữ đích: {{ $json.target_lang || $json.language || $json.body?.target_lang || 'en' }}):\n\"\"\"{{ $json.text || $json.message || $json.content || $json.body?.text || $json.body?.message }}\"\"\"\n\nYÊU CẦU:\n1. Văn phong lịch sự, trang trọng, chân thành và tôn trọng khách hàng (Customer service polite tone).\n2. GIỮ NGUYÊN các mã định danh: Mã đơn hàng, mã ticket, số serial, số tiền, tên thương hiệu, đường link.\n3. Chỉ trả về nội dung đã dịch sang ngôn ngữ đích.",
         "batching": {}
       },
       "id": "c207567a-22ac-4070-9eca-06ac468d7a34",
@@ -436,7 +440,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Bạn là giám khảo kiểm định chất lượng dịch thuật. Hãy so sánh 2 văn bản tiếng Việt sau đây:\n1. Bản gốc: \"\"\"{{ $('Switch - Chiều dịch (in / out)').item?.json?.text || $('Switch - Chiều dịch (in / out)').item?.json?.body?.text }}\"\"\"\n2. Bản dịch ngược (Back-translation): \"\"\"{{ $json.text }}\"\"\"\n\nHãy chấm điểm mức độ trùng khớp ý nghĩa (semantic match) và phát hiện xem có lỗi lệch ý nghiêm trọng (sai số, sai mã, đảo nghĩa khẳng định/phủ định) hay không.\n\nBẮT BUỘC trả về JSON duy nhất:\n{\n  \"match_score\": 95,\n  \"has_critical_discrepancy\": false,\n  \"explanation\": \"Nội dung bảo toàn đúng nghĩa\"\n}",
+        "text": "=Bạn là giám khảo kiểm định chất lượng dịch thuật. Hãy so sánh 2 văn bản tiếng Việt sau đây:\n1. Bản gốc: \"\"\"{{ $('Switch - Chiều dịch (in / out)').item?.json?.text || $('Switch - Chiều dịch (in / out)').item?.json?.message || $('Switch - Chiều dịch (in / out)').item?.json?.body?.text || $('Switch - Chiều dịch (in / out)').item?.json?.body?.message }}\"\"\"\n2. Bản dịch ngược (Back-translation): \"\"\"{{ $json.text }}\"\"\"\n\nHãy chấm điểm mức độ trùng khớp ý nghĩa (semantic match) và phát hiện xem có lỗi lệch ý nghiêm trọng (sai số, sai mã, đảo nghĩa khẳng định/phủ định) hay không.\n\nBẮT BUỘC trả về JSON duy nhất:\n{\n  \"match_score\": 95,\n  \"has_critical_discrepancy\": false,\n  \"explanation\": \"Nội dung bảo toàn đúng nghĩa\"\n}",
         "batching": {}
       },
       "id": "b0c96422-8888-459e-a214-e8d2d24d63bf",
@@ -453,7 +457,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const trigger = $('Switch - Chiều dịch (in / out)').first()?.json || {};\nconst outboundTranslated = $('Basic LLM Chain (Nhánh out) - Dịch sang ngôn ngữ khách').first()?.json?.text || '';\nconst backTranslated = $('Basic LLM Chain - Back-translation sang Tiếng Việt').first()?.json?.text || '';\nconst evalText = $input.first().json.text || '{}';\n\nlet evalResult = { match_score: 90, has_critical_discrepancy: false, explanation: 'OK' };\ntry {\n  evalResult = JSON.parse(evalText.replace(/```json|```/g, '').trim());\n} catch(e) {}\n\nconst isMajorDiscrepancy = evalResult.has_critical_discrepancy === true || (evalResult.match_score < 70);\n\nreturn [{\n  json: {\n    ticket_id: trigger.ticket_id || trigger.body?.ticket_id || 0,\n    original_vietnamese: trigger.text || trigger.body?.text || '',\n    final_translated_text: outboundTranslated.trim(),\n    back_translated_text: backTranslated.trim(),\n    match_score: evalResult.match_score || 90,\n    has_major_discrepancy: isMajorDiscrepancy,\n    explanation: evalResult.explanation || 'Đạt chuẩn',\n    customer_telegram_id: trigger.customer_telegram_id || trigger.body?.customer_telegram_id || '-10022334455'\n  }\n}];"
+        "jsCode": "const trigger = $('Switch - Chiều dịch (in / out)').first()?.json || {};\nconst outboundTranslated = $('Basic LLM Chain (Nhánh out) - Dịch sang ngôn ngữ khách').first()?.json?.text || '';\nconst backTranslated = $('Basic LLM Chain - Back-translation sang Tiếng Việt').first()?.json?.text || '';\nconst evalText = $input.first().json.text || '{}';\n\nlet evalResult = { match_score: 90, has_critical_discrepancy: false, explanation: 'OK' };\ntry {\n  evalResult = JSON.parse(evalText.replace(/```json|```/g, '').trim());\n} catch(e) {}\n\nconst isMajorDiscrepancy = evalResult.has_critical_discrepancy === true || (evalResult.match_score < 70);\n\nreturn [{\n  json: {\n    ticket_id: trigger.ticket_id || trigger.body?.ticket_id || 0,\n    original_vietnamese: trigger.text || trigger.message || trigger.body?.text || trigger.body?.message || '',\n    target_language: trigger.target_lang || trigger.language || trigger.body?.target_lang || 'en',\n    final_translated_text: outboundTranslated.trim(),\n    back_translated_text: backTranslated.trim(),\n    match_score: evalResult.match_score || 90,\n    has_major_discrepancy: isMajorDiscrepancy,\n    explanation: evalResult.explanation || 'Đạt chuẩn',\n    customer_telegram_id: trigger.customer_telegram_id || trigger.body?.customer_telegram_id || '-10022334455'\n  }\n}];"
       },
       "id": "e5202c8a-20d6-4c5f-b016-e30103c7e147",
       "name": "Code - Tổng hợp đánh giá bản dịch",

@@ -353,7 +353,7 @@
     },
     {
       "parameters": {
-        "text": "={{ $json.content_original || $json.body?.content_original || $json.message || $json.body?.issue_desc || 'Khách hàng yêu cầu bảo hành thiết bị' }}",
+        "text": "={{ $json.full_conversation_context || $json.content_original || $json.message || 'Khách hàng yêu cầu bảo hành thiết bị' }}",
         "attributes": {
           "attributes": [
             {
@@ -370,7 +370,7 @@
             },
             {
               "name": "issue_description",
-              "description": "Mô tả chi tiết triệu chứng, tình trạng hỏng hóc hoặc lỗi",
+              "description": "Tóm tắt ngắn gọn bằng TIẾNG VIỆT triệu chứng hỏng hóc / lỗi kỹ thuật thực tế của thiết bị từ toàn bộ hội thoại (VD: 'Tai nghe bị hỏng sau 1 tháng sử dụng'). TUYỆT ĐỐI KHÔNG chỉ ghi mỗi mã đơn hàng hay số serial.",
               "required": true
             },
             {
@@ -634,7 +634,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Bạn là chuyên gia phân loại kỹ thuật bảo hành. Dựa vào triệu chứng mô tả lỗi sau:\n- Sản phẩm: {{ $('Code - Kiểm tra ngày hết hạn bảo hành').first()?.json.product_name }}\n- Mô tả lỗi: {{ $('Information Extractor').first()?.json?.output?.issue_description || $('Code - Chuẩn hóa đầu vào Warranty').first()?.json?.content_original }}\n\nHãy phân loại nguyên nhân lỗi:\n1. MANUFACTURER: Lỗi phần cứng/linh kiện tự nhiên từ nhà sản xuất (không lên nguồn không rõ lý do, lỗi màn hình sọc, phím liệt tự nhiên...)\n2. USER_DAMAGE: Lỗi do tác động người dùng (rơi vỡ, nứt móp, ẩm ướt, vào nước, cháy nổ do cắm sai điện áp...)\n3. UNKNOWN: Chưa xác định rõ, cần kỹ thuật viên mở máy thẩm định.\n\nTrả về đúng định dạng JSON:\n{\n  \"fault_type\": \"MANUFACTURER|USER_DAMAGE|UNKNOWN\",\n  \"reason_analysis\": \"giải thích ngắn gọn\",\n  \"eligibility\": \"ELIGIBLE|INELIGIBLE|NEED_INSPECTION\"\n}",
+        "text": "=Bạn là chuyên gia phân loại kỹ thuật bảo hành. Dựa vào triệu chứng mô tả lỗi và toàn bộ hội thoại sau:\n- Sản phẩm: {{ $('Code - Kiểm tra ngày hết hạn bảo hành').first()?.json.product_name }}\n- Mô tả lỗi trích xuất: {{ $('Information Extractor').first()?.json?.output?.issue_description || $('Code - Gộp ngữ cảnh hội thoại').first()?.json?.best_symptom }}\n- Ngữ cảnh đầy đủ: {{ $('Code - Gộp ngữ cảnh hội thoại').first()?.json?.full_conversation_context || $('Code - Chuẩn hóa đầu vào Warranty').first()?.json?.content_original }}\n\nHãy phân loại nguyên nhân lỗi:\n1. MANUFACTURER: Lỗi phần cứng/linh kiện tự nhiên từ nhà sản xuất (không lên nguồn không rõ lý do, lỗi màn hình sọc, phím liệt tự nhiên...)\n2. USER_DAMAGE: Lỗi do tác động người dùng (rơi vỡ, nứt móp, ẩm ướt, vào nước, cháy nổ do cắm sai điện áp...)\n3. UNKNOWN: Chưa xác định rõ, cần kỹ thuật viên mở máy thẩm định.\n\nTrả về đúng định dạng JSON:\n{\n  \"fault_type\": \"MANUFACTURER|USER_DAMAGE|UNKNOWN\",\n  \"reason_analysis\": \"giải thích ngắn gọn bằng tiếng Việt\",\n  \"eligibility\": \"ELIGIBLE|INELIGIBLE|NEED_INSPECTION\"\n}",
         "batching": {}
       },
       "id": "aa04757d-a85e-422a-a2d9-40f18bf73de4",
@@ -713,7 +713,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const prev = $('Code - Kiểm tra ngày hết hạn bảo hành').first().json;\nconst triggerData = $('Code - Chuẩn hóa đầu vào Warranty').first().json;\nconst extracted = $('Information Extractor').first()?.json?.output || {};\n\nlet aiResult = {};\ntry {\n  const aiText = $('AI Agent - Phân loại lỗi (NSX vs Người dùng)').first()?.json?.text || '{}';\n  aiResult = JSON.parse(aiText.replace(/```json|```/g, '').trim());\n} catch(e) {\n  aiResult = { fault_type: 'UNKNOWN', eligibility: 'NEED_INSPECTION' };\n}\n\nconst pref = (extracted.preferred_resolution || triggerData.preferred_resolution || 'SERVICE_CENTER').toUpperCase();\nlet resType = 'SERVICE_CENTER';\nif (pref.includes('SHIP') || pref.includes('GỬI')) resType = 'SHIP_IN';\nelse if (pref.includes('ONSITE') || pref.includes('NHÀ')) resType = 'ONSITE';\n\nlet repairFee = 0;\nif (aiResult.eligibility === 'INELIGIBLE' || !prev.is_valid_warranty) {\n  resType = 'PAID_REPAIR';\n  repairFee = 250000;\n}\n\nconst now = new Date();\nconst dateStr = now.toISOString().slice(0,10).replace(/-/g,'');\nconst randomCode = Math.floor(Math.random() * 8999 + 1000);\nconst caseCode = `WAR-${dateStr}-${randomCode}`;\n\nreturn [{\n  json: {\n    ...prev,\n    case_code: caseCode,\n    fault_type: aiResult.fault_type || 'MANUFACTURER',\n    eligibility: aiResult.eligibility || 'ELIGIBLE',\n    resolution_type: resType,\n    repair_fee: repairFee,\n    service_center: 'Trung tâm Bảo hành VKU Support - 470 Trần Đại Nghĩa, Đà Nẵng',\n    issue_desc: extracted.issue_description || triggerData.content_original || 'Yêu cầu bảo hành thiết bị',\n    ticket_id: triggerData.ticket_id || 0,\n    customer_telegram_id: prev.customer_telegram_id || triggerData.chat_id || 7919420845,\n    customer_name: prev.customer_name || triggerData.customer_name || 'Quý khách',\n    customer_email: prev.customer_email || triggerData.customer_email || 'nguyenphucphi213@gmail.com'\n  }\n}];"
+        "jsCode": "const prev = $('Code - Kiểm tra ngày hết hạn bảo hành').first().json;\nconst triggerData = $('Code - Chuẩn hóa đầu vào Warranty').first().json;\nconst extracted = $('Information Extractor').first()?.json?.output || {};\n\nlet aiResult = {};\ntry {\n  const aiText = $('AI Agent - Phân loại lỗi (NSX vs Người dùng)').first()?.json?.text || '{}';\n  aiResult = JSON.parse(aiText.replace(/```json|```/g, '').trim());\n} catch(e) {\n  aiResult = { fault_type: 'UNKNOWN', eligibility: 'NEED_INSPECTION' };\n}\n\nconst pref = (extracted.preferred_resolution || triggerData.preferred_resolution || 'SERVICE_CENTER').toUpperCase();\nlet resType = 'SERVICE_CENTER';\nif (pref.includes('SHIP') || pref.includes('GỬI')) resType = 'SHIP_IN';\nelse if (pref.includes('ONSITE') || pref.includes('NHÀ')) resType = 'ONSITE';\n\nlet repairFee = 0;\nif (aiResult.eligibility === 'INELIGIBLE' || !prev.is_valid_warranty) {\n  resType = 'PAID_REPAIR';\n  repairFee = 250000;\n}\n\nconst now = new Date();\nconst dateStr = now.toISOString().slice(0,10).replace(/-/g,'');\nconst randomCode = Math.floor(Math.random() * 8999 + 1000);\nconst caseCode = `WAR-${dateStr}-${randomCode}`;\n\nreturn [{\n  json: {\n    ...prev,\n    case_code: caseCode,\n    fault_type: aiResult.fault_type || 'MANUFACTURER',\n    eligibility: aiResult.eligibility || 'ELIGIBLE',\n    resolution_type: resType,\n    repair_fee: repairFee,\n    service_center: 'Trung tâm Bảo hành VKU Support - 470 Trần Đại Nghĩa, Đà Nẵng',\n    issue_desc: (() => {\n      const rawExt = String(extracted.issue_description || '').trim();\n      const onlyCode = /^(my )?(order|serial|mã đơn|số serial|s\\/n)?\\s*(number|code|is|:)?\\s*(DH|ORD|SN)[-_A-Z0-9]+\\.?$/i.test(rawExt);\n      const ctxSymptom = $('Code - Gộp ngữ cảnh hội thoại').first()?.json?.best_symptom || '';\n      if (rawExt && !onlyCode) return rawExt;\n      return ctxSymptom || triggerData.content_original || 'Yêu cầu bảo hành thiết bị';\n    })(),\n    ticket_id: triggerData.ticket_id || 0,\n    customer_telegram_id: prev.customer_telegram_id || triggerData.chat_id || 7919420845,\n    customer_name: prev.customer_name || triggerData.customer_name || 'Quý khách',\n    customer_email: prev.customer_email || triggerData.customer_email || 'nguyenphucphi213@gmail.com'\n  }\n}];"
       },
       "id": "c9018dd5-5cba-4a4a-a35f-d46fdb2ea356",
       "name": "Code - Chuẩn hóa Case Bảo hành",
@@ -1520,6 +1520,43 @@
         }
       },
       "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT content_original, content_translated FROM messages WHERE ticket_id = $1 AND sender_type = 'CUSTOMER' ORDER BY id ASC LIMIT 12;",
+        "options": {
+          "queryReplacement": "={{ [ Number($json.ticket_id || 0) ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        -2760,
+        120
+      ],
+      "id": "26176b33-2dba-4b05-aebe-2cb969fa854c",
+      "name": "MySQL - Lấy lịch sử tin nhắn khách",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mySql": {
+          "id": "sRWvZ8HDAQebbIOB",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const trigger = $('Code - Chuẩn hóa đầu vào Warranty').first()?.json || {};\nconst rows = $input.all().map(i => i.json).filter(r => r && (r.content_translated || r.content_original));\nconst lines = [];\nconst seen = new Set();\nfor (const r of rows) {\n  const txt = String(r.content_translated || r.content_original || '').trim();\n  if (txt && !seen.has(txt)) { seen.add(txt); lines.push(txt); }\n}\nconst cur = String(trigger.content_original || trigger.message || '').trim();\nif (cur && !seen.has(cur)) { lines.push(cur); }\nconst fullContext = lines.length > 0\n  ? 'Lịch sử tin nhắn khách hàng:\\n- ' + lines.join('\\n- ')\n  : (cur || 'Khách hàng yêu cầu bảo hành thiết bị');\nconst symptomLines = lines.filter(l => l.length >= 18 && !/^(my )?(order|serial|mã đơn|số serial|s\\/n)?\\s*(number|code|is|:)?\\s*(DH|ORD|SN)[-_A-Z0-9]+\\.?$/i.test(l));\nconst bestSymptom = symptomLines[0] || lines[0] || cur || 'Yêu cầu bảo hành thiết bị';\nreturn [{ json: { ...trigger, full_conversation_context: fullContext, best_symptom: bestSymptom } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2600,
+        120
+      ],
+      "id": "108a20d0-b7b8-4429-92b5-64ecbf08615b",
+      "name": "Code - Gộp ngữ cảnh hội thoại"
     }
   ],
   "connections": {
@@ -1549,7 +1586,7 @@
       "main": [
         [
           {
-            "node": "Information Extractor",
+            "node": "MySQL - Lấy lịch sử tin nhắn khách",
             "type": "main",
             "index": 0
           }
@@ -1971,6 +2008,28 @@
         [
           {
             "node": "Wait - Theo dõi: Nhận máy -> Đang sửa -> Xong",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL - Lấy lịch sử tin nhắn khách": {
+      "main": [
+        [
+          {
+            "node": "Code - Gộp ngữ cảnh hội thoại",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Gộp ngữ cảnh hội thoại": {
+      "main": [
+        [
+          {
+            "node": "Information Extractor",
             "type": "main",
             "index": 0
           }

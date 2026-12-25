@@ -385,7 +385,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const inp = $('Code - Nhận tham số').first().json;\nconst t = $('MySQL - Lấy ticket & khách').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r.content).reverse();\nconst history = rows.map(r => (r.sender_type === 'CUSTOMER' ? 'Khách: ' : 'Trợ lý: ') + r.content).join('\\n');\nreturn [{ json: {\n  ticket_id: inp.ticket_id,\n  message_id: inp.message_id,\n  ticket_code: t.ticket_code,\n  message: inp.message,\n  intent: inp.intent,\n  history,\n  channel: t.channel,\n  language: t.preferred_language || t.ticket_language || 'vi',\n  chat_id: t.channel === 'TELEGRAM' ? t.telegram_id : null,\n  customer_email: t.customer_email || null,\n  staff_chat_id: '7919420845'\n} }];"
+        "jsCode": "const inp = $('Code - Nhận tham số').first().json;\nconst t = $('MySQL - Lấy ticket & khách').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r.content).reverse();\nconst history = rows.map(r => (r.sender_type === 'CUSTOMER' ? 'Khách: ' : 'Trợ lý: ') + r.content).join('\\n');\nreturn [{ json: {\n  ticket_id: inp.ticket_id,\n  message_id: inp.message_id,\n  ticket_code: t.ticket_code,\n  message: inp.message,\n  intent: inp.intent,\n  history,\n  channel: t.channel,\n  language: t.ticket_language || t.preferred_language || 'vi',\n  chat_id: t.channel === 'TELEGRAM' ? t.telegram_id : null,\n  customer_email: t.customer_email || null,\n  staff_chat_id: '7919420845'\n} }];"
       },
       "id": "4cf03352-002c-40af-a6b2-86e4db0fd702",
       "name": "Code - Chuẩn hóa tham số đầu vào",
@@ -815,7 +815,8 @@
             "ticket_id": "={{ $json.ticket_id }}",
             "message_id": "={{ $json.message_id }}",
             "message": "={{ $json.answer }}",
-            "direction": "out"
+            "direction": "out",
+            "target_lang": "={{ $json.language }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -852,6 +853,16 @@
             {
               "id": "direction",
               "displayName": "direction",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "target_lang",
+              "displayName": "target_lang",
               "required": false,
               "defaultMatch": false,
               "display": true,

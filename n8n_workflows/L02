@@ -803,7 +803,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Hãy phân tích tin nhắn của khách hàng và lịch sử trò chuyện dưới đây để xác định ý định, cảm xúc và trích xuất các thông tin quan trọng.\n\n--- TIN NHẮN HIỆN TẠI ---\n{{ $('Call L03_Multilingual').item.json.message }}\n\n--- LỊCH SỬ 5 TIN NHẮN GẦN NHẤT ---\n{{ JSON.stringify($('Get Recent Messages').all().map(i => i.json.content_original)) }}\n--- YÊU CẦU XỬ LÝ ---\n1. Intent (Ý định): Chọn 1 trong các giá trị sau:\n   - FAQ: Hỏi đáp thông tin chung, thắc mắc về chính sách, điều khoản, thời gian đổi trả/hoàn tiền (VD: \"đổi trả trong bao lâu\", \"phí ship bao nhiêu\", \"shop ở đâu\").\n   - REFUND: Khách hàng muốn ĐỦ ĐIỀU KIỆN / YÊU CẦU THỰC HIỆN hoàn tiền cho một đơn hàng cụ thể (VD: \"tôi muốn hoàn tiền đơn DH1001\", \"sản phẩm bị lỗi cho tôi trả lại tiền\").\n   - COMPLAINT: Khiếu nại về dịch vụ/thái độ.\n   - ORDER_STATUS: Tra cứu trạng thái đơn hàng.\n   - PRODUCT_INFO: Hỏi về tính năng, giá cả sản phẩm.\n   - WARRANTY: Yêu cầu bảo hành.\n   - OTHER: Ý định khác.",
+        "text": "=Hãy phân tích tin nhắn của khách hàng và lịch sử trò chuyện dưới đây để xác định ý định, cảm xúc và trích xuất các thông tin quan trọng.\n\n--- TIN NHẮN HIỆN TẠI ---\n{{ $('Call L03_Multilingual').item.json.message }}\n\n--- LỊCH SỬ 5 TIN NHẮN GẦN NHẤT ---\n{{ JSON.stringify($('Get Recent Messages').all().map(i => i.json.content_original)) }}\n--- YÊU CẦU XỬ LÝ ---\n1. Intent (Ý định): Chọn 1 trong các giá trị sau:\n   - FAQ: Hỏi đáp thông tin chung, thắc mắc về chính sách, điều khoản, thời gian đổi trả/hoàn tiền, thời hạn/điều kiện bảo hành, quy trình, phí ship (VD: \"đổi trả trong bao lâu\", \"sản phẩm bảo hành mấy tháng\", \"How long is the warranty for my product?\", \"phí ship bao nhiêu\"). LƯU Ý: Nếu khách CHỈ hỏi thông tin/thời hạn/chính sách bảo hành hoặc hoàn tiền mà KHÔNG báo lỗi thiết bị và KHÔNG yêu cầu mở phiếu xử lý -> BẮT BUỘC chọn FAQ.\n   - REFUND: Khách hàng yêu cầu THỰC HIỆN đổi trả/hoàn tiền cho một đơn hàng cụ thể (VD: \"tôi muốn hoàn tiền đơn DH1001\", \"sản phẩm bị lỗi cho tôi trả lại tiền\").\n   - COMPLAINT: Khiếu nại về dịch vụ, giao hàng trễ, thái độ nhân viên.\n   - ORDER_STATUS: Tra cứu trạng thái, vị trí giao hàng của một đơn hàng cụ thể.\n   - PRODUCT_INFO: Hỏi về thông số, tính năng, giá cả sản phẩm.\n   - WARRANTY: Khách hàng BÁO THIẾT BỊ BỊ HỎNG/LỖI KỸ THUẬT hoặc YÊU CẦU MỞ PHIẾU / GỬI MÁY ĐI BẢO HÀNH, SỬA CHỮA (VD: \"máy bị lỗi màn hình muốn gửi bảo hành\", \"bảo hành serial SN-1001 giúp tôi\", \"my laptop is broken, I need warranty repair\").\n   - OTHER: Ý định khác.",
         "hasOutputParser": true,
         "messages": {
           "messageValues": [
@@ -1061,9 +1061,43 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        940,
-        320
+        2512,
+        464
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5544fdbc-2e4f-4fc2-9f38-0d3344c387a5",
+              "leftValue": "={{ ['COMPLAINT', 'REFUND', 'WARRANTY'].includes($('Merge AI Results').item.json?.output?.intent || '') || $('Merge AI Results').item.json?.output?.sentiment === 'VERY_NEGATIVE' || Number($('Merge AI Results').item.json?.output?.confidence ?? 1) < 0.6 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        464
+      ],
+      "id": "f5219330-d774-4da0-a0f1-c9549e921182",
+      "name": "IF - Cần nhân viên phụ trách?"
     }
   ],
   "connections": {
@@ -1103,7 +1137,7 @@
             "index": 0
           },
           {
-            "node": "Call L14_Routing (NEW)",
+            "node": "IF - Cần nhân viên phụ trách?",
             "type": "main",
             "index": 0
           }
@@ -1218,6 +1252,18 @@
             "index": 0
           }
         ]
+      ]
+    },
+    "IF - Cần nhân viên phụ trách?": {
+      "main": [
+        [
+          {
+            "node": "Call L14_Routing (NEW)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   },
