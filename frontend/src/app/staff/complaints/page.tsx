@@ -37,6 +37,7 @@ export default function StaffComplaintsPage() {
     const [loadingChat, setLoadingChat] = useState(false);
     const [replyText, setReplyText] = useState('');
     const [sendingReply, setSendingReply] = useState(false);
+    const [closingTicket, setClosingTicket] = useState(false);
     const [chatCustomerName, setChatCustomerName] = useState('Khách hàng');
 
     // Giải pháp 3 Modal state
@@ -735,6 +736,42 @@ export default function StaffComplaintsPage() {
                                             <span>Xem Ticket #{chatComplaint.ticketCode || chatComplaint.ticketId}</span>
                                             <ExternalLink size={12} />
                                         </Link>
+                                    )}
+                                    {chatComplaint.ticketId && chatComplaint.status !== 'CLOSED' && (
+                                        <button
+                                            type="button"
+                                            disabled={closingTicket}
+                                            onClick={async () => {
+                                                if (typeof window !== 'undefined' && !window.confirm(`Đóng hoàn tất Ticket #${chatComplaint.ticketCode || chatComplaint.ticketId} và khiếu nại này?`)) {
+                                                    return;
+                                                }
+                                                setClosingTicket(true);
+                                                try {
+                                                    const res = await fetch(`${API_BASE}/api/staff/tickets/${chatComplaint.ticketId}/close`, {
+                                                        method: 'POST',
+                                                        headers: getAuthHeaders(true),
+                                                        body: JSON.stringify({}),
+                                                    });
+                                                    const d = await res.json().catch(() => null);
+                                                    if (res.ok) {
+                                                        setActionMsg(d?.message || `Đã đóng hoàn tất Ticket #${chatComplaint.ticketCode || chatComplaint.ticketId}.`);
+                                                        setChatModalOpen(false);
+                                                        fetchComplaints();
+                                                    } else {
+                                                        setActionMsg(`Lỗi đóng ticket: ${d?.message || d?.error || 'Không xác định'}`);
+                                                    }
+                                                } catch {
+                                                    setActionMsg('Không thể kết nối máy chủ để đóng ticket.');
+                                                } finally {
+                                                    setClosingTicket(false);
+                                                }
+                                            }}
+                                            className="px-3 py-1 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold rounded-lg text-[11px] transition cursor-pointer flex items-center gap-1"
+                                            title="Đóng hoàn tất ticket và khiếu nại liên kết"
+                                        >
+                                            <CheckCircle2 size={12} />
+                                            <span>{closingTicket ? 'Đang đóng...' : 'Đóng Ticket'}</span>
+                                        </button>
                                     )}
                                     {chatComplaint.status !== 'RESOLVED' && chatComplaint.status !== 'CLOSED' && (
                                         <button

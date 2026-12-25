@@ -15,6 +15,8 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
 
     Optional<Complaint> findByComplaintCode(String complaintCode);
 
+    List<Complaint> findByTicketId(Long ticketId);
+
     Optional<Complaint> findFirstByTicketIdAndTypeAndStatusInOrderByIdDesc(
             Long ticketId, ComplaintType type, List<ComplaintStatus> statuses);
 

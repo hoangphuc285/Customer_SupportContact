@@ -41,6 +41,7 @@ export default function ProcessTicketDetailPage() {
     const [sendingReply, setSendingReply] = useState(false);
     const [showTranslated, setShowTranslated] = useState(true);
     const [togglingAi, setTogglingAi] = useState(false);
+    const [closingTicket, setClosingTicket] = useState(false);
 
     // Luồng L13: Modal phản hồi & giải quyết ticket qua AI
     const [showL13Modal, setShowL13Modal] = useState(false);
@@ -287,6 +288,32 @@ export default function ProcessTicketDetailPage() {
         }
     };
 
+    const handleCloseTicket = async () => {
+        if (!ticketId || closingTicket) return;
+        if (typeof window !== 'undefined' && !window.confirm(`Xác nhận đóng hoàn tất Ticket #${data?.ticket?.ticketCode || ticketId}?`)) {
+            return;
+        }
+        setClosingTicket(true);
+        setErrorMsg(null);
+        try {
+            const res = await fetch(`${API_BASE}/api/staff/tickets/${ticketId}/close`, {
+                method: 'POST',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify({}),
+            });
+            const resData = await res.json().catch(() => null);
+            if (res.ok) {
+                await fetchDetail();
+            } else {
+                setErrorMsg(resData?.message || resData?.error || 'Không thể đóng ticket lúc này.');
+            }
+        } catch {
+            setErrorMsg('Không thể kết nối máy chủ để đóng ticket.');
+        } finally {
+            setClosingTicket(false);
+        }
+    };
+
     const handleL13Submit = async (e: React.FormEvent) => {
         e.preventDefault();
         setL13Submitting(true);
@@ -467,8 +494,25 @@ export default function ProcessTicketDetailPage() {
                             title="Soạn giải pháp thô, AI Gemini trau chuốt thành lời phản hồi ân cần và gửi đa kênh"
                         >
                             <Zap size={14} />
-                            <span>Phản hồi AI & Đóng Ticket (L13)</span>
+                            <span>Phản hồi & Đổi trạng thái</span>
                         </button>
+
+                        {ticket.status === 'CLOSED' ? (
+                            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <CheckCircle2 size={14} />
+                                <span>Đã đóng (CLOSED)</span>
+                            </span>
+                        ) : (
+                            <button
+                                onClick={handleCloseTicket}
+                                disabled={closingTicket}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white transition active:scale-95 cursor-pointer"
+                                title="Đóng hoàn tất ticket và toàn bộ khiếu nại liên kết"
+                            >
+                                <CheckCircle2 size={14} />
+                                <span>{closingTicket ? 'Đang đóng...' : 'Đóng Ticket'}</span>
+                            </button>
+                        )}
                     </div>
                 </div>
 
