@@ -146,6 +146,8 @@ export default function StaffTicketListPage() {
             (t) =>
                 (t.ticketCode && t.ticketCode.toLowerCase().includes(q)) ||
                 (t.subject && t.subject.toLowerCase().includes(q)) ||
+                (t.previewMessage && t.previewMessage.toLowerCase().includes(q)) ||
+                (t.aiSummary && t.aiSummary.toLowerCase().includes(q)) ||
                 (t.customerName && t.customerName.toLowerCase().includes(q)) ||
                 (t.customerEmail && t.customerEmail.toLowerCase().includes(q))
         );
@@ -327,10 +329,30 @@ export default function StaffTicketListPage() {
                             {pagedTickets.map((t) => (
                                 <tr key={t.id} className={wsTable.tr}>
                                     <td className={wsTable.td}>
-                                        <div className="font-semibold text-[#111827]">#{t.ticketCode || t.id}</div>
-                                        <div className="text-[12px] text-[#6B7280] max-w-[260px] truncate" title={t.subject}>
-                                            {t.subject || 'Yêu cầu hỗ trợ'}
-                                        </div>
+                                        <Link
+                                            href={`/staff/tickets/${t.id}`}
+                                            className="font-semibold text-[#111827] hover:text-[#2563EB] transition-colors"
+                                        >
+                                            #{t.ticketCode || t.id}
+                                        </Link>
+                                        {t.aiSummary ? (
+                                            <div
+                                                className="text-[12px] text-[#374151] max-w-[320px] line-clamp-2 mt-0.5 leading-snug"
+                                                title={t.aiSummary}
+                                            >
+                                                <span className="inline-block mr-1.5 px-1.5 py-0.2 rounded bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE] text-[10px] font-semibold align-middle">
+                                                    AI
+                                                </span>
+                                                {t.aiSummary}
+                                            </div>
+                                        ) : (
+                                            <div
+                                                className="text-[12px] text-[#4B5563] max-w-[320px] line-clamp-2 mt-0.5 leading-snug"
+                                                title={t.previewMessage || t.subject}
+                                            >
+                                                {t.previewMessage || t.subject || 'Yêu cầu hỗ trợ'}
+                                            </div>
+                                        )}
                                     </td>
                                     <td className={wsTable.td}>
                                         <span className="font-medium text-[#111827]">{t.customerName || 'Khách vãng lai'}</span>

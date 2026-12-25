@@ -25,7 +25,8 @@ import {
     MessageSquare,
     Send,
     X,
-    Bot
+    Bot,
+    Sparkles,
 } from 'lucide-react';
 
 interface WarrantyItem {
@@ -88,6 +89,8 @@ export default function StaffWarrantyPage() {
     const [replyText, setReplyText] = useState('');
     const [sendingReply, setSendingReply] = useState(false);
     const [chatCustomerName, setChatCustomerName] = useState('Khách hàng');
+    const [chatAiSummary, setChatAiSummary] = useState<string | null>(null);
+    const [chatNextActions, setChatNextActions] = useState<string[]>([]);
 
     const fetchData = async () => {
         setLoading(true);
@@ -141,6 +144,21 @@ export default function StaffWarrantyPage() {
         COMPLETED: { label: 'Hoàn tất sửa', className: 'bg-emerald-50 text-emerald-800 border border-emerald-200' },
         CLOSED: { label: 'Đã đóng', className: 'bg-slate-100 text-slate-700 border border-slate-200' },
         REJECTED: { label: 'Từ chối', className: 'bg-rose-50 text-rose-800 border border-rose-200' },
+    };
+
+    const FAULT_TYPE_META: Record<string, { label: string; className: string }> = {
+        MANUFACTURER: { label: 'Lỗi NSX', className: 'bg-indigo-50 text-indigo-700 border border-indigo-200' },
+        USER_DAMAGE: { label: 'Lỗi người dùng', className: 'bg-rose-50 text-rose-700 border border-rose-200' },
+        UNKNOWN: { label: 'Cần thẩm định', className: 'bg-slate-100 text-slate-600 border border-slate-200' },
+    };
+
+    const RESOLUTION_TYPE_META: Record<string, string> = {
+        SERVICE_CENTER: 'Tại trung tâm',
+        SHIP_IN: 'Gửi bưu điện',
+        ONSITE: 'Sửa tại nhà',
+        ON_SITE: 'Sửa tại nhà',
+        PAID_REPAIR: 'Sửa có phí',
+        REPLACEMENT: 'Đổi mới',
     };
 
     const formatCurrency = (amount: number | null) => {
@@ -263,6 +281,8 @@ export default function StaffWarrantyPage() {
         setSelectedCase(item);
         setChatModalOpen(true);
         setChatMessages([]);
+        setChatAiSummary(null);
+        setChatNextActions([]);
         setReplyText('');
         setLoadingChat(true);
 
@@ -290,6 +310,12 @@ export default function StaffWarrantyPage() {
                 const ticketData = await res.json();
                 const custName = ticketData.ticket?.customerName || ticketData.customerName || item.customerName || 'Khách hàng';
                 setChatCustomerName(custName);
+                const summary = ticketData.aiNote?.summary || ticketData.ticket?.aiSummary || null;
+                setChatAiSummary(summary);
+                const actions = Array.isArray(ticketData.aiNote?.nextActions)
+                    ? ticketData.aiNote.nextActions.map((a: any) => String(a)).filter(Boolean)
+                    : [];
+                setChatNextActions(actions);
                 const msgs = Array.isArray(ticketData.messages) ? ticketData.messages : [];
                 if (msgs.length === 0 && item.issueDescription) {
                     setChatMessages([{
@@ -583,9 +609,20 @@ export default function StaffWarrantyPage() {
                                             <td className="py-3.5 px-4 font-mono">
                                                 <div className="font-bold text-blue-700">#{item.caseCode}</div>
                                                 {item.ticketCode && (
-                                                    <div className="text-[11px] text-slate-400">
-                                                        Ticket: #{item.ticketCode}
-                                                    </div>
+                                                    item.ticketId ? (
+                                                        <Link
+                                                            href={`/staff/tickets/${item.ticketId}`}
+                                                            className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-blue-600 hover:underline transition-colors mt-0.5"
+                                                            title="Mở trang chi tiết Ticket & Tóm tắt AI"
+                                                        >
+                                                            <span>Ticket: #{item.ticketCode}</span>
+                                                            <ExternalLink size={10} />
+                                                        </Link>
+                                                    ) : (
+                                                        <div className="text-[11px] text-slate-400">
+                                                            Ticket: #{item.ticketCode}
+                                                        </div>
+                                                    )
                                                 )}
                                             </td>
 
@@ -600,9 +637,31 @@ export default function StaffWarrantyPage() {
                                             </td>
 
                                             <td className="py-3.5 px-4 max-w-xs">
-                                                <div className="text-slate-700 text-xs font-medium line-clamp-2" title={item.issueDescription}>
-                                                    {item.issueDescription}
-                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenChat(item)}
+                                                    className="text-left group cursor-pointer space-y-1.5 w-full"
+                                                    title="Nhấn để xem toàn bộ hội thoại & tóm tắt AI"
+                                                >
+                                                    <div className="text-slate-800 text-xs font-medium line-clamp-2 group-hover:text-blue-700 transition-colors">
+                                                        {item.issueDescription}
+                                                    </div>
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                                                            FAULT_TYPE_META[item.faultType]?.className || FAULT_TYPE_META.UNKNOWN.className
+                                                        }`}>
+                                                            {FAULT_TYPE_META[item.faultType]?.label || item.faultType}
+                                                        </span>
+                                                        {item.resolutionType && (
+                                                            <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                                                                {RESOLUTION_TYPE_META[item.resolutionType] || item.resolutionType}
+                                                            </span>
+                                                        )}
+                                                        <span className="text-[10.5px] text-blue-600 font-semibold opacity-0 group-hover:opacity-100 transition-opacity">
+                                                            Xem hội thoại &rarr;
+                                                        </span>
+                                                    </div>
+                                                </button>
                                             </td>
 
                                             <td className="py-3.5 px-4 text-slate-600 text-xs">
@@ -747,6 +806,26 @@ export default function StaffWarrantyPage() {
                             </button>
                         </div>
 
+                        {/* AI L19 SUMMARY CALLOUT */}
+                        {chatAiSummary && (
+                            <div className="px-4 sm:px-5 py-3 bg-[#F5F3FF] border-b border-[#DDD6FE] space-y-1.5">
+                                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#5B21B6] uppercase tracking-wide">
+                                    <Sparkles size={13} className="text-[#7C3AED] shrink-0" />
+                                    <span>Tóm tắt hội thoại (AI L19)</span>
+                                </div>
+                                <p className="text-xs text-[#3B0764] leading-relaxed">{chatAiSummary}</p>
+                                {chatNextActions.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                        {chatNextActions.slice(0, 3).map((act, i) => (
+                                            <span key={i} className="px-2 py-0.5 rounded-md bg-white/80 border border-[#DDD6FE] text-[11px] text-[#5B21B6] font-medium">
+                                                • {act}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
                         {/* MESSAGES BODY */}
                         <div className="p-4 sm:p-5 flex-1 overflow-y-auto space-y-3 bg-slate-50/70 min-h-[260px] max-h-[400px]">
                             {loadingChat ? (
@@ -797,7 +876,12 @@ export default function StaffWarrantyPage() {
                                                         : 'bg-blue-600 text-white rounded-tr-xs shadow-xs font-medium'
                                                 }`}
                                             >
-                                                {msg.contentOriginal || msg.contentTranslated || msg.content || msg.message || ''}
+                                                <div>{msg.contentOriginal || msg.contentTranslated || msg.content || msg.message || ''}</div>
+                                                {isCustomer && msg.contentTranslated && msg.contentOriginal && msg.contentTranslated.trim() !== msg.contentOriginal.trim() && (
+                                                    <div className="mt-1.5 pt-1.5 border-t border-slate-100 text-[11px] text-slate-500 italic">
+                                                        Bản dịch: {msg.contentTranslated}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     );

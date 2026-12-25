@@ -58,6 +58,9 @@ public class PortalController {
     @GetMapping("/portal/warranties")
     public List<WarrantyDto> myWarranties(@AuthenticationPrincipal AccountPrincipal p,
                                           @RequestParam(required = false) Long customerId) {
+        if (isStaff(p) && customerId == null) {
+            return portal.allWarranties();
+        }
         return portal.myWarranties(requireCustomerId(p, customerId));
     }
 

@@ -243,7 +243,19 @@ public class PortalService {
         if (customerId == null) {
             return List.of();
         }
-        return warranties.findByCustomerId(customerId).stream().map(w -> new WarrantyDto(
+        return warranties.findByCustomerId(customerId).stream().map(this::toWarrantyDto).toList();
+    }
+
+    public List<WarrantyDto> allWarranties() {
+        return warranties.findAll(org.springframework.data.domain.Sort.by(
+                org.springframework.data.domain.Sort.Direction.DESC, "id"))
+                .stream()
+                .map(this::toWarrantyDto)
+                .toList();
+    }
+
+    private WarrantyDto toWarrantyDto(Warranty w) {
+        return new WarrantyDto(
                 w.getId(),
                 w.getSerialNumber(),
                 w.getOrderItem() != null ? w.getOrderItem().getProductName() : "Thiết bị điện tử",
@@ -251,7 +263,7 @@ public class PortalService {
                 w.getStartDate(),
                 w.getEndDate(),
                 w.getCustomer() != null ? w.getCustomer().getFullName() : "Khách hàng"
-        )).toList();
+        );
     }
 
     public List<RefundDto> myRefunds(Long customerId) {
@@ -1032,6 +1044,13 @@ public class PortalService {
     }
 
     private TicketDto toDto(Ticket t) {
+        String aiSummary = aiNotes.findFirstByTicketIdOrderByCreatedAtDescIdDesc(t.getId())
+                .map(TicketAiNote::getSummary)
+                .filter(s -> s != null && !s.isBlank())
+                .orElse(null);
+
+        String previewMessage = extractTicketPreview(t.getId());
+
         return new TicketDto(
                 t.getId(),
                 t.getTicketCode(),
@@ -1053,8 +1072,41 @@ public class PortalService {
                 t.isSlaBreached(),
                 t.getLastAlertLevel(),
                 t.getDepartment() != null ? t.getDepartment().getCode() : null,
-                t.getDepartment() != null ? t.getDepartment().getName() : null
+                t.getDepartment() != null ? t.getDepartment().getName() : null,
+                previewMessage,
+                aiSummary
         );
+    }
+
+    private String extractTicketPreview(Long ticketId) {
+        if (ticketId == null) return null;
+        List<Message> list = messages.findByTicketIdOrderByIdAsc(ticketId);
+        if (list.isEmpty()) return null;
+
+        // Ưu tiên tin nhắn của khách có nội dung mô tả thực sự (không chỉ là lời chào ngắn)
+        List<Message> customerMsgs = list.stream()
+                .filter(m -> m.getSenderType() == SenderType.CUSTOMER)
+                .toList();
+        Message picked = customerMsgs.stream()
+                .filter(m -> {
+                    String txt = bestMessageText(m);
+                    return txt != null && txt.length() >= 18;
+                })
+                .findFirst()
+                .orElse(customerMsgs.isEmpty() ? list.get(0) : customerMsgs.get(0));
+
+        String raw = bestMessageText(picked);
+        if (raw == null || raw.isBlank()) return null;
+        String clean = raw.replaceAll("\\s+", " ").trim();
+        return clean.length() > 160 ? clean.substring(0, 157) + "..." : clean;
+    }
+
+    private String bestMessageText(Message m) {
+        if (m == null) return null;
+        if (m.getContentTranslated() != null && !m.getContentTranslated().isBlank()) {
+            return m.getContentTranslated();
+        }
+        return m.getContentOriginal();
     }
 
     // ==========================================
@@ -1112,6 +1164,13 @@ public class PortalService {
         Map<String, Object> res = new HashMap<>();
         res.put("ticket", toDto(t));
         res.put("messages", msgList);
+        aiNotes.findFirstByTicketIdOrderByCreatedAtDescIdDesc(id).ifPresent(note -> {
+            Map<String, Object> noteMap = new HashMap<>();
+            noteMap.put("summary", note.getSummary());
+            noteMap.put("nextActions", note.getNextActions());
+            noteMap.put("createdAt", note.getCreatedAt() != null ? note.getCreatedAt().toString() : null);
+            res.put("aiNote", noteMap);
+        });
         return res;
     }
 
