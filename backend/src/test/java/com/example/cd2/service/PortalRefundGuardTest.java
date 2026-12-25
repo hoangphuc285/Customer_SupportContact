@@ -290,4 +290,33 @@ class PortalRefundGuardTest {
         assertTrue(ex.getMessage().contains("đã được hoàn tiền trước đó"));
         verify(refunds, never()).save(any());
     }
+
+    @Test
+    void createComplaint_truncatesLongDescriptionIntoTicketSubject() {
+        String longDesc = "Tôi đã được xác nhận hoàn tiền cho phiếu #REF-20261225-5B1BA0 (đơn hàng DH-2303) "
+                + "nhưng đến nay tiền vẫn chưa về tài khoản. Nhờ Phòng Kế toán kiểm tra và đối soát lại giao dịch chuyển khoản giúp tôi. "
+                + "[Mã liên quan: REF-20261225-5B1BA0] [SĐT phản hồi: 0901234567]";
+        when(customers.findById(10L)).thenReturn(Optional.of(customer));
+        when(departments.findFirstByCodeOrderByIdAsc(anyString())).thenReturn(Optional.empty());
+        when(staffRepo.findFirstByActiveTrueOrderByCurrentLoadAsc()).thenReturn(Optional.empty());
+        when(tickets.save(any(Ticket.class))).thenAnswer(inv -> {
+            Ticket t = inv.getArgument(0);
+            ReflectionTestUtils.setField(t, "id", 888L);
+            return t;
+        });
+        when(complaints.save(any(com.example.cd2.entity.Complaint.class))).thenAnswer(inv -> {
+            com.example.cd2.entity.Complaint cp = inv.getArgument(0);
+            ReflectionTestUtils.setField(cp, "id", 999L);
+            return cp;
+        });
+
+        var dto = portalService.createComplaint(
+                Map.of("type", "PAYMENT", "severity", "MAJOR", "departmentCode", "ACCOUNTING", "description", longDesc),
+                10L);
+
+        assertNotNull(dto.complaintCode());
+        var captor = org.mockito.ArgumentCaptor.forClass(Ticket.class);
+        verify(tickets, times(1)).save(captor.capture());
+        assertTrue(captor.getValue().getSubject().length() <= 200, "Ticket subject must fit VARCHAR(255)");
+    }
 }

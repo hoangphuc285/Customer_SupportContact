@@ -77,6 +77,17 @@ public class Ticket extends BaseEntity {
     @Column(length = 255)
     private String subject;
 
+    @PrePersist
+    @PreUpdate
+    void sanitizeBeforeSave() {
+        if (subject != null) {
+            subject = subject.replaceAll("\\s+", " ").trim();
+            if (subject.length() > 250) {
+                subject = subject.substring(0, 247).trim() + "...";
+            }
+        }
+    }
+
     // ---- L06 Escalation ----
     @Column(name = "need_human_review", nullable = false)
     private boolean needHumanReview = false;

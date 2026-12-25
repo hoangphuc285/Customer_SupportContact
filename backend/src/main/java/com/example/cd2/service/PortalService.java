@@ -687,7 +687,7 @@ public class PortalService {
         Ticket ticket = new Ticket();
         ticket.setTicketCode("TK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         ticket.setCustomer(customer);
-        ticket.setSubject("Yêu cầu bảo hành: " + prodName + " (" + serialNumber + ")");
+        ticket.setSubject(truncateSubject("Yêu cầu bảo hành: " + prodName + " (" + serialNumber + ")"));
         ticket.setIntent(Intent.WARRANTY);
         ticket.setChannel(Channel.WEB);
         ticket.setStatus(TicketStatus.OPEN);
@@ -862,12 +862,12 @@ public class PortalService {
         cp.setDueAt(Instant.now().plus(hours, ChronoUnit.HOURS));
 
         Ticket t = new Ticket();
-        t.setTicketCode("TK-CMP-" + System.currentTimeMillis() % 100000);
-        t.setSubject("Khiếu nại [" + cpCode + "]: " + desc);
+        t.setTicketCode("TK-CMP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        t.setSubject(truncateSubject("Khiếu nại [" + cpCode + "]: " + desc));
         t.setCustomer(c);
         t.setStatus(TicketStatus.OPEN);
         t.setPriority(priority);
-        t.setChannel(Channel.LIVECHAT);
+        t.setChannel(Channel.WEB);
         t.setIntent(Intent.COMPLAINT);
         t.setDepartment(targetDept);
         t.setDueAt(cp.getDueAt());
@@ -876,6 +876,17 @@ public class PortalService {
         }
         Ticket savedTicket = tickets.save(t);
         cp.setTicket(savedTicket);
+
+        // Lưu tin nhắn khiếu nại ban đầu vào lịch sử hội thoại ticket
+        Message cmpMsg = new Message();
+        cmpMsg.setTicket(savedTicket);
+        cmpMsg.setSenderType(SenderType.CUSTOMER);
+        cmpMsg.setChannel(Channel.WEB);
+        cmpMsg.setContentOriginal(desc);
+        cmpMsg.setContentTranslated(desc);
+        cmpMsg.setLanguage("vi");
+        cmpMsg.setApprovedByHuman(false);
+        messages.save(cmpMsg);
 
         if (targetDept != null) {
             cp.setDepartment(targetDept);
@@ -895,13 +906,13 @@ public class PortalService {
             al.setEntityId(saved.getId());
             al.setAction("AUTO_ASSIGN_STAFF");
             al.setActor("AI_ROUTING_L08");
-            al.setDetail(Map.of(
-                    "staffId", assignedStaff.getId(),
-                    "staffName", assignedStaff.getFullName(),
-                    "staffEmail", assignedStaff.getEmail(),
-                    "department", deptCode,
-                    "severity", severity.name()
-            ));
+            Map<String, Object> auditDetail = new HashMap<>();
+            auditDetail.put("staffId", assignedStaff.getId());
+            auditDetail.put("staffName", assignedStaff.getFullName() != null ? assignedStaff.getFullName() : "");
+            auditDetail.put("staffEmail", assignedStaff.getEmail() != null ? assignedStaff.getEmail() : "");
+            auditDetail.put("department", deptCode != null ? deptCode : "SUPPORT");
+            auditDetail.put("severity", severity.name());
+            al.setDetail(auditDetail);
             auditLogs.save(al);
         }
 
@@ -967,7 +978,7 @@ public class PortalService {
 
         Ticket t = new Ticket();
         t.setTicketCode("TK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        t.setSubject(subject);
+        t.setSubject(truncateSubject(subject));
         t.setCustomer(c);
         t.setStatus(TicketStatus.OPEN);
         t.setPriority(Priority.P2);
@@ -1181,6 +1192,17 @@ public class PortalService {
     // ==========================================
     // PHÂN HỆ NHÂN VIÊN (STAFF AGENT DASHBOARD)
     // ==========================================
+
+    private String truncateSubject(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "Yêu cầu hỗ trợ";
+        }
+        String clean = raw.replaceAll("\\s+", " ").trim();
+        if (clean.length() > 200) {
+            return clean.substring(0, 197).trim() + "...";
+        }
+        return clean;
+    }
 
     private static final List<RefundStatus> BLOCKING_REFUND_STATUSES = List.of(
             RefundStatus.PENDING_INFO,
