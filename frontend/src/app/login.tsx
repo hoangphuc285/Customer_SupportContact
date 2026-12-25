@@ -118,8 +118,15 @@ export default function LoginPage() {
                     router.push('/user');
                 }
             } else {
-                const message = (data && (data.error || data.message)) 
-                    || 'Email hoặc mật khẩu không chính xác!';
+                let fallback = 'Email hoặc mật khẩu không chính xác!';
+                if (res.status === 403) {
+                    fallback = 'Máy chủ từ chối yêu cầu (HTTP 403 — kiểm tra cấu hình CORS_ALLOWED_ORIGINS).';
+                } else if (res.status >= 500) {
+                    fallback = `Máy chủ Backend đang khởi động hoặc lỗi (HTTP ${res.status}). Vui lòng thử lại sau giây lát.`;
+                } else if (res.status === 404) {
+                    fallback = `Không tìm thấy API đăng nhập tại ${API_BASE || window.location.origin}/api/auth/login (HTTP 404).`;
+                }
+                const message = (data && (data.error || data.message)) || fallback;
                 setError(message);
             }
         } catch (err) {
