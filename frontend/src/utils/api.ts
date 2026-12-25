@@ -1,4 +1,11 @@
-export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080').replace(/\/+$/, '');
+const RAW_API_URL = process.env.NEXT_PUBLIC_API_URL;
+export const API_BASE = (
+    RAW_API_URL === undefined
+        ? 'http://localhost:8080'
+        : RAW_API_URL === '/'
+            ? ''
+            : RAW_API_URL
+).replace(/\/+$/, '');
 
 const AUTH_SKIP_PATHS = [
     '/api/auth/login',
